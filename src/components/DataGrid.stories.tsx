@@ -1,15 +1,28 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardHeader from '@mui/material/CardHeader';
+import Divider from '@mui/material/Divider';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import {
+  ColumnsPanelTrigger,
   DataGridPro,
+  ExportCsv,
+  ExportPrint,
+  FilterPanelTrigger,
+  GridToolbarQuickFilter,
+  Toolbar as GridToolbar,
+  ToolbarButton,
   type DataGridProProps,
   type GridColDef,
+  type GridColumnVisibilityModel,
   type GridListViewColDef,
   type GridRenderCellParams,
 } from '@mui/x-data-grid-pro';
@@ -26,7 +39,7 @@ const whole = new Intl.NumberFormat('en-US');
 /** When a member was last active: the date, or in words when they never signed in. */
 const lastActive = (value: Date | undefined) => (value ? mediumDate.format(value) : 'Never');
 
-/** The Team Members columns of the People section, as prototype 04 lists them. */
+/** The Team Members columns of the People section. */
 const memberColumns: GridColDef<Member>[] = [
   { field: 'name', headerName: 'Name', flex: 1, minWidth: 160, hideable: false },
   { field: 'title', headerName: 'Title', flex: 1, minWidth: 180 },
@@ -174,6 +187,106 @@ export const Toolbar: Story = {
     await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Download as CSV' })).toBeVisible());
     await expect(within(menu).getByRole('menuitem', { name: 'Print' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
+  },
+};
+
+/** The columns the list starts with; Reset Columns returns to them. */
+const startingColumns: GridColumnVisibilityModel = { email: false };
+
+/** Whether a list's columns are the ones it starts with, and how to return to them, for its toolbar. */
+const ListColumns = createContext({ atDefault: true, onReset: () => undefined as void });
+
+/** A list's toolbar: Columns, Filters, Reset Columns, Export and search, from MUI's public parts. */
+function TableToolbar() {
+  const { atDefault, onReset } = useContext(ListColumns);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const close = () => setAnchor(null);
+  return (
+    <GridToolbar>
+      <Tooltip title="Columns">
+        <ColumnsPanelTrigger render={<ToolbarButton />}>
+          <Icon name="view_column" fontSize="small" />
+        </ColumnsPanelTrigger>
+      </Tooltip>
+      <Tooltip title="Filters">
+        <FilterPanelTrigger
+          render={(props, state) => (
+            <ToolbarButton {...props} color={state.filterCount > 0 ? 'primary' : 'default'}>
+              <Badge badgeContent={state.filterCount} color="primary" variant="dot">
+                <Icon name="filter_list" fontSize="small" />
+              </Badge>
+            </ToolbarButton>
+          )}
+        />
+      </Tooltip>
+      {/* Disabled at the default, so its tooltip sits on a span that can still take the pointer. */}
+      <Tooltip describeChild title={atDefault ? 'Columns are the default' : 'Reset Columns'}>
+        <span>
+          <ToolbarButton aria-label="Reset Columns" disabled={atDefault} onClick={onReset}>
+            <Icon name="restart_alt" fontSize="small" />
+          </ToolbarButton>
+        </span>
+      </Tooltip>
+      <Divider orientation="vertical" flexItem variant="middle" sx={{ mx: 0.5 }} />
+      <Tooltip title="Export">
+        <ToolbarButton aria-label="Export" aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={(event) => setAnchor(event.currentTarget)}>
+          <Icon name="download" fontSize="small" />
+        </ToolbarButton>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
+        <ExportCsv render={<MenuItem />} options={{ fileName: 'team-members', utf8WithBom: true, escapeFormulas: true }} onClick={close}>
+          Download as CSV
+        </ExportCsv>
+        <ExportPrint render={<MenuItem />} onClick={close}>
+          Print
+        </ExportPrint>
+      </Menu>
+      <Divider orientation="vertical" flexItem variant="middle" sx={{ mx: 0.5 }} />
+      <GridToolbarQuickFilter />
+    </GridToolbar>
+  );
+}
+
+function ListWithToolbar() {
+  const [visible, setVisible] = useState(startingColumns);
+  const atDefault = memberColumns.every(({ field }) => (visible[field] ?? true) === (startingColumns[field] ?? true));
+  return (
+    <ListColumns.Provider value={{ atDefault, onReset: () => setVisible(startingColumns) }}>
+      <GridCard title="Team Members">
+        <DataGridPro
+          aria-label="Team members"
+          rows={members}
+          columns={memberColumns}
+          showToolbar
+          slots={{ toolbar: TableToolbar }}
+          slotProps={{ columnsManagement: { disableResetButton: true } }}
+          columnVisibilityModel={visible}
+          onColumnVisibilityModelChange={setVisible}
+          disableRowSelectionOnClick
+          hideFooter
+        />
+      </GridCard>
+    </ListColumns.Provider>
+  );
+}
+
+/**
+ * A Table view's toolbar: Columns, Filters, Reset Columns, Export and search, composed from MUI's public toolbar parts.
+ * Reset Columns returns to the columns the list starts with, and is disabled while they show.
+ */
+export const ListToolbar: Story = {
+  name: 'List toolbar',
+  render: () => <ListWithToolbar />,
+  play: async ({ canvas }) => {
+    const reset = canvas.getByRole('button', { name: 'Reset Columns' });
+    await expect(reset).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Columns' }));
+    const email = await within(document.body).findByRole('checkbox', { name: 'Email' });
+    await userEvent.click(email);
+    await waitFor(() => expect(reset).toBeEnabled());
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(reset);
+    await waitFor(() => expect(reset).toBeDisabled());
   },
 };
 

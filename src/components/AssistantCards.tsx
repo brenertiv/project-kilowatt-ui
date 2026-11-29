@@ -14,6 +14,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { ColumnChart } from '../charts/ColumnChart';
 import { Icon } from '../icons';
+import { figureUnit } from './figureUnit';
 import { ProvenanceFigure, type CitedFigure } from './ProvenancePopover';
 
 /** What a confirm card asks, and how it came out. */
@@ -167,7 +168,7 @@ export function AnswerChartCard({ chart, onNavigate, height = 160 }: AnswerChart
       <CardHeader title={chart.title} />
       <CardContent sx={{ pt: 0, pb: 0 }}>
         <Typography variant="h4" component="p">
-          <ProvenanceFigure figure={chart.figure} onNavigate={onNavigate} />
+          <ProvenanceFigure figure={{ ...chart.figure, unit: figureUnit(chart.figure.value, chart.figure.unit) }} onNavigate={onNavigate} />
         </Typography>
       </CardContent>
       <ColumnChart data={data} categoryField="month" series={series} unit={chart.unit} summary={chart.summary} height={height} />

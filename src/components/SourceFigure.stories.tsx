@@ -25,6 +25,14 @@ const sources = [
   { label: 'Interval meter data', href: '#meter-data' },
 ];
 
+/** Opens one of the explanation's accordions, which are collapsed to start. */
+async function openSection(dialog: HTMLElement, name: 'Calculation' | 'Sources', userEvent: { click: (element: Element) => Promise<void> }) {
+  const summary = within(dialog).getByRole('button', { name });
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(summary);
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** Stands in for the page's sources view; the View Sources story's play function checks it. */
 const viewSources = fn();
 
@@ -38,7 +46,7 @@ const meta = {
   component: SourceFigure,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['ButtonBase', 'Dialog', 'Tooltip', 'Typography', 'Button', 'Collapse'] },
+  parameters: { muiComponents: ['ButtonBase', 'Dialog', 'Accordion', 'Tooltip', 'Typography', 'Button', 'Collapse'] },
   args: { title: 'Energy Use Intensity', value: intensity.format(64.2), unit: 'kBtu/ft²', source },
   render: (args) => (
     <Card variant="outlined" sx={{ maxWidth: 360, display: 'flex', flexDirection: 'column' }}>
@@ -89,17 +97,19 @@ export const PlainEstimated: Story = {
   },
 };
 
-/** The figure opens its source: a faint underline under the number, the hover tint, and a dialog titled with the card's title that lists the provenance popover's rows in its order, Built From first. */
+/** The figure opens its source: a faint underline under the number, the hover tint, and a modal titled with the card's title, with Calculation and Sources accordions, collapsed until opened. */
 export const WithSource: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: '64.2 kBtu/ft², view source for Energy Use Intensity' }));
+    await userEvent.click(canvas.getByRole('button', { name: '64.2 kBtu/ft², view details for Energy Use Intensity' }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
-    await waitFor(() => expect(within(dialog).getByText(source.source)).toBeVisible());
-    // The popover's rows, under its names and in its order; a row that isn't given is left out.
-    const terms = [...dialog.querySelectorAll('dt')].map((term) => term.textContent);
-    await expect(terms).toEqual(['Built From', 'Period', 'Calculation', 'Includes', 'Last Updated']);
+    await openSection(dialog, 'Calculation', userEvent);
+    await waitFor(() => expect(within(dialog).getByText(source.calculation)).toBeVisible());
     await expect(within(dialog).getByText(source.period)).toBeVisible();
     await expect(within(dialog).getByText(source.coverage)).toBeVisible();
+    await openSection(dialog, 'Sources', userEvent);
+    await waitFor(() => expect(within(dialog).getByText(source.source)).toBeVisible());
+    // A row that isn't given is left out.
+    await expect([...dialog.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Period', 'Includes', 'Last Updated']);
     await expect(within(dialog).queryByRole('button', { name: 'Show the Figures' })).toBeNull();
     await expect(within(dialog).queryByRole('button', { name: 'View Sources' })).toBeNull();
     await expect(within(dialog).queryByRole('button', { name: 'Done' })).toBeNull();
@@ -108,16 +118,17 @@ export const WithSource: Story = {
   },
 };
 
-/** A value its source estimated: `estimated` names the source, the word “est.” follows the value in `text.secondary`, the tooltip and the button's name say “Estimated by the utility”, and the dialog's Estimated by Source row says so too. */
+/** A value its source estimated: `estimated` names the source, the word “est.” follows the value in `text.secondary`, the tooltip and the button's name say “Estimated by the utility”, and the dialog's Estimated by Source row, under Calculation, says so too. */
 export const Estimated: Story = {
   args: { estimated: 'the utility' },
   play: async ({ canvas, userEvent }) => {
-    const figure = canvas.getByRole('button', { name: '64.2 kBtu/ft², estimated by the utility, view source for Energy Use Intensity' });
+    const figure = canvas.getByRole('button', { name: '64.2 kBtu/ft², estimated by the utility, view details for Energy Use Intensity' });
     await expect(within(figure).getByText('est.')).toBeVisible();
     await userEvent.hover(figure);
-    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Estimated by the utility. View source: Energy Use Intensity');
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Estimated by the utility. View Energy Use Intensity details');
     await userEvent.click(figure);
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
+    await openSection(dialog, 'Calculation', userEvent);
     await waitFor(() => expect(within(dialog).getByText('Estimated by Source')).toBeVisible());
     await expect(within(dialog).getByText('This value is estimated by the utility')).toBeVisible();
   },
@@ -129,7 +140,7 @@ export const WithNote: Story = {
     note: ['Down 4% from 2024, weather-normalized.', 'Estimated for 3 properties whose December bills are still to come.'],
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
     await waitFor(() => expect(within(dialog).getByText('Down 4% from 2024, weather-normalized.')).toBeVisible());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
@@ -137,14 +148,20 @@ export const WithNote: Story = {
   },
 };
 
-/** `sources` lists where the data comes from as links under Built From, in place of `source.source`. */
+/** `sources` lists where the data comes from as links under Sources, in place of `source.source`; `source.pages` adds the app pages that hold it. A link closes the dialog. */
 export const WithSourceLinks: Story = {
-  args: { sources },
+  args: { sources, source: { ...source, pages: [{ label: 'Utility Meters', href: '#utility-meters' }] } },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
+    await openSection(dialog, 'Sources', userEvent);
     await waitFor(() => expect(within(dialog).getByRole('link', { name: 'Utility bills' })).toBeVisible());
     await expect(within(dialog).getByRole('link', { name: 'Interval meter data' })).toHaveAttribute('href', '#meter-data');
+    const page = within(dialog).getByRole('link', { name: 'Utility Meters' });
+    // Stay on the story: the link would leave it.
+    page.addEventListener('click', (event) => event.preventDefault());
+    await userEvent.click(page);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },
 };
 
@@ -157,24 +174,17 @@ const everyRow: FigureSource = {
   energyStarPush: 'January 15, 2026',
 };
 
-/** Every row, in the provenance popover's order, with Show the Figures under the calculation laying out the formula and the values used. */
+/** Every row each accordion can hold, with Show the Figures under the calculation laying out the formula and the values used. */
 export const EveryRow: Story = {
   name: 'Every row',
   args: { source: everyRow },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
-    await waitFor(() => expect(within(dialog).getByText('Awaiting Bill')).toBeVisible());
-    await expect([...dialog.querySelectorAll('dt')].map((term) => term.textContent)).toEqual([
-      'Built From',
-      'Period',
-      'Calculation',
-      'Includes',
-      'Estimated by Source',
-      'Awaiting Bill',
-      'Last Updated',
-      'ENERGY STAR Last Push',
-    ]);
+    await openSection(dialog, 'Calculation', userEvent);
+    await openSection(dialog, 'Sources', userEvent);
+    await waitFor(() => expect(within(dialog).getByText('ENERGY STAR Last Push')).toBeVisible());
+    await expect([...dialog.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Period', 'Includes', 'Estimated by Source', 'Awaiting Bill', 'Last Updated', 'ENERGY STAR Last Push']);
     const show = within(dialog).getByRole('button', { name: 'Show the Figures' });
     await expect(show).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(show);
@@ -196,8 +206,9 @@ export const WithRecords: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     openRecord.mockClear();
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
+    await openSection(dialog, 'Sources', userEvent);
     const records = await within(dialog).findByRole('list', { name: 'Records' });
     await waitFor(() => expect(within(records).getAllByRole('button')).toHaveLength(6));
     await waitFor(() => expect(within(records).getByText('and 2 more')).toBeVisible());
@@ -207,7 +218,7 @@ export const WithRecords: Story = {
   },
 };
 
-/** A figure that isn't a `SourceFigure`: an `ExplainedFigure` holding a `FigureExplanation`. Whatever isn't given stays out, here every row but Calculation. */
+/** A figure that isn't a `SourceFigure`: an `ExplainedFigure` holding a `FigureExplanation`. Whatever isn't given stays out, here Sources, with everything but the calculation. */
 export const WithExplanation: Story = {
   render: (args) => (
     <Card variant="outlined" sx={{ maxWidth: 360, display: 'flex', flexDirection: 'column' }}>
@@ -220,10 +231,27 @@ export const WithExplanation: Story = {
     </Card>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Properties Reporting/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Properties Reporting/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Properties Reporting' });
+    await openSection(dialog, 'Calculation', userEvent);
     await waitFor(() => expect(within(dialog).getByText('Properties with twelve months of data, out of the 45 in scope.')).toBeVisible());
-    await expect([...dialog.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Calculation']);
+    await expect(within(dialog).queryByRole('button', { name: 'Sources' })).toBeNull();
+  },
+};
+
+/** A dollar value takes USD as its unit, before any unit it already has. */
+export const Dollars: Story = {
+  args: { title: 'Cost per Square Foot', value: '$3.03', unit: 'per sq ft' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: '$3.03 USD per sq ft, view details for Cost per Square Foot' })).toBeVisible();
+  },
+};
+
+/** `compact`: the value in `h4`, for the lesser figures beside a card's headline one. */
+export const Compact: Story = {
+  args: { compact: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }).querySelector('.MuiTypography-h4')).not.toBeNull();
   },
 };
 
@@ -239,7 +267,7 @@ export const WithClosingLine: Story = {
     ),
   ],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
     const end = await within(dialog).findByText('Data as of Oct 15, 2026, pulled nightly (last pull 2:10 AM).');
     const note = within(dialog).getByText('Site energy per square foot, for the properties with a full year of data.');
@@ -253,7 +281,7 @@ export const WithViewSources: Story = {
   args: { onViewSources: viewSources },
   play: async ({ canvas, userEvent }) => {
     viewSources.mockClear();
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use Intensity/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use Intensity/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use Intensity' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'View Sources' }));
     await expect(viewSources).toHaveBeenCalledOnce();

@@ -275,7 +275,7 @@ const hoverCloseDelay = 200;
  * recorded) and ENERGY STAR Last Push. Below the `md` breakpoint it is a bottom sheet instead, MUI's
  * bottom `Drawer`, titled with the number and closed by a Close button, opened by tap or click only.
  * Following a link closes the popover, then calls `onNavigate`. It shows provenance; it never
- * computes it. For a card's headline number, use `SourceFigure`, whose dialog lists the same rows.
+ * computes it. For a card's headline number, use `SourceFigure`, whose modal holds the same facts in two accordions.
  *
  * @summary A number cited in text, as a button that opens a popover listing its sources, period and calculation.
  * @import import { ProvenanceFigure } from 'src/components/ProvenancePopover';

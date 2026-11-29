@@ -27,7 +27,7 @@ const templates: (TypePreviewProps & { name: string })[] = [
 ];
 
 /**
- * Kilowatt's `TypePreview`: a motif for a workspace's type on a tint of the type's color, for the picture on a
+ * Kilowatt's `TypePreview`: a document on thin grid lines that shows what a workspace's type holds, for the picture on a
  * workspace or template card. Each story shows it at the top of a card, as it ships.
  */
 const meta = {
@@ -42,7 +42,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A dashboard: columns, in the dashboard's color. */
+/** A dashboard: a document of columns. */
 export const Dashboard: Story = {
   decorators: [inCard('Energy Overview')],
   play: async ({ canvasElement }) => {
@@ -50,19 +50,19 @@ export const Dashboard: Story = {
   },
 };
 
-/** A report: a heading over lines of text, in the report's color. */
+/** A report: a document of lines of text. */
 export const Report: Story = { decorators: [inCard('Quarterly Utility Review')], args: { type: 'report' } };
 
-/** A plan: a falling path, in the plan's color. */
+/** A plan: a document with a timeline. */
 export const Plan: Story = { decorators: [inCard('Boiler Replacement Plan')], args: { type: 'plan' } };
 
-/** `blank`: a plus in place of the motif, for a template that starts empty; the color still says its type. */
+/** `blank`: a plus in place of what the document holds, for a template that starts empty. */
 export const Blank: Story = { decorators: [inCard('Blank Report')], args: { type: 'report', blank: true } };
 
-/** A gallery of template cards: the pictures sort it by type, and the titles say what each is. */
+/** A gallery of template cards: the pictures say what each type holds, and the titles say what each is. */
 export const Gallery: Story = {
   render: () => (
-    <Grid container spacing={2} sx={{ maxWidth: 960 }}>
+    <Grid container spacing={1} sx={{ maxWidth: 960 }}>
       {templates.map(({ name, ...preview }) => (
         <Grid key={name} size={{ xs: 12, sm: 6, md: 4 }}>
           <Card variant="outlined">

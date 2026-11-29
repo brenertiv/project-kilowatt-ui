@@ -3,12 +3,12 @@ import * as ComparisonBarsStories from './ComparisonBars.stories';
 
 <Meta
   of={ComparisonBarsStories}
-  summary="Kilowatt's ComparisonBars for two or three figures side by side as labelled bars, such as this period against the same months a year earlier, the one that is the point highlighted against a neutral baseline."
+  summary="Kilowatt's ComparisonBars for figures as labelled bars: this period against the same months a year earlier, or a total's items ranked largest first, each row openable."
 />
 
 # ComparisonBars
 
-`ComparisonBars` sets a few figures side by side as bars: a row per figure, its period's name and its value written in full above a bar that fills its share of the largest. The figure that is the point takes the first series color and its baseline `chart.neutral` (Rules → Charts, Highlight, don't rainbow). It's Kilowatt's own component, built from MUI's `Box`, `Stack` and `Typography` (`@mui/material`, Material UI v9; MUI documents their props) rather than amCharts, as `SegmentedBar` is, since a bar and its label need no canvas.
+`ComparisonBars` sets a few figures side by side as bars: a row per figure, its period's name and its value written in full above a bar that fills its share of the largest. The figure that is the point takes the first series color and its baseline `chart.neutral` (Rules → Charts, Highlight, don't rainbow). With `ranked` it lists a total's items largest first instead, in the one series color, each with its share. It's Kilowatt's own component, built from MUI's `Box`, `Stack`, `ButtonBase` and `Typography` (`@mui/material`, Material UI v9; MUI documents their props) rather than amCharts, as `SegmentedBar` is, since a bar and its label need no canvas.
 
 <Canvas of={ComparisonBarsStories.AgainstLastYear} />
 
@@ -17,7 +17,8 @@ import * as ComparisonBarsStories from './ComparisonBars.stories';
 - Use it for two or three totals in one unit where the comparison is the point: this period against the same months a year earlier, a building against its portfolio's median.
 - For a value over time, use `LineChart` or `ColumnChart`.
 - For the parts of one whole, use `SegmentedBar`.
-- For more than three figures, rank them in a `ColumnChart` or a table.
+- Use it `ranked` for a total by its items where people want to see which are responsible and open one: a month's use by property, or by meter.
+- For more than three figures that aren't a ranked list, use a `ColumnChart` or a table.
 
 ## Usage
 
@@ -39,11 +40,19 @@ import { ComparisonBars } from 'src/components/ComparisonBars';
 
 List the figure that is the point first and mark its baseline `neutral`.
 
+## Variants
+
+- **Ranked** (`ranked`): the rows are drawn largest first whatever their order, the ones with no figure last, and each value is followed by its share of the total. Ten show, then Show All; set another number with `limit`.
+- **Openable rows** (`onOpen`): the whole row is a button. Its tooltip and the end of its name are `openLabel`, which starts with a verb (“View June details for Harbor Point”).
+- **A note** (`note`): one fact under a row's bar, such as how its figure was collected.
+
+<Canvas of={ComparisonBarsStories.Ranked} />
+
 ## States
 
 <Canvas of={ComparisonBarsStories.NoData} />
 
-- A row with no `value` draws an empty outline in its color and says No data, so a missing period never reads as zero.
+- A row with no `value` draws an empty outline in its color and says No data (or `empty`), so a missing period never reads as zero.
 
 ## Do and don't
 
@@ -51,12 +60,22 @@ List the figure that is the point first and mark its baseline `neutral`.
 - Don't give each row its own series color; the comparison, not the categories, is the point.
 - Do write every value in full, with its unit, beside its bar.
 - Don't make people read the numbers off the bar lengths.
-- Do name each row by its period.
+- Do give every row of a ranked list the one series color.
+- Don't put a control inside an openable row; the row is the control.
+- Do name each row by its period, or by the item it measures.
 - Don't put the unit or the period in the card's title; units sit with the numbers.
 
 ## MUI departures
 
-None of Kilowatt's departures change `Box`, `Stack` or `Typography`.
+- `button-text-case`: Show All is shown as written, in Title Case.
+- `button-text-weight`: Show All is at the regular weight.
+- `control-outlines`: Show All is a text button, so it shows no outline.
+- `flat-buttons`: Show All is a text button, so it has no shadow to remove.
+- `icons`: not used; the rows and Show All have no icons.
+- `small-size`: Show All stays at `small`, the default.
+- `control-text`: Show All's text is 14px, instead of MUI's 13px.
+- `focus-ring`: an openable row and Show All show the 2px focus ring in `palette.control.focus`.
+- `tooltip-boundary`: an openable row's tooltip stays inside the scrolling area it's in, and hides while the row is covered or scrolled out of view.
 
 Theme-wide departures (the `chart-palette` roles it colors with, the surface levels its track sits on, the theme radius on the bars' ends) apply too; see Foundations → MUI departures.
 
@@ -65,6 +84,7 @@ Theme-wide departures (the `chart-palette` roles it colors with, the surface lev
 - The rows are a list named by `label`; each row names its period and writes its value with its unit, so the bars, hidden from screen readers, carry nothing the text doesn't.
 - A long period name truncates with its full text in a tooltip (`TruncatedText`).
 - Values use tabular figures.
+- An openable row is a button named by its label, value and note, then what it opens; its full label is in that name and its tooltip. Show All sets `aria-expanded`.
 
 ## Related
 
