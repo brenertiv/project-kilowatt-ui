@@ -10,12 +10,9 @@ import { CardNextStep, NextStep, NextStepExplain } from 'src/components/NextStep
 import { PageHeader } from 'src/components/PageHeader';
 import { PlainFigure } from 'src/components/SourceFigure';
 import { TruncatedText } from 'src/components/TruncatedText';
-import { Icon } from 'src/icons';
 
 /** Stands in for the app opening its assistant on a note; the stories' play functions check it. */
 const explain = fn();
-/** Stands in for the app's assistant mark, which the app passes as `icon`. */
-const mark = <Icon name="smart_toy" color="secondary" />;
 
 /**
  * Kilowatt's `NextStep`: a note bar under a page header that says where things stand in a few words,
@@ -28,7 +25,7 @@ const meta = {
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
   parameters: { muiComponents: ['ButtonBase', 'IconButton', 'Tooltip', 'Typography'] },
-  args: { state: '3 of 12 properties have no named contact. Reports for them go to the account owner.', icon: mark },
+  args: { state: '3 of 12 properties have no named contact. Reports for them go to the account owner.' },
   decorators: [
     (Story) => (
       <NextStepExplain value={explain}>
@@ -117,7 +114,7 @@ export const UnderPageHeader: Story = {
     <AppShell company={company} sections={sections} section="home">
       <PageHeader title="Properties" />
       <NextStep {...args} />
-      <Grid container spacing={2}>
+      <Grid container spacing={1}>
         {cards.map((title) => (
           <Grid key={title} size={{ xs: 12, sm: 6 }}>
             <Card variant="outlined">

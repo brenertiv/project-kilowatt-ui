@@ -91,7 +91,7 @@ export const Blank: Story = { decorators: [inCard], args: { preview: { frame: 'd
 /** A gallery of template cards, each preview the top of the page it opens on. */
 export const Gallery: Story = {
   render: () => (
-    <Grid container spacing={2} sx={{ maxWidth: 960 }}>
+    <Grid container spacing={1} sx={{ maxWidth: 960 }}>
       {[
         ['Energy Overview', energyDashboard],
         ['Monthly Update', monthlyReport],

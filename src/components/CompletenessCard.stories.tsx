@@ -134,7 +134,7 @@ function CardGrid() {
           ))}
         </TextField>
       </Stack>
-      <Grid container spacing={2} component="ul" aria-label="Properties by data completeness" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+      <Grid container spacing={1} component="ul" aria-label="Properties by data completeness" sx={{ listStyle: 'none', p: 0, m: 0 }}>
         {cards.map(({ property, card }) => (
           <Grid key={property.name} component="li" size={{ xs: 12, sm: 6, md: 4 }}>
             <CompletenessCard {...card} />

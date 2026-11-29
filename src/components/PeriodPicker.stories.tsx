@@ -128,6 +128,20 @@ export const AnchoredRight: Story = {
   },
 };
 
+/** `prominent`: the page's own period, as `PageHeader` draws it: the months it covers, no label over it, and the calendar at its end. */
+export const Prominent: Story = {
+  args: { prominent: true },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole('combobox', { name: 'Period: Year to date' });
+    await expect(field).toHaveValue(
+      new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).formatRange(new Date(2026, 0, 1), new Date(2026, 8, 1)),
+    );
+    await userEvent.click(field);
+    await userEvent.click(within(await screen.findByRole('list', { name: 'Standard periods' })).getByRole('button', { name: /Last 12 months/ }));
+    await waitFor(() => expect(canvas.getByRole('combobox', { name: 'Period: Last 12 months' })).toBeVisible());
+  },
+};
+
 /** On phones the picker opens as a full-screen dialog, named by the field's label, with a close button. */
 export const Phone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },

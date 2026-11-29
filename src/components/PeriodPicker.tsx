@@ -52,6 +52,12 @@ export type PeriodPickerProps = {
   fullWidth?: boolean;
   /** The field's size, passed to `TextField`. Leave it at the theme default, `'small'`; set `'medium'` only for a one-off instance (Rules → Component size). */
   size?: 'small' | 'medium';
+  /**
+   * The page's own period, in its header (`PageHeader` sets it): the card surface, `body1` text (the one exception to
+   * `control-text`), the months the period covers in place of its name, no label over it and the calendar at its end,
+   * so it reads apart from the filters. Default `false`.
+   */
+  prominent?: boolean;
   /** Which edge of the field the popover lines up with: `'left'`, or `'right'` for a field that is the last control in a bar, so the popover opens inward rather than past the page's edge. Default `'left'`. */
   anchor?: 'left' | 'right';
 };
@@ -100,6 +106,7 @@ export function PeriodPicker({
   label = 'Period',
   fullWidth = false,
   size,
+  prominent = false,
   anchor: anchorEdge = 'left',
 }: PeriodPickerProps) {
   const theme = useTheme();
@@ -110,7 +117,9 @@ export function PeriodPicker({
   const [to, setTo] = useState('');
   const months = monthsBetween(firstMonth, lastMonth);
   const preset = typeof value === 'string' ? presets.find(({ id }) => id === value) : undefined;
-  const shown = typeof value === 'string' ? (preset?.label ?? '') : rangeLabel(value);
+  // The prominent field shows the months themselves; a preset keeps its name in the field's accessible name and in the list.
+  const named = typeof value === 'string' ? (preset?.label ?? '') : rangeLabel(value);
+  const shown = prominent && preset ? rangeLabel(preset) : named;
 
   const open = (element: HTMLElement) => {
     setAnchor(element);
@@ -180,7 +189,7 @@ export function PeriodPicker({
       {/* A read-only field rather than a button, so it stands the height of the fields beside it in a filter bar and reads as one of them. */}
       <TextField
         size={size}
-        label={label}
+        label={prominent ? undefined : label}
         value={shown}
         onClick={(event: MouseEvent<HTMLElement>) => open(event.currentTarget)}
         onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
@@ -192,23 +201,24 @@ export function PeriodPicker({
         slotProps={{
           input: {
             readOnly: true,
-            startAdornment: (
+            startAdornment: prominent ? undefined : (
               <InputAdornment position="start">
                 <Icon name="date_range" />
               </InputAdornment>
             ),
             endAdornment: (
               <InputAdornment position="end">
-                <Icon name="arrow_drop_down" />
+                <Icon name={prominent ? 'calendar_today' : 'arrow_drop_down'} color={prominent ? 'inherit' : undefined} />
               </InputAdornment>
             ),
-            sx: { cursor: 'pointer' },
+            sx: { cursor: 'pointer', ...(prominent && { bgcolor: 'background.level3', typography: 'body1' }) },
           },
           htmlInput: {
             role: 'combobox',
             'aria-haspopup': 'dialog',
             'aria-expanded': Boolean(anchor),
-            sx: { cursor: 'pointer' },
+            ...(prominent && { 'aria-label': preset ? `${label}: ${preset.label}` : label }),
+            sx: { cursor: 'pointer', ...(prominent && { py: 1.25 }) },
           },
         }}
         fullWidth={fullWidth}

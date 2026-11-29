@@ -3,6 +3,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardHeader from '@mui/material/CardHeader';
+import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
@@ -591,6 +592,67 @@ export const PanelGroups: Story = {
   },
 };
 
+/** `dividers`: parts without a label, set apart by a line the panel's full width; `topItems` sit above them, and a labelled part may start closed. */
+export const PanelDividers: Story = {
+  args: {
+    section: 'assets',
+    sections: sections.map((section) =>
+      section.id === 'assets' && section.panel
+        ? {
+            ...section,
+            panel: {
+              dividers: true,
+              topItems: [{ id: 'insights', label: 'Insights', icon: 'lightbulb' }],
+              items: [],
+              groups: [
+                { id: 'use', items: section.panel.items.slice(0, 2) },
+                { id: 'space', items: section.panel.items.slice(2, 4) },
+                { id: 'more', label: 'More', startCollapsed: true, items: section.panel.items.slice(4) },
+              ],
+            },
+          }
+        : section,
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    const panel = canvas.getByRole('navigation', { name: 'Portfolio' });
+    await expect(panel.querySelectorAll('.MuiDivider-root')).toHaveLength(2);
+    await expect(within(panel).getByRole('button', { name: /^Insights/ })).toBeVisible();
+    const more = within(panel).getByRole('button', { name: 'More' });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    await expect(within(panel).getByRole('button', { name: /^Files/ })).toBeVisible();
+  },
+};
+
+/** `headerBelow`: a row under the header, the width of the page column, such as the chips of a filter on the scope. */
+export const HeaderBelow: Story = {
+  args: {
+    headerBelow: (
+      <Stack direction="row" sx={{ gap: 1, px: 2, pt: 1, alignItems: 'center' }}>
+        <Typography variant="body2">2 of 5</Typography>
+        <Chip label="Type: Office" onDelete={() => {}} />
+      </Stack>
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('2 of 5')).toBeVisible();
+  },
+};
+
+/** The header's Search field opens the same dialog as the rail's button, where the page is at least `md` wide. */
+export const HeaderSearch: Story = {
+  args: { defaultPanelOpen: false },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.queryByRole('combobox', { name: 'Search' });
+    // Too narrow a window leaves the rail's button alone.
+    await userEvent.click(field ?? canvas.getByRole('button', { name: 'Search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Search' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close Search' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+  },
+};
+
 /** A row's actions, in a More Actions button at its end that shows on hover and focus (always on touch); Delete follows a divider, in the error color. */
 export const RowActions: Story = {
   args: { sections: homeSections },
@@ -611,7 +673,7 @@ export const RowActions: Story = {
   },
 };
 
-/** At 900px with the panel and the assistant docked, the header can't hold the crumbs: the scope is one button, its level's icon alone below 140px, named in its tooltip. Closing the assistant gives the crumbs back. */
+/** At 900px with the panel and the assistant docked, the header has no room for the Search field, and the scope's button is its icon alone below 140px, named in its tooltip. Closing the assistant gives the name back. */
 export const NarrowHeader: Story = {
   args: { asideOpen: true },
   decorators: [
@@ -623,13 +685,15 @@ export const NarrowHeader: Story = {
   ],
   play: async ({ canvas, userEvent }) => {
     const header = canvas.getByRole('banner');
-    await expect(within(header).queryByRole('navigation', { name: 'Scope' })).toBeNull();
+    await expect(within(header).queryByRole('combobox', { name: 'Search' })).toBeNull();
     const scope = within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' });
     await expect(scope).not.toHaveTextContent('All properties');
     await userEvent.hover(scope);
     await expect(await screen.findByRole('tooltip')).toHaveTextContent('Portfolio All properties');
+    await userEvent.unhover(scope);
+    await waitFor(() => expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Close Ask Enertiv' }));
-    await waitFor(() => expect(within(header).getByRole('navigation', { name: 'Scope' })).toBeVisible());
+    await waitFor(() => expect(within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' })).toHaveTextContent('All properties'));
   },
 };
 
@@ -698,11 +762,23 @@ export const RecordOpen: Story = {
   },
 };
 
+/** `detailOutlined`: an outline round the record, where its content doesn't show its edge over the page. */
+export const RecordOutlined: Story = {
+  args: {
+    detail: <RecordDrawer record={sampleRecord} onClose={fn()} onSave={fn()} />,
+    detailLabel: sampleRecord.name,
+    detailOutlined: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(getComputedStyle(canvas.getByRole('complementary', { name: 'Harbor Point' })).borderTopWidth).toBe('1px');
+  },
+};
+
 /** Three cards across while the page, not the window, is at least `md` wide: what `useContentUp` answers for a page beside docked panels. */
 function CardsByPageWidth() {
   const across = useContentUp('md');
   return (
-    <Grid container spacing={2}>
+    <Grid container spacing={1}>
       {['Energy Use', 'Energy Cost', 'Emissions'].map((title) => (
         <Grid key={title} size={across ? 4 : 12}>
           <Card variant="outlined">
@@ -753,7 +829,7 @@ export const Phone: Story = {
   },
 };
 
-/** On a phone, the record fills the window less 8px on every side, over the page. */
+/** On a phone, the record is a full-screen sheet over the page. */
 export const PhoneRecord: Story = {
   globals: phoneViewport,
   args: {
@@ -761,7 +837,9 @@ export const PhoneRecord: Story = {
     detailLabel: sampleRecord.name,
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('complementary', { name: 'Harbor Point' })).toBeVisible();
+    const record = canvas.getByRole('complementary', { name: 'Harbor Point' });
+    await expect(record).toBeVisible();
+    await expect(record.getBoundingClientRect().width).toBe(window.innerWidth);
   },
 };
 
@@ -783,14 +861,17 @@ export const PhoneSections: Story = {
   },
 };
 
-/** The scope sits in the header, one button between the menu and Ask Enertiv, so it stays in view as the page scrolls; it opens Change Scope. */
+/** The scope sits in the header, one button between the menu and Ask Enertiv, so it stays in view as the page scrolls; it opens Properties Scope. */
 export const PhoneScope: Story = {
   globals: phoneViewport,
   play: async ({ canvas, userEvent }) => {
     const header = canvas.getByRole('banner');
     await userEvent.click(within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: /^East Region/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Properties Scope' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Group' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^East Region/ }));
+    // Choosing a group keeps the dialog open.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(within(header).getByRole('button', { name: 'Portfolio East Region. Change Scope' })).toBeVisible());
   },
 };

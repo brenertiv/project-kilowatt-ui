@@ -7,6 +7,7 @@ import type { Theme } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Icon } from '../icons';
+import { AgentIcon } from './AgentIcon';
 
 /**
  * A note in a few words: the first sentence of the state, without what follows a colon (a label of one or two
@@ -64,13 +65,13 @@ export type NextStepProps = {
   action?: NextStepAction;
   /** The bar's own label and what pressing it does, in place of Explain: `{ label: 'Help Me Prioritize', onClick }`. Default none. */
   ask?: { label: string; onClick: () => void };
-  /** A mark before the note saying whose note it is, such as the app's assistant mark at 24px. Decorative: hide it from assistive technology. Default none. */
+  /** A mark before the note saying whose note it is, such as the app's assistant mark at 24px. Decorative: hide it from assistive technology. Default `<AgentIcon size={24} />`, the agent's mark. */
   icon?: ReactNode;
 };
 
 /**
  * A page's note bar: one bar under the page header, the page's width and at least 48px tall, on the paper surface
- * with a `border.level0` edge. A mark leads (`icon`), the note follows in a few words (`summary`, or
+ * with a `border.level0` edge. The agent's mark leads (`icon`), the note follows in a few words (`summary`, or
  * `shortNote(state)`) in `subtitle2` and `secondary.main`, and a label ends it: Explain with the `chat` icon, which
  * hands the whole `state` to the app's `NextStepExplain` handler, or the bar's own `ask`. The mark, the note and
  * the label are one button with MUI's hover tint; Dismiss is an icon button beside it, and removes the bar until
@@ -81,7 +82,7 @@ export type NextStepProps = {
  * @summary A note bar under a page header: the state in a few words, Explain to open the assistant on it, and Dismiss.
  * @import import { NextStep } from 'src/components/NextStep';
  */
-export function NextStep({ state, summary, action, ask, icon }: NextStepProps) {
+export function NextStep({ state, summary, action, ask, icon = <AgentIcon size={24} /> }: NextStepProps) {
   // Dismissed, the bar is gone until the page is opened again; nothing remembers it, so a note that still holds comes back.
   const [dismissed, setDismissed] = useState(false);
   const explain = useContext(NextStepExplain);
