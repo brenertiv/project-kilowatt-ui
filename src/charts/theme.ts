@@ -67,6 +67,8 @@ export function chartColors(scheme: ColorScheme) {
     surface: color(card),
     /** Range bands (weekends, schedules): action.hover over the card. */
     band: color(palette.action.hover),
+    /** A named span (the time before a meter was connected): a step stronger than `band`, `action.selected` over the card in light, and in dark `background.level1`, a surface darker than the card rather than lighter (`bandFill`). */
+    rangeBand: scheme === 'dark' ? color(palette.background.level1) : color(palette.action.selected),
     /** Target and reference lines, drawn dashed. */
     reference: color(palette.text.secondary),
     /** The hatching of a mark with no value (a heatmap cell with no data): border.level3, the strongest surface border, so it shows in both schemes. */
@@ -127,6 +129,20 @@ export { dateLabelFormats } from './departures';
  * slice) shows its exact value in a tooltip. Use it in a tooltip's text: `{valueY.formatNumber('${tooltipNumberFormat}')}`.
  */
 export const tooltipNumberFormat = '#,###.##';
+
+/**
+ * Fills a date axis's range as a named span (Rules → Charts): `rangeBand` at full strength, behind the axis's gridlines,
+ * which amCharts would otherwise draw it over, so the periods stay ruled through it. Every chart that draws a named span
+ * takes it from here.
+ *
+ * @param item - The range's data item, after `createAxisRange`.
+ * @param colors - The chart's colors, from `useChart`.
+ */
+export function bandFill(item: am5.DataItem<am5xy.IDateAxisDataItem>, colors: ReturnType<typeof chartColors>) {
+  const fill = item.get('axisFill');
+  fill?.setAll({ fill: colors.rangeBand, fillOpacity: 1, visible: true });
+  fill?.toBack();
+}
 
 /**
  * A chart's padding at its sides and bottom, in theme spacing units, when it sits straight in a `Card`:

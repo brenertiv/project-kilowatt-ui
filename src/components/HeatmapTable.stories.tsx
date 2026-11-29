@@ -138,3 +138,23 @@ export const Paged: Story = {
     await expect(canvas.getByRole('button', { name: 'Go to next page' })).toBeVisible();
   },
 };
+
+const openMonth = fn();
+
+/** Cells that open: `onOpen` makes a cell's value a button, underlined as a figure that opens its explanation is, and `openLabel` says what it opens. */
+export const OpenableCells: Story = {
+  name: 'Cells that open',
+  parameters: { card: { title: 'Usage Tracking' } },
+  args: {
+    cells: varianceCells.map((cell) => ({ ...cell, onOpen: () => openMonth(cell.row, cell.column), openLabel: `View ${cell.column} 2026 details` })),
+    unit: '%',
+    cap: 30,
+    worse: 'none',
+    sides: ['Less than a year earlier', 'More than a year earlier'],
+    label: 'Usage Tracking, 2026, each month opening its details',
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^View Jan 2026 details: 350 Park Avenue, Jan/ }));
+    await expect(openMonth).toHaveBeenCalledWith('350 Park Avenue', 'Jan');
+  },
+};

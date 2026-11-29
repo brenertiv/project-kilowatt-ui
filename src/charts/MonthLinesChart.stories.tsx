@@ -96,3 +96,21 @@ export const MissingMonth: Story = {
     await expect(args.onMissingClick).not.toHaveBeenCalledWith(expect.objectContaining({ month: 'Feb' }));
   },
 };
+
+/** Every month opens: `onPeriodClick` hands back the row of the month clicked, so the page can open the month. */
+export const OpenAMonth: Story = {
+  name: 'Open a month',
+  parameters: { card: { title: 'Electricity by Month' } },
+  args: {
+    onPeriodClick: fn(),
+    summary: 'Electricity by month, 2023 to 2025, each month opening its details; March and November 2025 have no data.',
+  },
+  play: async ({ args, canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /each month opening its details/ });
+    await waitFor(() => expect(hasPlot(figure)).toBe(true));
+    await waitFor(() => {
+      clickPlot(figure, 1.5 / 12);
+      expect(args.onPeriodClick).toHaveBeenCalledWith(expect.objectContaining({ month: 'Feb' }));
+    });
+  },
+};

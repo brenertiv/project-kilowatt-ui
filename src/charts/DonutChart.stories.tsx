@@ -107,7 +107,7 @@ export const PositiveAndNegative: Story = {
   },
 };
 
-/** A filter: each legend entry is a toggle button, and a click on it or its slice selects that part while the rest step back. The page keeps the selection. */
+/** A filter: each legend entry is a pressable label, and a click on it or its slice selects that part while the rest step back. The page keeps the selection. */
 export const Filter: Story = {
   parameters: { card: { title: 'Properties by Type' } },
   args: {
@@ -156,5 +156,21 @@ export const InnerRadius: Story = {
     unit: 'properties',
     summary: `${propertyTotal} properties; office is the largest type, ${share(propertyTypes, propertyTypes[0].value)} of them.`,
     innerRadius: 64,
+  },
+};
+
+/** Amounts in place of shares: `legendValue="value"`, for a chart beside others that count. */
+export const LegendValues: Story = {
+  name: 'Amounts in the legend',
+  parameters: { card: { title: 'Properties by Type' } },
+  args: {
+    data: propertyTypes,
+    unit: 'properties',
+    summary: `${propertyTotal} properties; ${propertyTypes[0].value} of them are offices.`,
+    legendValue: 'value',
+  },
+  play: async ({ canvas }) => {
+    const entry = `Office ${propertyTypes[0].value}`;
+    await expect(canvas.getByText((_, element) => element?.tagName === 'P' && element.textContent === entry)).toBeVisible();
   },
 };

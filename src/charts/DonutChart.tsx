@@ -2,8 +2,8 @@ import { useCallback, type ReactNode } from 'react';
 import * as am5 from '@amcharts/amcharts5';
 import * as am5percent from '@amcharts/amcharts5/percent';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
 import Typography from '@mui/material/Typography';
 import { rgbToHex } from '@mui/material/styles';
 import { createSchemeTheme } from '../mui/theme';
@@ -35,10 +35,12 @@ export type DonutChartProps = {
   height?: number;
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`): `2` (16px) to line up with `CardContent` and the card's title, `1` (8px) for a tighter fit, `0` to run edge to edge. Default `2`. */
   inset?: ChartInset;
-  /** Makes the chart a filter: called with a part's category when its slice or its legend entry is clicked; each legend entry becomes a toggle button. Default none: the chart and its legend are read-only. */
+  /** Makes the chart a filter: called with a part's category when its slice or its legend entry is clicked; each legend entry becomes a pressable label, drawn as the read-only one. Default none: the chart and its legend are read-only. */
   onSelect?: (category: string) => void;
   /** The categories currently selected, with `onSelect`; while any are, the others step back. Default none. */
   selected?: string[];
+  /** What the legend gives beside each name: its `share` of the whole ("Office 42%") or its `value` ("Office 6"), for a chart whose neighbors count. Default `'share'`. */
+  legendValue?: 'share' | 'value';
 };
 
 /** How far an unselected slice steps back while others are selected. */
@@ -83,7 +85,7 @@ function slices(data: DonutSlice[], otherLabel: string): DonutSlice[] {
  * `slot` for a product meaning, or every one the same `fill` at stepped opacities; a `negative` part
  * (Onboarding beside Live) takes `chart.seriesShade`, a shade off the card. Past six parts,
  * the smallest are grouped into one neutral slice. The chart sits in a `figure` named by `summary`.
- * With `onSelect` it's a filter: a slice, or its legend entry (a toggle button), selects its part.
+ * With `onSelect` it's a filter: a slice, or its legend entry (a pressable label), selects its part.
  * Put it in a `Card` under a `CardHeader`.
  *
  * @summary A donut chart of up to six parts of a whole, with the total in the middle and a legend that can filter.
@@ -100,6 +102,7 @@ export function DonutChart({
   inset = 2,
   onSelect,
   selected,
+  legendValue = 'share',
 }: DonutChartProps) {
   const picked = selected ?? [];
   const dimmed = (category: string) => picked.length > 0 && !picked.includes(category);
@@ -169,12 +172,12 @@ export function DonutChart({
         }}
       />
     );
-    // The name, then its share in the supporting text color: an entry reads "Office 42%".
+    // The name, then its share (or, with `legendValue="value"`, its amount) in the supporting text color: an entry reads "Office 42%" or "Office 6".
     const label: ReactNode = (
       <>
         {category}{' '}
         <Box component="span" sx={{ color: 'text.secondary' }}>
-          {share(value)}
+          {legendValue === 'value' ? whole.format(value) : share(value)}
         </Box>
       </>
     );
@@ -195,20 +198,28 @@ export function DonutChart({
           </Typography>
         </Stack>
       </Box>
-      {/* The legend: read-only text, or with onSelect one toggle button per part, so the filter works by keyboard and names what each color is. */}
+      {/* The legend: text like every other chart's. With onSelect each entry is a plain button with no border or fill, pressed
+          while its part is picked, so the filter works by keyboard and names what each color is. */}
       <Stack
         component="ul"
         direction="row"
         aria-label={onSelect ? `Filter ${summary}` : undefined}
-        sx={{ listStyle: 'none', m: 0, p: 0, pt: 1.5, columnGap: onSelect ? 1 : 2, rowGap: onSelect ? 1 : 0.5, flexWrap: 'wrap', justifyContent: 'center' }}
+        sx={{ listStyle: 'none', m: 0, p: 0, pt: 1.5, columnGap: 2, rowGap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}
       >
         {legend.map(({ category, swatch, label }) => (
           <li key={category}>
             {onSelect ? (
-              <ToggleButton value={category} selected={picked.includes(category)} onChange={() => onSelect(category)} sx={{ gap: 1, fontVariantNumeric: 'tabular-nums' }}>
+              <ButtonBase
+                aria-pressed={picked.includes(category)}
+                onClick={() => onSelect(category)}
+                // 24px tall at least, the smallest hit area (Rules → Accessibility).
+                sx={{ gap: 1, minHeight: (theme) => theme.spacing(3), borderRadius: 1, '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}
+              >
                 {swatch}
-                {label}
-              </ToggleButton>
+                <Typography variant="body2" component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {label}
+                </Typography>
+              </ButtonBase>
             ) : (
               <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
                 {swatch}

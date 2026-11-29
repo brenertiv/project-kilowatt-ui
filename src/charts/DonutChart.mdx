@@ -44,6 +44,7 @@ Props, with their defaults:
 - `inset`: the padding at the sides and bottom, `2` (16px), `1` (8px) or `0`. Default `2`.
 - `onSelect`: makes the chart a filter, called with a part's category. Default none: read-only.
 - `selected`: the categories selected, with `onSelect`. Default none.
+- `legendValue`: what the legend gives beside each name, the part's `'share'` or its `'value'`. Default `'share'`.
 
 ## Variants
 
@@ -51,7 +52,8 @@ Props, with their defaults:
 - **Grouped into Other.** With more than six parts, the five largest keep their slices and the rest are summed into one slice in `chart.neutral`, named by `otherLabel`. Say in the summary what "Other" holds.
 - **Meanings.** Parts that stand for a product meaning (a work-order type, a utility) take their `slot`: spread `meaningColor(workOrderTypeSlots, type)` into each slice, keyed on the API's name, so the meaning has one color on every chart. Parts without a slot take the free ones, largest first.
 - **Positive and negative.** Two parts of one quantity (live and onboarding, leased and vacant, metered and not metered): the positive takes brand blue (`slot: 0`) or aquaverde (`slot: 1`), and the other part takes `negative`, which draws its slice and its legend dot in `chart.seriesShade`, a shade darker than the card in light and lighter than it in dark, as `SegmentedBar` draws its negative part. It takes no slot and comes after the other parts whatever its size, so only the positive reads as data. The dot has no edge of its own: the shade is a step off the card in both schemes, and the legend names the part.
-- **Filter.** With `onSelect`, the chart filters what's beside it (the map, a table): each legend entry becomes a toggle button, pressed while its part is selected, and a click on a slice or its entry passes its category to `onSelect`. The page keeps the selection and passes it back as `selected`. While anything is selected, the other slices and swatches step back. Without `onSelect`, the legend is read-only text.
+- **Filter.** With `onSelect`, the chart filters what's beside it (the map, a table): each legend entry becomes a pressable label, drawn as the read-only entry with no border or fill and pressed while its part is selected, and a click on a slice or its entry passes its category to `onSelect`. The page keeps the selection and passes it back as `selected`. While anything is selected, the other slices and swatches step back. Without `onSelect`, the legend is read-only text.
+- **Amounts in the legend.** `legendValue="value"` gives each part's amount beside its name (“Office 6”) in place of its share, for a chart whose neighbors count.
 - **One color.** With `fill` (a palette key such as `'secondary.main'`), every slice takes that one color, stepping down in opacity from the largest, and the total takes it too: for a chart on a colored surface, where the series colors would clash. The legend's swatches repeat each slice's step.
 - **Inner radius.** `innerRadius` sets the hole, in percent of the ring's radius: the default 82 is a thin ring that leaves room for the total; lower it for a thicker ring where the slices need more weight.
 
@@ -77,7 +79,7 @@ Props, with their defaults:
 ## MUI departures
 
 - `chart-palette`: slices take `chart.series` in order, largest first, the grouped slice takes `chart.neutral`, and a `negative` part takes `chart.seriesShade`; the legend's swatches repeat each slice's color from the same palette roles.
-- `selected-fills-icons`, `focus-ring` and `toggle-button-text`: a filter's legend entries are MUI's `ToggleButton` with Kilowatt's selected fill, focus ring and text.
+- `focus-ring`: a filter's legend entries are MUI's `ButtonBase` with Kilowatt's focus ring.
 
 Theme-wide departures (the surface levels the card sits on, the theme radius) apply too; see Foundations → MUI departures.
 
@@ -101,7 +103,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - The total and the legend are text, so screen readers read them after the summary; the dot between a part and its share is hidden from them, so an entry reads "Office 42%".
 - A negative part's shade is faint by design (about 1.6:1 against the card); its name and share in the legend, and the total in the middle, carry it, so say both parts in `summary`.
 - Slices are told apart by the legend (name, share and a swatch in the slice's color) as well as color, and by their order, largest first.
-- A filter's legend entries are toggle buttons, named by their part and share, at least 24px tall, reachable by Tab and announcing whether each part is selected (`aria-pressed`); the slices themselves respond to the pointer only, so the buttons are the way in for keyboard and screen-reader users.
+- A filter's legend entries are buttons, named by their part and share, at least 24px tall, reachable by Tab and announcing whether each part is selected (`aria-pressed`); the slices themselves respond to the pointer only, so the buttons are the way in for keyboard and screen-reader users.
 - For exact values, offer the data as a table beside the chart.
 
 ## Related

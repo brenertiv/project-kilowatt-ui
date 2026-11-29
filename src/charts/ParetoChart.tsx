@@ -26,6 +26,10 @@ export type ParetoChartProps = {
   height?: number;
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`): `2` (16px) to line up with `CardContent` and the card's title, `1` (8px) for a tighter fit, `0` to run edge to edge. Default `2`. */
   inset?: ChartInset;
+  /** Whether the last row is the smallest items grouped into one ("Other"): it stays last, after the sorted items, whatever its size. Default `false`. */
+  otherLast?: boolean;
+  /** Called with an item's row when its column is clicked, as `ColumnChart`'s. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
+  onCategoryClick?: (row: Record<string, string | number>) => void;
 };
 
 /**
@@ -40,12 +44,13 @@ export type ParetoChartProps = {
  * @summary A Pareto chart: amounts as columns, largest first, with their cumulative share as a line.
  * @import import { ParetoChart } from 'src/charts/ParetoChart';
  */
-export function ParetoChart({ data, categoryField, valueField, name, unit, summary, cumulativeName = 'Cumulative share', threshold = 80, height = 260, inset = 2 }: ParetoChartProps) {
+export function ParetoChart({ data, categoryField, valueField, name, unit, summary, cumulativeName = 'Cumulative share', threshold = 80, height = 260, inset = 2, otherLast = false, onCategoryClick }: ParetoChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
       const chart = root.container.children.push(am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0 }));
       // Largest first, and each item's cumulative share of the total.
-      const sorted = [...data].sort((a, b) => Number(b[valueField]) - Number(a[valueField]));
+      const items = otherLast ? data.slice(0, -1) : data;
+      const sorted = [...items].sort((a, b) => Number(b[valueField]) - Number(a[valueField])).concat(otherLast ? data.slice(-1) : []);
       const total = sorted.reduce((sum, row) => sum + Number(row[valueField]), 0);
       let running = 0;
       const rows = sorted.map((row) => {
@@ -78,6 +83,13 @@ export function ParetoChart({ data, categoryField, valueField, name, unit, summa
         // Each column shows its full value on hover, since the axis rounds to compact numbers.
         tooltipText: `{categoryX}, ${name}: {valueY.formatNumber('${tooltipNumberFormat}')} ${unit}`,
       });
+      if (onCategoryClick) {
+        columns.columns.template.set('cursorOverStyle', 'pointer');
+        columns.columns.template.events.on('click', ({ target }) => {
+          const row = target.dataItem?.dataContext as Record<string, string | number> | undefined;
+          if (row) onCategoryClick(row);
+        });
+      }
 
       // The cumulative share: context for the columns, so it takes `chart.neutral`, each item marked with a hollow dot.
       const stroke = colors.neutral;
@@ -103,7 +115,7 @@ export function ParetoChart({ data, categoryField, valueField, name, unit, summa
       cumulative.data.setAll(rows);
       chart.children.push(legend(root)).data.setAll([columns, cumulative]);
     },
-    [data, categoryField, valueField, name, unit, cumulativeName, threshold],
+    [data, categoryField, valueField, name, unit, cumulativeName, threshold, otherLast, onCategoryClick],
   );
   const ref = useChart(build);
 
