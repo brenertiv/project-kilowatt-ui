@@ -60,7 +60,7 @@ export const Color: Story = {
       <Stack spacing={3}>
         {intents.map((intent) => (
           <Stack key={intent} spacing={1}>
-            <Typography variant="subtitle2">{intent}</Typography>
+            <Typography variant="subtitle2" component="p">{intent}</Typography>
             <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
               {(['main', 'light', 'dark', 'contrastText'] as const).map((key) => (
                 <Swatch key={key} color={`${intent}.${key}`} label={key} />
@@ -69,7 +69,7 @@ export const Color: Story = {
           </Stack>
         ))}
         <Stack spacing={1}>
-          <Typography variant="subtitle2">surfaces, level0 (background) to level5</Typography>
+          <Typography variant="subtitle2" component="p">surfaces, level0 (background) to level5</Typography>
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {['level0', 'level1', 'level2', 'level3', 'level4', 'level5'].map((level) => (
               <Swatch key={level} color={`background.${level}`} label={level} />
@@ -77,7 +77,7 @@ export const Color: Story = {
           </Stack>
         </Stack>
         <Stack spacing={1}>
-          <Typography variant="subtitle2">borders, level0 (faintest) to level3 (strongest, for outlines on interactive elements), on each surface</Typography>
+          <Typography variant="subtitle2" component="p">borders, level0 (faintest) to level3 (strongest, for outlines on interactive elements), on each surface</Typography>
           <Stack spacing={1}>
             {['level0', 'level1', 'level2', 'level3', 'level4', 'level5'].map((surface) => (
               <Stack key={surface} direction="row" spacing={2} sx={{ bgcolor: `background.${surface}`, p: 1.5, borderRadius: 1, alignItems: 'center' }}>
@@ -92,7 +92,7 @@ export const Color: Story = {
           </Stack>
         </Stack>
         <Stack spacing={1}>
-          <Typography variant="subtitle2">text</Typography>
+          <Typography variant="subtitle2" component="p">text</Typography>
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {['text.primary', 'text.secondary', 'text.tertiary', 'text.disabled'].map((path) => (
               <Swatch key={path} color={path} label={path} />

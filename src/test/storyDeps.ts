@@ -49,6 +49,7 @@ export const storyDeps = [
   '@mui/material/CardActions',
   '@mui/material/CardContent',
   '@mui/material/CardHeader',
+  '@mui/material/CardMedia',
   '@mui/material/Checkbox',
   '@mui/material/Chip',
   '@mui/material/CircularProgress',

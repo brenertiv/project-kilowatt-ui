@@ -80,7 +80,7 @@ declare module '@mui/material/styles' {
 }
 
 declare module '@mui/material/Typography' {
-  /** `variant="brand"`: the serif for branded moments (`brand-type`). */
+  /** `variant="brand"`: the serif of the first login (`brand-type`). */
   interface TypographyPropsVariantOverrides {
     brand: true;
   }
