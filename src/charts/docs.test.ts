@@ -34,6 +34,7 @@ const charts: ChartName[] = [
   'BubbleChart',
   'StripPlot',
   'FunnelChart',
+  'MirrorChart',
 ];
 
 /** The body of one `## heading` section. */

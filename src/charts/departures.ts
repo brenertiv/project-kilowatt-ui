@@ -39,7 +39,8 @@ export type ChartName =
   | 'ParetoChart'
   | 'BubbleChart'
   | 'StripPlot'
-  | 'FunnelChart';
+  | 'FunnelChart'
+  | 'MirrorChart';
 
 /** What a theme entry's `apply` works with, for one chart root and color scheme. */
 export type ChartThemeContext = {
@@ -131,12 +132,13 @@ const all: ChartName[] = [
   'BubbleChart',
   'StripPlot',
   'FunnelChart',
+  'MirrorChart',
 ];
 const xy: ChartName[] = ['LineChart', 'MonthLinesChart', 'ColumnChart', 'IntervalChart', 'ComboChart'];
 /** XY charts with a vertical value axis: a waterfall, a Mekko, a Pareto and a bubble chart, beside the time and column charts. */
 const vertical: ChartName[] = [...xy, 'WaterfallChart', 'MekkoChart', 'ParetoChart', 'BubbleChart'];
-/** XY charts whose rows run down the left: bars, dumbbells, bullets and strips. */
-const rowed: ChartName[] = ['DumbbellChart', 'BulletChart', 'StripPlot'];
+/** XY charts whose rows run down the left: bars, dumbbells, bullets, strips and mirrors. */
+const rowed: ChartName[] = ['DumbbellChart', 'BulletChart', 'StripPlot', 'MirrorChart'];
 /** Charts with an amCharts legend. */
 const legended: ChartName[] = [...xy, 'RadarChart', 'MekkoChart', 'ParetoChart'];
 /** Charts off the XY grid that still draw gridlines, write axis numbers or carry a legend. */
@@ -757,5 +759,18 @@ export const chartDepartures: ChartDeparture[] = [
       where: 'Every funnel, used only where a spec names one',
     },
     check: /FunnelSeries\.new/,
+  },
+  {
+    id: 'mirrored-sides',
+    kind: 'convention',
+    title: 'A mirror has one scale and no minus signs',
+    why: "amCharts' stacked bar chart with negative values draws one side to the left of 0 by making its values negative, and names each side with a label inside the plot that can sit over the bars. The sign is only how it's drawn, so Kilowatt leaves it off the axis, the labels and the tooltips; gives both sides one scale to the same end, so 0 is the middle and lengths compare across it; names each side over its half of the plot with a dot in its color, in place of a legend; and writes No data beside 0 where a side has no value, so a gap never reads as zero.",
+    charts: ['MirrorChart'],
+    convention: {
+      amchartsDefault: 'Negative values with a number format that drops the sign, side names as labels inside the plot, cursor zoom',
+      kilowatt: '`left` and `right` as positive numbers in the first two `chart.series` colors, one symmetric value axis with no signs, `leftName` and `rightName` over their halves, compact values at the bars\' outer ends, no zoom',
+      where: 'Every chart of one measure in two parts either side of 0',
+    },
+    check: /strictMinMax: true/,
   },
 ];
