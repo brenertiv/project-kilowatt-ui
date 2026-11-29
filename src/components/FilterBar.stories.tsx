@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import InputAdornment from '@mui/material/InputAdornment';
-import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, waitFor, within } from 'storybook/test';
 import { useContentWidth } from 'src/components/contentWidth';
-import { FilterBar, filterWidth, type FilterBarView } from 'src/components/FilterBar';
+import { FilterBar, type FilterBarView } from 'src/components/FilterBar';
+import { listItem, menuItem, toggleItem } from 'src/components/filterItems';
 import type { Period, PeriodPreset } from 'src/components/PeriodPicker';
 import { Icon } from 'src/icons';
 
@@ -14,8 +14,8 @@ const presets: PeriodPreset[] = [
   { id: 'ytd', label: 'Year to date', from: '2026-01', to: '2026-09' },
   { id: 'last-12', label: 'Last 12 months', from: '2025-10', to: '2026-09' },
 ];
-const views: FilterBarView<'cards' | 'table'>[] = [
-  { value: 'cards', label: 'Cards', icon: 'grid_view' },
+const views: FilterBarView<'dashboard' | 'table'>[] = [
+  { value: 'dashboard', label: 'Dashboard', icon: 'grid_view' },
   { value: 'table', label: 'Table', icon: 'table_rows' },
 ];
 
@@ -31,41 +31,34 @@ function AtPageWidth({ width, children }: { width: number; children: ReactNode }
 
 type Parts = { filters?: boolean; period?: boolean; view?: boolean; fold?: boolean; search?: boolean };
 
-/** A page's bar, holding its choices in state as a page would. Two filters, set small with the rest of the bar. */
+const types = [
+  { value: 'office' as const, label: 'Office', count: 9 },
+  { value: 'industrial' as const, label: 'Industrial', count: 5 },
+  { value: 'retail' as const, label: 'Retail', count: 0 },
+];
+const utilities = [
+  { value: 'all' as const, label: 'Energy', detail: 'kBtu' },
+  { value: 'electricity' as const, label: 'Electricity', detail: 'kWh' },
+  { value: 'water' as const, label: 'Water', detail: 'gal' },
+];
+
+/** A page's bar, holding its choices in state as a page would: three filters in order of importance. */
 function Bar({ filters, period, view, fold, search }: Parts) {
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('all');
-  const [utility, setUtility] = useState('all');
+  const [type, setType] = useState<('office' | 'industrial' | 'retail')[]>([]);
+  const [utility, setUtility] = useState<'all' | 'electricity' | 'water'>('all');
+  const [estimated, setEstimated] = useState(false);
   const [chosen, setChosen] = useState<Period>('ytd');
-  const [layout, setLayout] = useState<'cards' | 'table'>('cards');
-  const select = (label: string, value: string, onChange: (next: string) => void, options: string[], fullWidth: boolean) => (
-    <TextField select label={label} value={value} onChange={(event) => onChange(event.target.value)} fullWidth={fullWidth} sx={fullWidth ? undefined : { minWidth: filterWidth }}>
-      <MenuItem value="all">All</MenuItem>
-      {options.map((option) => (
-        <MenuItem key={option} value={option}>
-          {option}
-        </MenuItem>
-      ))}
-    </TextField>
-  );
+  const [layout, setLayout] = useState<'dashboard' | 'table'>('dashboard');
   return (
     <FilterBar
-      filters={
+      items={
         filters
-          ? {
-              count: 2,
-              set: [type, utility].filter((value) => value !== 'all').length,
-              render: (fullWidth) => (
-                <>
-                  {select('Property Type', type, setType, ['Office', 'Industrial'], fullWidth)}
-                  {select('Utility', utility, setUtility, ['Electricity', 'Natural gas'], fullWidth)}
-                </>
-              ),
-              onClear: () => {
-                setType('all');
-                setUtility('all');
-              },
-            }
+          ? [
+              menuItem({ id: 'utility', label: 'Utility', options: utilities, value: utility, fallback: 'all', onChange: setUtility }),
+              listItem({ id: 'type', label: 'Property Type', options: types, value: type, onChange: setType, allLabel: 'All Types' }),
+              toggleItem({ id: 'estimated', label: 'Estimated Only', checked: estimated, onChange: setEstimated }),
+            ]
           : undefined
       }
       period={period ? { presets, value: chosen, onChange: setChosen, firstMonth: '2024-01', lastMonth: '2026-09' } : undefined}
@@ -104,34 +97,44 @@ const meta = {
   component: FilterBar,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['TextField', 'IconButton', 'Menu', 'MenuItem', 'Popover', 'Drawer', 'Tooltip', 'Button'] },
+  parameters: { muiComponents: ['TextField', 'IconButton', 'Menu', 'MenuItem', 'Popover', 'Drawer', 'Tooltip', 'Button', 'ToggleButton', 'Select', 'Switch'] },
 } satisfies Meta<typeof FilterBar>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Filters on the left, the period on the right, the view to the right of the period, all on one row, every control small together. */
+/** Every filter on one row in order of importance, the period and the view at its right. A filter opens its own control under it. */
 export const Full: Story = {
   render: () => (
-    <AtPageWidth width={880}>
+    <AtPageWidth width={1000}>
       <Bar filters period view />
     </AtPageWidth>
   ),
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('group', { name: 'Filters' })).toBeVisible();
-    await expect(canvas.getByRole('combobox', { name: 'Property Type' })).toBeVisible();
+  play: async ({ canvas, userEvent }) => {
     await expect(canvas.queryByRole('combobox', { name: 'Filters' })).toBeNull();
+    const field = canvas.getByRole('combobox', { name: 'Property Type' });
+    await userEvent.click(field);
+    const popover = await screen.findByRole('dialog', { name: 'Property Type' });
+    await expect(within(popover).getByRole('checkbox', { name: /Retail/ })).toBeDisabled();
+    await userEvent.click(within(popover).getByRole('checkbox', { name: /Office/ }));
+    await expect(field).toHaveValue('Office');
+    await userEvent.click(within(popover).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },
 };
 
-/** Filters alone stay on the left. */
-export const FiltersOnly: Story = {
-  name: 'Filters only',
+/** A yes or no is a toggle button, set in one click; it's a switch inside the Filters field. */
+export const Toggle: Story = {
   render: () => (
-    <AtPageWidth width={880}>
+    <AtPageWidth width={1000}>
       <Bar filters />
     </AtPageWidth>
   ),
+  play: async ({ canvas, userEvent }) => {
+    const toggle = canvas.getByRole('button', { name: 'Estimated Only' });
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  },
 };
 
 /** The period and the view alone stay on the right; with no view, the period sits at the right. */
@@ -144,7 +147,7 @@ export const PeriodAndView: Story = {
   ),
 };
 
-/** The view is an icon button showing the chosen view, which opens a menu of every view; a menu rather than a toggle, so there can be more than two. */
+/** The view is an outlined icon button showing the chosen view, which opens a menu of every view; a menu rather than a toggle, so there can be more than two. */
 export const View: Story = {
   render: () => (
     <AtPageWidth width={880}>
@@ -152,38 +155,39 @@ export const View: Story = {
     </AtPageWidth>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'View: Cards' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'View: Dashboard' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Table' }));
     await expect(await canvas.findByRole('button', { name: 'View: Table' })).toBeVisible();
   },
 };
 
-/** Where the bar no longer fits the page, the filters fold into one Filters field saying how many are set; from `sm` up it opens them in a popover under the field, two to a row, with Clear All and Done. */
-export const Folded: Story = {
+/** Where they don't all fit, the least important fold into the Filters field, in order; it counts the set ones inside it, and opens them with Clear All and Done. */
+export const PartlyFolded: Story = {
+  name: 'Partly folded',
   render: () => (
-    <AtPageWidth width={560}>
+    <AtPageWidth width={720}>
       <Bar filters period view />
     </AtPageWidth>
   ),
   play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole('combobox', { name: 'Utility' })).toBeVisible();
+    await expect(canvas.queryByRole('combobox', { name: 'Property Type' })).toBeNull();
     const field = canvas.getByRole('combobox', { name: 'Filters' });
     await expect(field).toHaveValue('None');
-    await expect(field).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(field);
     const sheet = await screen.findByRole('dialog', { name: 'Filters' });
     await expect(field).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(within(sheet).getByRole('combobox', { name: 'Utility' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Electricity' }));
-    await expect(field).toHaveValue('1 set');
+    await userEvent.click(within(sheet).getByRole('switch', { name: 'Estimated Only' }));
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: /Office/ }));
+    await expect(field).toHaveValue('2 set');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Clear All' }));
     await expect(field).toHaveValue('None');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull());
-    await expect(field).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
-/** On a phone the folded filters open in a bottom sheet across the window, one to a row; the popover is for wider windows. */
+/** On a phone every filter folds, and the field opens a bottom sheet across the window; the popover is for wider windows. */
 export const FoldedOnPhone: Story = {
   name: 'Folded on a phone',
   globals: { viewport: { value: 'phone', isRotated: false } },
@@ -201,35 +205,22 @@ export const FoldedOnPhone: Story = {
   },
 };
 
-/** With no period beside it, the folded Filters field sits at the left and is never wider than the period field (260px). */
-export const FoldedFiltersOnly: Story = {
-  name: 'Folded filters only',
+/** `fold` folds every filter into the Filters field at any width, at most 200px wide. */
+export const AlwaysFolded: Story = {
+  name: 'Always folded',
   render: () => (
-    <AtPageWidth width={400}>
-      <Bar filters />
+    <AtPageWidth width={1000}>
+      <Bar filters fold />
     </AtPageWidth>
   ),
   play: async ({ canvas }) => {
     const field = canvas.getByRole('combobox', { name: 'Filters' });
-    await expect(field.closest('.MuiTextField-root')!.getBoundingClientRect().width).toBeLessThanOrEqual(260);
-  },
-};
-
-/** `fold` folds the filters into the Filters field at any width, for a page that keeps its row for something else. */
-export const AlwaysFolded: Story = {
-  name: 'Always folded',
-  render: () => (
-    <AtPageWidth width={880}>
-      <Bar filters period view fold />
-    </AtPageWidth>
-  ),
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('combobox', { name: 'Filters' })).toBeVisible();
+    await expect(field.closest('.MuiTextField-root')!.getBoundingClientRect().width).toBeLessThanOrEqual(200);
     await expect(canvas.queryByRole('combobox', { name: 'Property Type' })).toBeNull();
   },
 };
 
-/** `before` puts a control, a small search field, at the row's start, taking its free width; the filters fold beside it and the bar leaves no margin under itself. */
+/** `before` puts a control, a search field, at the row's start, taking its free width; every filter folds beside it and the bar leaves no margin under itself. */
 export const WithSearch: Story = {
   name: 'With a search field',
   render: () => (
@@ -242,13 +233,13 @@ export const WithSearch: Story = {
     await userEvent.click(canvas.getByRole('combobox', { name: 'Filters' }));
     const popover = await screen.findByRole('dialog', { name: 'Filters' });
     // The popover fades in: wait for it before reading what it holds.
-    await waitFor(() => expect(within(popover).getByRole('combobox', { name: 'Property Type' })).toBeVisible());
+    await waitFor(() => expect(within(popover).getByRole('group', { name: 'Property Type' })).toBeVisible());
     await userEvent.click(within(popover).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull());
   },
 };
 
-/** Narrower still, the period takes a row of its own at full width, and the Filters field grows into the row under it, up to the period field's width. */
+/** Narrower still, the period takes a row of its own at full width. */
 export const PeriodOwnRow: Story = {
   name: 'Period on its own row',
   render: () => (

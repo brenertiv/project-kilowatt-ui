@@ -50,3 +50,15 @@ export function useContentUp(key: Breakpoint | number) {
   const available = width ?? (typeof window === 'undefined' ? 0 : window.innerWidth);
   return available >= (typeof key === 'number' ? key : theme.breakpoints.values[key]);
 }
+
+/**
+ * The page's content width in pixels, as `useContentUp` measures it; outside `AppShell`, the window's. The filters bar
+ * fits its filters into it.
+ *
+ * @summary The page's content width, for a component that fits its parts into it.
+ * @import import { usePageWidth } from 'src/components/contentWidth';
+ */
+export function usePageWidth() {
+  const width = useContext(ContentWidth);
+  return width ?? (typeof window === 'undefined' ? 0 : window.innerWidth);
+}
