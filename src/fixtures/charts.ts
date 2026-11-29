@@ -371,3 +371,10 @@ export const energyStarByProperty = Array.from({ length: 30 }, (_, i) => {
   const center = { Office: 74, Multifamily: 62, Retail: 55, Industrial: 81 }[type];
   return { property: `Property ${String(i + 1).padStart(2, '0')}`, type, score: Math.max(1, Math.min(100, Math.round(center + 22 * Math.sin(i * 2.7 + 0.4)))) };
 });
+
+/** A portfolio's usage by utility over 12 months, split by who controls it, in kBtu (one unit, so the utilities share a scale), largest first. */
+export const utilityUsageByControl = [
+  { utility: 'Electricity', landlord: 18_420_000, tenant: 26_310_000 },
+  { utility: 'Natural Gas', landlord: 12_760_000, tenant: 8_940_000 },
+  { utility: 'Steam', landlord: 9_180_000, tenant: 2_350_000 },
+];
