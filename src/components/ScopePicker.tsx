@@ -1052,7 +1052,7 @@ type PropertyCardsProps = {
 };
 
 /**
- * The properties as a grid of outlined cards, each its square photo over its name,
+ * The properties as a grid of outlined cards, each its 16:9 photo over its name,
  * city and type, and floor area. A card is one `CardActionArea`: it opens its property as the scope, or in select mode
  * picks it (the whole card is the checkbox, as a table row is). The property in scope and the picked ones take the
  * brand-blue outline.
@@ -1081,9 +1081,9 @@ function PropertyCards({ rows, labelledBy, compact, selecting, picked, currentId
             >
               <Box sx={{ position: 'relative' }}>
                 {property.image ? (
-                  <CardMedia component="img" image={property.image} alt="" sx={{ aspectRatio: '1 / 1', objectFit: 'cover' }} />
+                  <CardMedia component="img" image={property.image} alt="" sx={{ aspectRatio: '16 / 9', objectFit: 'cover' }} />
                 ) : (
-                  <Box sx={{ aspectRatio: '1 / 1', display: 'grid', placeItems: 'center', bgcolor: 'background.level0', color: 'text.secondary' }}>
+                  <Box sx={{ aspectRatio: '16 / 9', display: 'grid', placeItems: 'center', bgcolor: 'background.level0', color: 'text.secondary' }}>
                     <Icon name={levelIcon.property} fontSize="large" />
                   </Box>
                 )}

@@ -78,7 +78,7 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - **Group field:** lists all properties and the top-level groups, each with its count. A group with sub-groups ends in a chevron and opens them in a second column on hover or focus. On phones the sub-groups sit indented under their group. A group with no properties is listed, disabled.
 - **Area:** one field that reads its bounds (“50,000–200,000 ft²”, “At least 50,000 ft²”) and opens a small panel with both.
 - **List:** a sortable table with each property's square photo, place, type and area. On phones the Location and Type columns fold under the name. A property with no floor area reads “Not recorded” and sorts last.
-- **Cards:** the same properties as outlined cards 8px apart, each its square photo over its name, place and area. They're a second view of the table, for finding a property by its photo. The chosen view lasts while the page is open.
+- **Cards:** the same properties as outlined cards 8px apart, each its 16:9 photo over its name, place and area. They're a second view of the table, for finding a property by its photo. The chosen view lasts while the page is open.
 - **Selecting:** Select Properties puts a checkbox on every row (the whole row toggles), or makes each card a checkbox. The picked properties are the filter's set, whatever the criteria now show. At a group, only the picks inside it count.
 - **Searching:** the search narrows the rows by name, address or city. When the group has no match but another property does, the dialog offers Search All Properties.
 - **Filtered:** an active filter shows in a row under the header: “4 of 123”, one chip per kind of filter (“State: TX”, “Type: 2”), never one per value, and Clear all. A chip opens the dialog, and its delete removes that kind alone. From `md` the chips that don't fit fold into “+2”; on phones they scroll sideways. Without `filterBar` the filter is one chip after the button.
@@ -117,8 +117,8 @@ A group the user can open only part of takes `total`, the group's whole count, w
 ## MUI departures
 
 - `card-radius`: the property cards round at 16px, with their photos clipped to the corners.
-- `card-min-height`: the property cards are always past the 160px floor, with a square photo over three lines.
-- `image-aspect-ratios`: property photos are thumbnails, 1:1 in the avatars and on the cards.
+- `card-min-height`: the property cards are always past the 160px floor, with a 16:9 photo over three lines.
+- `image-aspect-ratios`: property photos are 1:1 in the avatars and 16:9 on the property cards.
 - `table-cell-border`: the list's rows divide with `divider`.
 - `table-sticky-header`: the list's header stays in view as it scrolls, set to the dialog's own surface rather than the card surface the departure gives it.
 - `table-last-row`: the list's last row has no bottom line.

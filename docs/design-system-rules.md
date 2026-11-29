@@ -156,7 +156,7 @@ Every image takes one of three aspect ratios, chosen by where it sits (the `imag
 
 - **The card's width decides, not the photo.** A card picks its ratio from its span in the card grid, the same at every breakpoint, so cards of one kind keep one shape when they stack.
 - **A card's image is flush.** It fills the card's width at the top, with no padding and square corners; the card's radius and `overflow: hidden` round it ([Concentric corners](#concentric-corners)).
-- **Avatars and thumbnails are 1:1.** An `Avatar`, circular or `rounded`, keeps its `width` and `height` equal. A property thumbnail outside an `Avatar` (a property bar, a list row) takes `aspectRatio: '1'` and the theme radius. The property cards in `ScopePicker` are thumbnails too: their photos are 1:1, flush with the card.
+- **Avatars and thumbnails are 1:1.** An `Avatar`, circular or `rounded`, keeps its `width` and `height` equal. A property thumbnail outside an `Avatar` (a property bar, a list row) takes `aspectRatio: '1'` and the theme radius. A property's photo at the top of a card is the card's image, not a thumbnail: `ScopePicker`'s property cards are 16:9.
 - **Crop, don't stretch.** Don't distort an image to fill its box (`objectFit: 'fill'`) or letterbox it (`contain`); crop it to the ratio. A logo is the one exception: it sits whole in its 1:1 tile with `objectFit: 'contain'`, since cropping would cut off the mark. A diagram or chart isn't an image and keeps its own shape.
 
 ## Motion
