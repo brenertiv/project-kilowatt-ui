@@ -38,7 +38,8 @@ export type ChartName =
   | 'MekkoChart'
   | 'ParetoChart'
   | 'BubbleChart'
-  | 'StripPlot';
+  | 'StripPlot'
+  | 'FunnelChart';
 
 /** What a theme entry's `apply` works with, for one chart root and color scheme. */
 export type ChartThemeContext = {
@@ -129,6 +130,7 @@ const all: ChartName[] = [
   'ParetoChart',
   'BubbleChart',
   'StripPlot',
+  'FunnelChart',
 ];
 const xy: ChartName[] = ['LineChart', 'MonthLinesChart', 'ColumnChart', 'IntervalChart', 'ComboChart'];
 /** XY charts with a vertical value axis: a waterfall, a Mekko, a Pareto and a bubble chart, beside the time and column charts. */
@@ -486,7 +488,7 @@ export const chartDepartures: ChartDeparture[] = [
     id: 'point-markers',
     kind: 'convention',
     title: 'Markers only where they say something',
-    why: "amCharts draws no markers until a bullet is added, and charts then tend to mark every point. Kilowatt draws none by default; `markers: 'last'` marks the latest reading, and `'all'` marks every point of sparse data, where each point is a reading, as `MonthLinesChart` marks every month so a lone month with data still shows. A marker is a 4px dot in the line's color (or its band's) ringed in the card surface, so it stays legible where lines cross.",
+    why: "amCharts draws no markers until a bullet is added, and charts then tend to mark every point. Kilowatt draws none by default; `markers: 'last'` marks the latest reading, and `'all'` marks every point of sparse data, where each point is a reading, as `MonthLinesChart` marks every month so a lone month with data still shows. A monthly line of usage or its cost is one such: every month with a value is marked. A marker is a 4px dot in the line's color (or its band's) ringed in the card surface, so it stays legible where lines cross.",
     charts: ['LineChart', 'MonthLinesChart', 'Sparkline', 'RadarChart', 'ComboChart', 'ParetoChart'],
     convention: {
       amchartsDefault: 'No bullets; when added, usually on every point',
@@ -742,5 +744,18 @@ export const chartDepartures: ChartDeparture[] = [
       where: "Every chart of many items' values by group",
     },
     check: /locationY/,
+  },
+  {
+    id: 'funnel-steps',
+    kind: 'convention',
+    title: 'A funnel is one color, with its steps as text',
+    why: "amCharts' funnel takes a color per slice from its color set and labels the slices on the canvas, in a column beside a vertical funnel. The steps are one thing narrowing, not categories, so Kilowatt draws every slice in the first series color with a faint band of it between slices, runs the funnel left to right so it reads as a sequence in a wide card, and writes each step's count, its share of the first and its name under its slice as page text, in order for screen readers.",
+    charts: ['FunnelChart'],
+    convention: {
+      amchartsDefault: 'A vertical funnel, a `ColorSet` color per slice, labels and ticks on the canvas',
+      kilowatt: "`orientation: 'horizontal'`, `colors.series[0]` for every slice, no canvas labels or ticks; an ordered list under the canvas with each count, share and name",
+      where: 'Every funnel, used only where a spec names one',
+    },
+    check: /FunnelSeries\.new/,
   },
 ];

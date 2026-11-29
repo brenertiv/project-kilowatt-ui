@@ -191,3 +191,19 @@ export const LongPeriod: Story = {
     await expect(canvas.getByText('24/36')).toBeVisible();
   },
 };
+
+/** The key for a page that draws only some of the states: `states`. */
+export const SomeStates: Story = {
+  name: 'Some states in the legend',
+  parameters: { card: { title: 'Electricity Completeness' } },
+  args: { months: ['complete', 'complete', 'gap', 'complete', 'partial', 'complete'], summary: 'Electricity, Jan–Jun 2025: 4 of 6 months complete, 1 partial; no data in March.', stretch: true },
+  render: (args) => (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <MonthBars {...args} />
+      <MonthBarsLegend inline states={['complete', 'partial', 'gap']} />
+    </Box>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['Complete', 'Partial', 'Gap']);
+  },
+};

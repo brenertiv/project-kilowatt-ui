@@ -59,6 +59,10 @@ Each row has a `key` and a `label`, and opens something with `onOpen` (its heade
 ## States
 
 - **No value.** The cell is a dash on the bare card, and its tooltip says what the legend calls it (`missing`, "No data" by default). It isn't tinted, so it never reads as 0, which is the bare card.
+- **Cells that open.** A cell with `onOpen` draws its value as a button, underlined as a figure that opens its explanation is, and `openLabel` says what it opens (“View March 2026 details”), in its name and its tooltip. A cell with no value opens too, so a page can say why it's empty.
+
+<Canvas of={HeatmapTableStories.OpenableCells} />
+
 - **Paged.** Past ten rows, MUI's `TablePagination` follows the legend (`usePagedRows`); a cell keeps its strength against every row, not the page shown.
 
 <Canvas of={HeatmapTableStories.Paged} />
@@ -71,6 +75,8 @@ Each row has a `key` and a `label`, and opens something with `onOpen` (its heade
 - Don't put `error` on a comparison where neither side is worse; use `worse="none"`, so neither side reads as a status.
 - Do give each cell a `detail` with its full statement, the use and the change, so the tooltip says more than the cell.
 - Don't write 0 for a month with no data; leave `value` out, and the cell stays a dash.
+- Do write `openLabel` as what opening the cell does, starting with a verb.
+- Don't give every cell `onOpen` where its row already opens the same thing; each is a tab stop.
 - Do keep the column labels distinct across years (`Jan 25`, `Jan 26`); each is a column's key.
 - Don't tint in steps or build a scale from your own colors; the component overlays `heatmap-scale`'s end colors at the value's opacity.
 
@@ -80,7 +86,8 @@ Each row has a `key` and a `label`, and opens something with `onOpen` (its heade
 - `table-cell-border`: row lines use `divider` instead of MUI's mix of it with white or black, so they show on a card and match its frame.
 - `table-sticky-header`: a sticky header sits on `background.level3`, the card surface; the row headers hold their place the same way as the grid scrolls.
 - `table-last-row`: the last row has no bottom line, so it doesn't double the card's edge.
-- `link-underline`: a row header that opens something is a link told apart by its color, not an underline.
+- `link-underline`: a row header that opens something is a link told apart by its color, not an underline. A cell that opens its details is a figure rather than a link, so it keeps the faint underline.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 Theme-wide departures (CSS variables, the theme radius, surface and border levels, the text and intent colors, `chart.diverging` in the chart palette) apply too; see Foundations → MUI departures.
 
@@ -88,6 +95,7 @@ Theme-wide departures (CSS variables, the theme radius, surface and border level
 
 - The `Table` has an accessible name from `label`, and its container is a named region with `tabIndex={0}`, so a keyboard can scroll the grid sideways.
 - Each row's header is a `th` with `scope="row"`; as a link it's a button whose name is `openLabel`, which should say what opening does.
+- A cell that opens is a real button, reached by keyboard, with a 24px hit area.
 - Every cell's tooltip is also its accessible name, so a screen reader hears the full statement (`detail`), not the bare number.
 - The number is in every cell, and the legend names the scale's ends and the dash in text, so no cell rests on color. The text flips to the contrast color where `text.primary` would fall under 4.5:1 over the tint.
 - Only the worse side of a deviation is red, and the better side is the neutral; the two ends of a comparison are blue and parchment. Each pair stays apart under simulated color-vision deficiencies.

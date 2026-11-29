@@ -11,7 +11,7 @@ type PageScroll = {
   inset: number;
 };
 
-const PageScrollContext = createContext<PageScroll>({ root: null, top: '0px', edge: 0, inset: 3 });
+const PageScrollContext = createContext<PageScroll>({ root: null, top: '0px', edge: 0, inset: 2 });
 
 /** Set by `AppShell`: what scrolls the page (`main` on wide screens, the window on phones), and where pinned content sits. */
 export const PageScrollProvider = PageScrollContext.Provider;

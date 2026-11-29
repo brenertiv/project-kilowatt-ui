@@ -5,10 +5,12 @@
  * around a `span`), so pages share one answer rather than each building its own.
  */
 import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { AsyncContent } from './AsyncContent';
+import { Icon } from '../icons';
 
 export type NotBuiltYetProps = {
   /** The action's label, in Title Case: "Open Carbon Plan". */
@@ -128,11 +130,11 @@ export type ExportShareProps = {
  * A page's Export and Share: Export CSV downloads the rows `csv` returns (through `toCsv`), Export PDF
  * opens the browser's print dialog, and Share copies the page's URL, which carries its scope, period and
  * filters, to the clipboard. Each reports what happened through `notify`, so the page can show it in a
- * `Snackbar`. Text buttons in a row. A page or dashboard header takes Share alone: a table's rows are
- * exported from its Data Grid toolbar, never from the page header. Only a report, which is itself the
- * document, adds Export CSV and Export PDF.
+ * `Snackbar`. Icon buttons in a row, each named by its tooltip and its accessible name. Only a dashboard or a
+ * report's own header has Share, and only a report, which is itself the document, adds Export CSV and Export PDF:
+ * a table's rows are exported from its Data Grid toolbar, never from the page header.
  *
- * @summary Share for a page header, plus Export CSV and Export PDF on a report, reporting through `notify`.
+ * @summary Share for a dashboard's or report's header, plus Export CSV and Export PDF on a report, reporting through `notify`.
  * @import import { ExportShare } from 'src/components/patterns';
  */
 export function ExportShare({ csv, pdf, notify, disabled, share: withShare = true }: ExportShareProps) {
@@ -154,18 +156,33 @@ export function ExportShare({ csv, pdf, notify, disabled, share: withShare = tru
     }
   };
   return (
-    <Stack direction="row" spacing={1}>
+    <Stack direction="row" sx={{ gap: 1 }}>
       {csv && (
-        <Button onClick={exportCsv} disabled={disabled}>
-          Export CSV
-        </Button>
+        // The span lets the tooltip work while an export is disabled.
+        <Tooltip title="Export CSV">
+          <span>
+            <IconButton aria-label="Export CSV" onClick={exportCsv} disabled={disabled}>
+              <Icon name="download" />
+            </IconButton>
+          </span>
+        </Tooltip>
       )}
       {pdf && (
-        <Button onClick={() => window.print()} disabled={disabled}>
-          Export PDF
-        </Button>
+        <Tooltip title="Export PDF">
+          <span>
+            <IconButton aria-label="Export PDF" onClick={() => window.print()} disabled={disabled}>
+              <Icon name="print" />
+            </IconButton>
+          </span>
+        </Tooltip>
       )}
-      {withShare && <Button onClick={share}>Share</Button>}
+      {withShare && (
+        <Tooltip title="Share">
+          <IconButton aria-label="Share" onClick={share}>
+            <Icon name="share" />
+          </IconButton>
+        </Tooltip>
+      )}
     </Stack>
   );
 }

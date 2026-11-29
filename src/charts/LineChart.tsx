@@ -3,10 +3,11 @@ import * as am5 from '@amcharts/amcharts5';
 import * as am5xy from '@amcharts/amcharts5/xy';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { missingPeriodClicks, rowAtDate } from './missingPeriod';
+import { missingPeriodClicks, periodClicks, rowAtDate } from './missingPeriod';
 import { stillBillingCaption, stillBillingDash, stillBillingNote, type StillBilling } from './stillBilling';
 import {
   axisUnit,
+  bandFill,
   legend,
   referenceLines,
   seriesColors,
@@ -73,7 +74,7 @@ export type LineChartProps = {
   rightUnit?: string;
   /** Targets and benchmarks on the value axis in `unit`, each a dashed line labeled with its name and value. Keep it stable, like `data`. Default none. */
   references?: ReferenceLine[];
-  /** Stretches of time to mark as bands behind the lines (Rules → Charts: range bands are `action.hover`), each named inside at the top right. Keep it stable, like `data`. Default none. */
+  /** Stretches of time to mark as bands behind the lines (Rules → Charts: a named span is `rangeBand`, behind the gridlines), each named inside at the top right. Keep it stable, like `data`. Default none. */
   ranges?: TimeRange[];
   /** The trailing months still being billed, oldest first, each named by its UTC timestamp in `dateField`: fewer than nine in ten of the properties in scope have a bill for it (`isStillBilling` from `src/charts/stillBilling`). Every line that isn't `neutral` runs dashed in its own hue from the last month billed in full, a marker on such a month is hollow, and "Still being billed: 9 of 18 properties" is in its tooltip and in a line under the chart. For a monthly chart (`interval="month"`). Keep it stable, like `data`. Default none. */
   stillBilling?: StillBilling[];
@@ -91,6 +92,10 @@ export type LineChartProps = {
   inset?: ChartInset;
   /** Called with a period's row when its place in the plot is clicked and none of the lines has a value in it (the row is in `data` with its date and no series field), so a page can open what explains the gap. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
   onMissingClick?: (row: Record<string, number>) => void;
+  /** Called with a period's row when its place in the plot is clicked, whether or not it has a value, so a page can open the period (a month's details); the plot takes a hand pointer. Use it in place of `onMissingClick`, whose periods it covers. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
+  onPeriodClick?: (row: Record<string, number>) => void;
+  /** Called with the period's row under the pointer as it moves over the plot, and with none when it leaves, so a page can show that period's figures. Pointer only: the figures must read without it. Keep it stable (`useCallback`). Default none. */
+  onHover?: (row: Record<string, number> | undefined) => void;
 };
 
 const dash = [4, 4];
@@ -117,7 +122,7 @@ function quietRange(item: am5.DataItem<am5xy.IAxisDataItem>) {
  * Targets are dashed `references`; stretches of time are named `ranges`; a forecast continues its line
  * dashed from `projectedFrom`; a trailing month still being billed is dashed and counted through `stillBilling`;
  * a score takes the intents band by band through `bands`. With `onMissingClick`, a period with no value
- * hands its row back when clicked.
+ * hands its row back when clicked; with `onPeriodClick` every period does, and `onHover` follows the pointer.
  *
  * @summary A line chart of values over time, themed from the palette, named by a one-line summary for screen readers.
  * @import import { LineChart } from 'src/charts/LineChart';
@@ -137,6 +142,8 @@ export function LineChart({
   height = 240,
   inset = 2,
   onMissingClick,
+  onPeriodClick,
+  onHover,
 }: LineChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
@@ -174,7 +181,7 @@ export function LineChart({
       for (const { from, to, label } of ranges) {
         const item = xAxis.makeDataItem({ value: from, endValue: to });
         xAxis.createAxisRange(item);
-        item.get('axisFill')?.setAll({ fill: colors.band, fillOpacity: 1, visible: true });
+        bandFill(item, colors);
         item.get('grid')?.set('forceHidden', true);
         item.get('tick')?.set('forceHidden', true);
         // The name sits at the top of the band, against its right edge, so a band that ends at the plot's edge keeps its
@@ -268,16 +275,32 @@ export function LineChart({
         }
         return line;
       });
-      chart.set('cursor', am5xy.XYCursor.new(root, { behavior: 'none' }));
+      const cursor = chart.set('cursor', am5xy.XYCursor.new(root, { behavior: 'none' }));
+      // The row whose period is at a place across the plot.
+      const rowAt = (across: number) => rowAtDate(data, dateField, xAxis.positionToValue(xAxis.toAxisPosition(across)), xAxis.baseDuration());
+      if (onHover) {
+        let last: Record<string, number> | undefined;
+        const tell = (row: Record<string, number> | undefined) => {
+          if (row === last) return;
+          last = row;
+          onHover(row);
+        };
+        cursor.events.on('cursormoved', () => {
+          const x = cursor.getPrivate('positionX');
+          if (x !== undefined) tell(rowAt(x));
+        });
+        cursor.events.on('cursorhidden', () => tell(undefined));
+        chart.plotContainer.events.on('pointerout', () => tell(undefined));
+      }
       if (lines.length > 1) chart.children.push(legend(root)).data.setAll(lines);
       for (const line of lines) line.data.setAll(data);
-      if (onMissingClick) {
-        // A period with no value draws no point, so the click is the plot's: the row whose interval is under the pointer.
-        const rowAt = (across: number) => rowAtDate(data, dateField, xAxis.positionToValue(xAxis.toAxisPosition(across)), xAxis.baseDuration());
+      // A period with no value draws no point, so a click is the plot's: the row whose interval is under the pointer.
+      if (onPeriodClick) periodClicks(chart, rowAt, onPeriodClick);
+      else if (onMissingClick) {
         missingPeriodClicks(chart, rowAt, series.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, max, onMissingClick],
+    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, max, onMissingClick, onPeriodClick, onHover],
   );
   const ref = useChart(build);
   const caption = stillBillingCaption(stillBilling, (month) => monthName.format(Number(month)));

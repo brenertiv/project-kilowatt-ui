@@ -16,6 +16,7 @@ A data grid is a table people work in: they choose its columns, filter and sort 
 
 - Use a data grid when people do more than read a table: show and hide columns, filter by any column, export the rows, switch to a list, or expand a tree.
 - Use `Table` for rows people only read, sort or select, and for a chart's text alternative. It's lighter, and it renders a real `table`.
+- Use a data grid as a page's Table view, where the page has Dashboard and Table views. A Table view holds only the table; a Dashboard holds no table.
 - Use the list view for the same rows on a narrow screen or where a row reads better as a name with two lines than as nine columns.
 - Use tree data for rows that hold other rows of the same columns: a team and its members, a property and its spaces.
 
@@ -56,6 +57,7 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 - **Format in `valueFormatter`, not `renderCell`,** where the cell is only text: the CSV and the printout take the formatted value, and a `renderCell` cell exports its raw value.
 - **A fact that was never recorded says so in words** (“Never” for a member who hasn't signed in), as in `Table`.
 - **Headers are sentence case**, and name what's in the column. Units sit in the header.
+- **No caption.** The grid's name is enough, and no sentence over it says what it counts: that goes in a figure's explanation or the export's note.
 - **The column that names the row can't be hidden**: set `hideable: false` on it.
 
 ## Variants
@@ -67,6 +69,10 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 - **Toolbar.** `showToolbar` adds MUI's toolbar: Columns, Filters, Export (Download as CSV, Print) and a search. Name the file with `slotProps.toolbar.csvOptions.fileName`, and set `utf8WithBom` so Excel reads accents and `escapeFormulas` so a cell that starts with `=` isn't run as a formula. Hide a column to start with in `initialState.columns.columnVisibilityModel`; keep one out of the export with `disableExport` on it. This toolbar is the only place a table's rows are exported: a page or dashboard header has no Export of its own, so the person sees and shapes the table before they download it (Rules → Content and layout).
 
 <Canvas of={DataGridStories.Toolbar} />
+
+- **A list's toolbar.** A Table view's toolbar is Columns, Filters, Reset Columns, Export and search, composed from MUI's public parts (`Toolbar`, `ColumnsPanelTrigger`, `FilterPanelTrigger`, `ExportCsv`, `ExportPrint`) in the order of its own default toolbar, passed as `slots.toolbar`. Reset Columns returns to the columns the list starts with and is disabled while they show, so turn the Columns panel's own Reset off (`slotProps.columnsManagement.disableResetButton`). Where an app saves the layout a person chose is the app's. Cells with two lines take `getRowHeight={() => 'auto'}`.
+
+<Canvas of={DataGridStories.ListToolbar} />
 
 - **Tree data.** `treeData` with `getTreeDataPath`, which returns each row's path from the top (`['Harborline Management', 'Jordan Whitlock']`). `groupingColDef` names and sizes the column that holds the tree, and `defaultGroupingExpansionDepth` opens levels to start with (`1` for the first, `-1` for all). A parent's row shows its count of children, and takes its own values in the other columns. Keep `getTreeDataPath` outside the component or in `useCallback`: a new function rebuilds the tree and closes every row.
 
@@ -82,6 +88,9 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 - Don't format a number into a string in the rows; it then sorts and filters as text.
 - Do let the theme draw the grid's icons, surface and row lines.
 - Don't pass MUI's SVG icons into `slots`, or set a background or border color on the grid.
+- Do give a Table view the whole page, under the page's header and filters.
+- Don't put cards, charts or figures in a Table view, or a table on a Dashboard; each view does one job.
+- Don't put a caption or a paragraph over the grid.
 - Do leave `density` off; grids are standard, as tables are `medium`.
 - Don't set `density="compact"` for a whole screen to fit more in; hide a column or let the grid scroll.
 - Do set `disableRowSelectionOnClick` unless selecting rows leads to an action.

@@ -1,0 +1,63 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as MonthBarStories from './MonthBar.stories';
+
+<Meta of={MonthBarStories} summary="Kilowatt's MonthBar, the month the detail drawer is about, with Previous and Next, in one bar above every surface." />
+
+# MonthBar
+
+`MonthBar` keeps the month in view as a person goes deeper into the detail drawer. While a month is anywhere in the drawer's stack, the drawer leads with one bar above every surface: Previous Month, the month, Next Month. It keeps its place as they open an issue or a record from the month. Stepping moves every month in the stack together and returns to the deepest one, so what shows always matches the bar. It's Kilowatt's own component, composed from MUI's `IconButton`, `Tooltip`, `Typography` and `Divider` (`@mui/material`, Material UI v9; MUI documents their props).
+
+<Canvas of={MonthBarStories.Default} />
+
+## When to use
+
+- Use it once, as `useDetailSlot`'s `header`, in an app whose drawer opens months.
+- For the period a page shows, use `PeriodPicker`.
+- For a meter's months as a strip of states, use `MonthBars`.
+
+## Usage
+
+```tsx
+import { useDetailSlot } from 'src/components/detailSlot';
+import { MonthBar } from 'src/components/MonthBar';
+
+const { slot, detail, detailLabel } = useDetailSlot({ header: <MonthBar monthOf={monthOf} atMonth={atMonth} /> });
+```
+
+`monthOf` reads the month from a drawer item's id, and `atMonth` writes the same id at another month, since only the app knows its ids. The bar reads and writes the drawer's stack through `DrawerRouterContext` (`DrawerSurface` → Usage). `latest` is the last month there is to step to, the current month by default.
+
+## States
+
+- **A month in the stack:** the bar, whichever surface is showing.
+- **No month in the stack:** nothing.
+- **At the latest month:** Next Month is disabled.
+
+## Do and don't
+
+- Do put it above every surface, so it doesn't move as the person goes deeper.
+- Don't give a month's own surface month arrows too; the bar has them.
+- Do set `latest` to the last month the data covers.
+- Don't let the bar step past the data into empty months.
+
+## MUI departures
+
+- `focus-ring`: keyboard focus on its buttons is a 2px ring in `palette.control.focus`, the brand blue.
+- `icon-button-radius`: its icon buttons take the theme radius.
+- `icons`: its icons are Material Symbols through `Icon`.
+- `small-size`: its buttons stay at `small`, the default.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
+
+Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The month is in a polite live region, so stepping announces it.
+- Both buttons are named, with the same words in a tooltip; a disabled one's tooltip sits on a `span` around it.
+
+## Related
+
+- `DrawerSurface`, the surfaces under it.
+- `PeriodPicker` for a page's period.
+- `MonthBars` for a meter's months.
+
+<Stories includePrimary={false} />

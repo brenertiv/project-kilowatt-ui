@@ -42,7 +42,7 @@ type Story = StoryObj<typeof meta>;
 /** The figure with its bar: the percent vacant opens its source, and the bar's legend names Leased and Vacant with their areas. */
 export const Vacancy: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: '15% vacant, view source for Vacancy' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: '15% vacant, view details for Vacancy' })).toBeVisible();
     await expect(canvas.getByRole('figure', { name: 'Floor Area by Lease' })).toBeVisible();
     await expect(canvas.getByText('Leased')).toBeVisible();
     await expect(canvas.getByText('Vacant')).toBeVisible();
@@ -53,7 +53,7 @@ export const Vacancy: Story = {
 export const Empty: Story = {
   args: { area: 0, leasedArea: 0, spaces: 0, leasedSpaces: 0 },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: '—, view source for Vacancy' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: '—, view details for Vacancy' })).toBeVisible();
     await expect(canvas.queryByRole('figure')).toBeNull();
   },
 };

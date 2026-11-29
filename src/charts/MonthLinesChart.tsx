@@ -3,7 +3,7 @@ import * as am5 from '@amcharts/amcharts5';
 import * as am5xy from '@amcharts/amcharts5/xy';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { missingPeriodClicks } from './missingPeriod';
+import { missingPeriodClicks, periodClicks } from './missingPeriod';
 import { stillBillingCaption, stillBillingDash, stillBillingNote, type StillBilling } from './stillBilling';
 import { axisUnit, legend, seriesColors, tooltipNumberFormat, type ChartInset, type SeriesColor } from './theme';
 import { useChart, type ChartContext } from './useChart';
@@ -35,6 +35,8 @@ export type MonthLinesChartProps = {
   inset?: ChartInset;
   /** Called with a month's row when its place in the plot is clicked and none of the years has a value in it, so a page can open what explains the gap. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
   onMissingClick?: (row: Record<string, string | number>) => void;
+  /** Called with a month's row when its place in the plot is clicked, whether or not it has a value, so a page can open the month; the plot takes a hand pointer. Use it in place of `onMissingClick`, whose months it covers. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
+  onPeriodClick?: (row: Record<string, string | number>) => void;
 };
 
 const noMonths: StillBilling[] = [];
@@ -51,7 +53,7 @@ const noMonths: StillBilling[] = [];
  * @summary A line per year across January to December, for comparing years month by month.
  * @import import { MonthLinesChart } from 'src/charts/MonthLinesChart';
  */
-export function MonthLinesChart({ data, categoryField, series, unit, summary, stillBilling = noMonths, height = 240, inset = 2, onMissingClick }: MonthLinesChartProps) {
+export function MonthLinesChart({ data, categoryField, series, unit, summary, stillBilling = noMonths, height = 240, inset = 2, onMissingClick, onPeriodClick }: MonthLinesChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
       const chart = root.container.children.push(am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0 }));
@@ -121,13 +123,14 @@ export function MonthLinesChart({ data, categoryField, series, unit, summary, st
       xAxis.data.setAll(data);
       if (lines.length > 1) chart.children.push(legend(root)).data.setAll(lines);
       for (const line of lines) line.data.setAll(data);
-      if (onMissingClick) {
+      if (onPeriodClick) periodClicks(chart, (across) => data[xAxis.axisPositionToIndex(xAxis.toAxisPosition(across))], onPeriodClick);
+      else if (onMissingClick) {
         // A month with no value draws no dot, so the click is the plot's: the month under the pointer.
         const rowAt = (across: number) => data[xAxis.axisPositionToIndex(xAxis.toAxisPosition(across))];
         missingPeriodClicks(chart, rowAt, series.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, categoryField, series, unit, stillBilling, onMissingClick],
+    [data, categoryField, series, unit, stillBilling, onMissingClick, onPeriodClick],
   );
   const ref = useChart(build);
   const caption = stillBillingCaption(stillBilling, String);

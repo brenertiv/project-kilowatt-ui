@@ -1,4 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Switch from '@mui/material/Switch';
+import ToggleButton from '@mui/material/ToggleButton';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
@@ -16,55 +19,90 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { Icon, type IconName } from '../icons';
-import { useContentUp } from './contentWidth';
+import { useContentUp, usePageWidth } from './contentWidth';
+import { fadeEnd, useCutOff } from './fadeText';
+import { fitFilters } from './fitFilters';
 import { PeriodPicker, type PeriodPickerProps } from './PeriodPicker';
+
+/** One line of text that fades out where it's cut off. */
+function FadeText({ children }: { children: ReactNode }) {
+  const { ref, cut } = useCutOff<HTMLSpanElement>(children);
+  return (
+    <Box component="span" ref={ref} title={cut && typeof children === 'string' ? children : undefined} sx={{ display: 'block', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', ...(cut && fadeEnd) }}>
+      {children}
+    </Box>
+  );
+}
 
 /** One way to show a page's content, offered in the view menu. */
 export type FilterBarView<T extends string> = {
   /** Identifies the view. */
   value: T;
-  /** Its name, in the menu and in the button's name and tooltip: "Cards". */
+  /** Its name, in the menu and in the button's name and tooltip: "Dashboard". */
   label: string;
   /** Its icon, on the button while it's chosen and in the menu. */
   icon: IconName;
 };
 
-export type FilterBarFilters = {
-  /** How many filter controls there are, for the width the bar needs. */
-  count: number;
-  /** How many are set away from their default, for the Filters field's value. */
-  set: number;
-  /** Draws the filters at the small size: inline on one row (`fullWidth` false, each at least `filterWidth` wide), or full width in the sheet. */
-  render: (fullWidth: boolean) => ReactNode;
-  /** Sets every filter back to its default, from the sheet's Clear All. */
+/**
+ * One filter in the bar's priority order. On the row it's a field naming the filter and showing what's
+ * chosen, which opens `control` in a popover under it; a yes/no (`toggle`) is a toggle button that sets itself in one
+ * click. Folded into the Filters field, it's a section of the popover or sheet: its name over `control`, or a switch.
+ */
+export type FilterBarItem = {
+  /** Identifies the filter. */
+  id: string;
+  /** Its name: the field's label, the popover's title, the section's heading. */
+  label: string;
+  /** What's chosen, as the field's value: "All", "Electricity, Water", "40–85%". Not used for a toggle. */
+  summary?: string;
+  /** Set away from its default, for the Filters field's count and its Clear. */
+  set: boolean;
+  /** Sets it back to its default. */
   onClear: () => void;
+  /** Its width on the row, `itemMaxWidth` at most. Default `itemWidth` (200); a toggle's is its label's. */
+  width?: number;
+  /** The filter's own control, drawn in its popover and in the Filters field's sheet. */
+  control?: ReactNode;
+  /** One choice from a plain list instead of a control: a select on the row and inside the Filters field. `detail` sits at the option's right, such as a utility's unit. */
+  menu?: { value: string; options: { value: string; label: string; detail?: string }[]; onChange: (next: string) => void };
+  /** A yes/no instead of a control: a toggle button on the row, a switch inside the Filters field. */
+  toggle?: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean };
 };
 
 export type FilterBarProps<T extends string> = {
+  /**
+   * The filters in priority order, one each: as many as fit sit on the row, most important first, and the
+   * rest fold into the Filters field in the same order. Default none.
+   */
+  items?: FilterBarItem[];
   /** The bar's accessible name. Default `'Filters'`. */
   label?: string;
-  /** The page's filters, on the left. Default none. */
-  filters?: FilterBarFilters;
-  /** The period, on the right: `PeriodPicker`'s props, which the bar sizes itself. Default none. */
+  /** The period, on the right, for a bar inside a page rather than in its header, whose own `period` sits on the title's row: `PeriodPicker`'s props, which the bar sizes itself. Default none. */
   period?: Omit<PeriodPickerProps, 'fullWidth' | 'size'>;
-  /** The chosen view and every view it offers, to the right of the period. Default none. */
+  /** The chosen view and every view it offers, at the row's right. Default none. */
   view?: { value: T; options: FilterBarView<T>[]; onChange: (next: T) => void };
-  /** Always fold the filters into the Filters field, whatever the width. Default `false`. */
+  /** Always fold every filter into the Filters field, whatever the width. Default `false`. */
   fold?: boolean;
   /** A control at the row's start that takes its free width, a small search field; with it the bar is folded and leaves no margin under itself. Default none. */
   before?: ReactNode;
 };
 
-/** The least a filter takes on the bar's one row. Set it as each filter's `minWidth` when `render` draws them inline. */
-export const filterWidth = 220;
+/** A filter's width on the row in the priority order, unless it says otherwise. */
+export const itemWidth = 200;
+/** The most any filter's control takes on the row; longer text fades out (`./fadeText`). */
+export const itemMaxWidth = 200;
+const widthOf = (item: FilterBarItem) => Math.min(itemMaxWidth, item.width ?? itemWidth);
+/** A toggle's width on the row: its label at about 8px a character, the check and the button's padding. */
+const toggleWidth = (label: string) => Math.min(itemMaxWidth, 56 + label.length * 8);
 
-// The widths the full bar needs on one row: each filter at its minimum, the period field (it holds its width whatever
+// The widths the full bar needs on one row: each filter at its width, the Filters field, the period field (it holds its width whatever
 // it names), the view's icon button and the bar's 16px gaps.
 const periodWidth = 260;
 const viewWidth = 40;
 const filtersFieldWidth = 140;
-/** The most the Filters field takes where it has the row to itself: the period field's width, so it never spans the page. */
-const filtersFieldMax = periodWidth;
+/** The most the Filters field takes where it has the row to itself, as any filter's. */
+const filtersFieldMax = itemMaxWidth;
 const barGap = 16;
 /** Below this page width the period takes a row of its own: the period at its narrowest, the Filters field and the view. */
 const compactRow = 200 + barGap + filtersFieldWidth + barGap + viewWidth;
@@ -100,7 +138,7 @@ function FiltersField({ set, expanded, onOpen, grow }: { set: number; expanded: 
   );
 }
 
-/** The view: an icon button showing the chosen view's icon, which opens a menu of every view; a menu rather than a toggle, so there can be more than two. */
+/** The view: an outlined icon button showing the chosen view's icon, which opens a menu of every view; a menu rather than a toggle, so there can be more than two. */
 function ViewMenu<T extends string>({ value, options, onChange }: NonNullable<FilterBarProps<T>['view']>) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -114,9 +152,8 @@ function ViewMenu<T extends string>({ value, options, onChange }: NonNullable<Fi
           aria-controls={anchor ? menuId : undefined}
           aria-expanded={Boolean(anchor)}
           onClick={(event) => setAnchor(event.currentTarget)}
-          // Medium, 40px, as tall as the small fields beside it.
-          size="medium"
-          sx={{ flexShrink: 0 }}
+          // Outlined like the bar's fields: the control outline at rest, the stronger one on hover, the 40px of a small field.
+          sx={{ flexShrink: 0, boxSizing: 'border-box', width: viewWidth, height: viewWidth, border: 1, borderColor: 'control.border', '&:hover': { borderColor: 'control.hover' } }}
         >
           <Icon name={current.icon} />
         </IconButton>
@@ -149,34 +186,238 @@ function ViewMenu<T extends string>({ value, options, onChange }: NonNullable<Fi
   );
 }
 
+/** A filter on the row: a read-only field naming it and showing what's chosen, opening its control in a popover. */
+function ItemField({ item }: { item: FilterBarItem }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const titleId = useId();
+  const { ref, cut } = useCutOff<HTMLInputElement>(item.summary);
+  const open = (field: HTMLElement) => setAnchor(field);
+  return (
+    <>
+      <TextField
+        label={item.label}
+        value={item.summary ?? ''}
+        inputRef={ref}
+        onClick={(event) => open(event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            open(event.currentTarget);
+          }
+        }}
+        slotProps={{
+          input: { readOnly: true, endAdornment: <InputAdornment position="end"><Icon name="arrow_drop_down" /></InputAdornment>, sx: { cursor: 'pointer' } },
+          inputLabel: { shrink: true },
+          htmlInput: { role: 'combobox', 'aria-haspopup': 'dialog', 'aria-expanded': Boolean(anchor), title: cut ? item.summary : undefined, sx: { cursor: 'pointer', ...(cut && fadeEnd) } },
+        }}
+        sx={{ width: widthOf(item), flexShrink: 0 }}
+      />
+      <Popover
+        open={Boolean(anchor)}
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{ paper: { role: 'dialog', 'aria-labelledby': titleId, sx: { mt: 1, width: (t) => `min(${t.spacing(52)}, calc(100vw - ${t.spacing(4)}))` } } }}
+      >
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 2 }}>
+          <Typography id={titleId} variant="h6" component="h2" sx={{ flex: 1 }}>
+            {item.label}
+          </Typography>
+          <IconButton aria-label="Close" onClick={() => setAnchor(null)}>
+            <Icon name="close" />
+          </IconButton>
+        </Stack>
+        <Stack sx={{ px: 2, pt: 1, pb: 2, gap: 2 }}>
+          {item.control}
+          <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end' }}>
+            <Button onClick={item.onClear} disabled={!item.set}>
+              Clear
+            </Button>
+            <Button variant="contained" onClick={() => setAnchor(null)}>
+              Done
+            </Button>
+          </Stack>
+        </Stack>
+      </Popover>
+    </>
+  );
+}
+
+/** A plain list to choose one from: MUI's select, each option with its detail at its right. */
+function ItemMenu({ item, inSheet = false }: { item: FilterBarItem; /** In the Filters field, under its own heading. */ inSheet?: boolean }) {
+  const menu = item.menu!;
+  return (
+    <TextField
+      select
+      label={inSheet ? undefined : item.label}
+      value={menu.value}
+      onChange={(event) => menu.onChange(event.target.value)}
+      fullWidth={inSheet}
+      slotProps={{ select: { renderValue: (value) => <FadeText>{menu.options.find((o) => o.value === value)?.label ?? ''}</FadeText> }, ...(inSheet && { htmlInput: { 'aria-label': item.label } }) }}
+      sx={inSheet ? undefined : { width: widthOf(item), flexShrink: 0 }}
+    >
+      {menu.options.map((option) => (
+        <MenuItem key={option.value} value={option.value} sx={{ gap: 3, justifyContent: 'space-between' }}>
+          {option.label}
+          {option.detail && (
+            <Typography component="span" variant="body2" color="textSecondary">
+              {option.detail}
+            </Typography>
+          )}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+/** A yes/no on the row: a toggle button with its name, ticked and selected while it's on. */
+function ItemToggle({ item }: { item: FilterBarItem }) {
+  const toggle = item.toggle!;
+  return (
+    <ToggleButton
+      value={item.id}
+      selected={toggle.checked}
+      disabled={toggle.disabled}
+      onChange={() => toggle.onChange(!toggle.checked)}
+      color="secondary"
+      // The bar's 40px, as its fields are.
+      sx={{ height: (t) => t.spacing(5), flexShrink: 0, gap: 0.5, px: 1.5, maxWidth: itemMaxWidth }}
+    >
+      {toggle.checked && <Icon name="check" fontSize="small" />}
+      <FadeText>{item.label}</FadeText>
+    </ToggleButton>
+  );
+}
+
+/** A filter folded into the Filters field: a switch for a yes/no, otherwise its name over its control. */
+function ItemSection({ item }: { item: FilterBarItem }) {
+  if (item.toggle) {
+    const toggle = item.toggle;
+    return <FormControlLabel disabled={toggle.disabled} control={<Switch checked={toggle.checked} onChange={(_, on) => toggle.onChange(on)} />} label={item.label} sx={{ ml: 0 }} />;
+  }
+  return (
+    <Stack component="section" aria-label={item.label} sx={{ gap: 1 }}>
+      <Typography variant="subtitle2" component="h3">
+        {item.label}
+      </Typography>
+      {item.menu ? <ItemMenu item={item} inSheet /> : item.control}
+    </Stack>
+  );
+}
+
 /**
- * The one filters bar every page uses: filters on the left, the period on the right, the view to the
- * right of the period. Any part can be missing: filters alone stay on the left, and the period and the
- * view alone stay on the right. By the page's width, not the window's (`useContentUp`), it folds
- * rather than wraps: where every control no longer fits on one row, the filters become one Filters
- * field saying how many are set, which opens them with Clear All and Done; narrower still, the period
- * takes a row of its own.
+ * The one filters bar every page uses. A page gives
+ * its filters in order of importance, `items`; by the page's width, not the window's, as many as fit sit on the row,
+ * most important first, each a field showing what's chosen that opens the filter's own control (or a toggle for a
+ * yes/no), and the rest fold into the Filters field in the same order, which counts the set ones inside it and opens
+ * them with Clear All and Done. A filter never jumps ahead of a more important one to fill a gap, and nothing moves
+ * when a filter is set. The period is pinned on the right and the view to its right; narrowest, the period takes a
+ * row of its own. `before` (a search field) or `fold` folds every filter.
  *
- * The folded filters open in a popover under the Filters field from `sm` up, two to a row, since a sheet across the
- * whole window is only useful on a small device; a phone keeps the bottom sheet. The Filters field has a most width,
- * so with no period beside it, it sits at the left and never spans the page. Every control is small, together, so the
- * bar is 40px tall.
+ * The Filters field opens a popover from `sm` up, one filter to a row, and a bottom sheet on a phone. Every control
+ * is small, together, so the bar is 40px tall.
  *
- * @summary The page's filters, period and view on one row, folding into one Filters field by the page's width.
+ * @summary The page's filters in priority order on one row, folding from the least important into the Filters field by the page's width.
  * @import import { FilterBar } from 'src/components/FilterBar';
  */
-export function FilterBar<T extends string = string>({ label = 'Filters', filters, period, view, fold = false, before }: FilterBarProps<T>) {
+export function FilterBar<T extends string = string>({ label = 'Filters', items = [], period, view, fold = false, before }: FilterBarProps<T>) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const theme = useTheme();
-  // The window's size, not the page's: the sheet is for a small device.
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const sheetTitleId = useId();
-  const needed = (filters ? filters.count * (filterWidth + barGap) : 0) + (period ? periodWidth + barGap : 0) + (view ? viewWidth : 0);
-  const wide = useContentUp(needed);
-  const compact = fold || Boolean(before) || !wide;
+  const pageWidth = usePageWidth();
   const periodOwnRow = !useContentUp(compactRow);
+  const widths = items.map((item) => (item.toggle ? toggleWidth(item.label) : widthOf(item)));
+  const pinned = (period ? periodWidth + barGap : 0) + (view ? viewWidth + barGap : 0);
+  const onRow = fold || before || phone ? 0 : fitFilters({ widths, available: pageWidth - pinned, fieldWidth: filtersFieldWidth, gap: barGap });
+  const shown = items.slice(0, onRow);
+  const inside = items.slice(onRow);
+  const insideSet = inside.filter((item) => item.set).length;
   const viewMenu = view && <ViewMenu {...view} />;
+  const compact = shown.length === 0;
+  const sheetActions = (
+    <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end' }}>
+      <Button onClick={() => inside.forEach((item) => item.set && item.onClear())} disabled={insideSet === 0}>
+        Clear All
+      </Button>
+      <Button variant="contained" onClick={() => setSheetOpen(false)}>
+        Done
+      </Button>
+    </Stack>
+  );
+  const sections = inside.map((item) => <ItemSection key={item.id} item={item} />);
+  const side = compact && (period || before) ? 'right' : 'left';
+  const filtersField = (grow: boolean) =>
+    inside.length > 0 && (
+      <FiltersField
+        set={insideSet}
+        expanded={sheetOpen}
+        onOpen={(field) => {
+          setAnchor(field);
+          setSheetOpen(true);
+        }}
+        grow={grow}
+      />
+    );
+  const sheet = inside.length > 0 && (
+    <>
+      {!phone && (
+        <Popover
+          open={sheetOpen && Boolean(anchor)}
+          anchorEl={anchor}
+          onClose={() => setSheetOpen(false)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: side }}
+          transformOrigin={{ vertical: 'top', horizontal: side }}
+          slotProps={{ paper: { role: 'dialog', 'aria-labelledby': sheetTitleId, sx: { mt: 1, width: (t) => `min(${t.spacing(60)}, calc(100vw - ${t.spacing(4)}))`, maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' } } }}
+        >
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 2 }}>
+            <Typography id={sheetTitleId} variant="h6" component="h2" sx={{ flex: 1 }}>
+              Filters
+            </Typography>
+            <IconButton aria-label="Close" onClick={() => setSheetOpen(false)}>
+              <Icon name="close" />
+            </IconButton>
+          </Stack>
+          {/* One filter to a row, in priority order: the rich controls want the width. */}
+          <Stack sx={{ px: 2, pt: 1, pb: 2, gap: 3, flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>{sections}</Stack>
+          <Box sx={{ px: 2, py: 2, borderTop: 1, borderColor: 'divider' }}>{sheetActions}</Box>
+        </Popover>
+      )}
+      {phone && (
+        <Drawer
+          anchor="bottom"
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          slotProps={{
+            paper: {
+              'aria-labelledby': sheetTitleId,
+              sx: {
+                maxHeight: '80dvh',
+                borderRadius: 'calc(2 * var(--mui-shape-borderRadius)) calc(2 * var(--mui-shape-borderRadius)) 0 0',
+                pb: 'env(safe-area-inset-bottom)',
+                overscrollBehavior: 'contain',
+              },
+            },
+          }}
+        >
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 3 }}>
+            <Typography id={sheetTitleId} variant="h5" component="h2" sx={{ flex: 1 }}>
+              Filters
+            </Typography>
+            <IconButton aria-label="Close" onClick={() => setSheetOpen(false)}>
+              <Icon name="close" />
+            </IconButton>
+          </Stack>
+          <Stack sx={{ px: 3, pt: 1, pb: 3, gap: 3, minHeight: 0, overflowY: 'auto' }}>
+            {sections}
+            {sheetActions}
+          </Stack>
+        </Drawer>
+      )}
+    </>
+  );
 
   if (compact) {
     return (
@@ -193,101 +434,24 @@ export function FilterBar<T extends string = string>({ label = 'Filters', filter
               <PeriodPicker {...period} fullWidth />
             </Box>
           )}
-          {filters && (
-            <FiltersField
-              set={filters.set}
-              expanded={sheetOpen}
-              onOpen={(field) => {
-                setAnchor(field);
-                setSheetOpen(true);
-              }}
-              grow={!before && (periodOwnRow || !period)}
-            />
-          )}
-          {viewMenu}
+          {filtersField(!before && (periodOwnRow || !period))}
+          {viewMenu && <Box sx={{ ml: 'auto', display: 'flex' }}>{viewMenu}</Box>}
         </Stack>
-        {filters && !phone && (
-          <Popover
-            open={sheetOpen && Boolean(anchor)}
-            anchorEl={anchor}
-            onClose={() => setSheetOpen(false)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: period || before ? 'right' : 'left' }}
-            transformOrigin={{ vertical: 'top', horizontal: period || before ? 'right' : 'left' }}
-            slotProps={{ paper: { role: 'dialog', 'aria-labelledby': sheetTitleId, sx: { mt: 1, width: (t) => `min(${t.spacing(70)}, calc(100vw - ${t.spacing(4)}))` } } }}
-          >
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 2 }}>
-              <Typography id={sheetTitleId} variant="h6" component="h2" sx={{ flex: 1 }}>
-                Filters
-              </Typography>
-              <IconButton aria-label="Close" onClick={() => setSheetOpen(false)}>
-                <Icon name="close" />
-              </IconButton>
-            </Stack>
-            <Stack sx={{ px: 2, pt: 1, pb: 2, gap: 2 }}>
-              {/* Two to a row; a filter alone on the last row keeps its column. */}
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2 }}>{filters.render(true)}</Box>
-              <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end' }}>
-                <Button onClick={filters.onClear} disabled={filters.set === 0}>
-                  Clear All
-                </Button>
-                <Button variant="contained" onClick={() => setSheetOpen(false)}>
-                  Done
-                </Button>
-              </Stack>
-            </Stack>
-          </Popover>
-        )}
-        {filters && phone && (
-          <Drawer
-            anchor="bottom"
-            open={sheetOpen}
-            onClose={() => setSheetOpen(false)}
-            slotProps={{
-              paper: {
-                'aria-labelledby': sheetTitleId,
-                sx: {
-                  maxHeight: '80dvh',
-                  borderRadius: 'calc(2 * var(--mui-shape-borderRadius)) calc(2 * var(--mui-shape-borderRadius)) 0 0',
-                  // Clear of the home indicator, and scrolling to its end doesn't scroll the page behind.
-                  pb: 'env(safe-area-inset-bottom)',
-                  overscrollBehavior: 'contain',
-                },
-              },
-            }}
-          >
-            <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 3 }}>
-              <Typography id={sheetTitleId} variant="h5" component="h2" sx={{ flex: 1 }}>
-                Filters
-              </Typography>
-              <IconButton aria-label="Close" onClick={() => setSheetOpen(false)}>
-                <Icon name="close" />
-              </IconButton>
-            </Stack>
-            {/* pt leaves room for the first field's floating label, which the scroll area would clip. */}
-            <Stack sx={{ px: 3, pt: 1, pb: 3, gap: 2, minHeight: 0, overflowY: 'auto' }}>
-              {filters.render(true)}
-              <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end' }}>
-                <Button onClick={filters.onClear} disabled={filters.set === 0}>
-                  Clear All
-                </Button>
-                <Button variant="contained" onClick={() => setSheetOpen(false)}>
-                  Done
-                </Button>
-              </Stack>
-            </Stack>
-          </Drawer>
-        )}
+        {sheet}
       </>
     );
   }
   return (
-    <Stack direction="row" role="group" aria-label={label} sx={{ gap: 2, alignItems: 'center', mb: 3 }}>
-      {/* The filters take the row's free width, so the period and the view stay at the right whether or not there are filters. */}
-      <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flex: 1, minWidth: 0 }}>
-        {filters?.render(false)}
+    <>
+      <Stack direction="row" role="group" aria-label={label} sx={{ gap: 2, alignItems: 'center', mb: 3 }}>
+        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flex: 1, minWidth: 0 }}>
+          {shown.map((item) => (item.toggle ? <ItemToggle key={item.id} item={item} /> : item.menu ? <ItemMenu key={item.id} item={item} /> : <ItemField key={item.id} item={item} />))}
+          {filtersField(false)}
+        </Stack>
+        {period && <PeriodPicker {...period} />}
+        {viewMenu}
       </Stack>
-      {period && <PeriodPicker {...period} />}
-      {viewMenu}
-    </Stack>
+      {sheet}
+    </>
   );
 }

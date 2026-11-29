@@ -19,7 +19,7 @@ const meta = {
   component: NotBuiltYet,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Button', 'Tooltip', 'Stack', 'Typography'] },
+  parameters: { muiComponents: ['Button', 'IconButton', 'Tooltip', 'Stack', 'Typography'] },
 } satisfies Meta<typeof NotBuiltYet>;
 
 export default meta;
@@ -109,7 +109,7 @@ export const RowActionDisabled: StoryObj<typeof RowAction> = {
   },
 };
 
-/** `ExportShare` with every action, as on a report (a page header takes Share alone): Export CSV downloads the rows `csv` returns, Export PDF prints, Share copies the page's link; each reports through `notify`. */
+/** `ExportShare` with every action, as on a report (a dashboard's header takes Share alone; other pages have none): Export CSV downloads the rows `csv` returns, Export PDF prints, Share copies the page's link; each reports through `notify`. */
 export const Export: StoryObj<typeof ExportShare> = {
   name: 'Export and share',
   args: {

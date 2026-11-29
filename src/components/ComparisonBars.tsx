@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
 import { TruncatedText } from './TruncatedText';
@@ -12,6 +16,14 @@ export type ComparisonRow = {
   value?: number;
   /** The baseline row, drawn in `chart.neutral`. Default `false`: the first series color. */
   neutral?: boolean;
+  /** Identifies the row where two can share a label. Default: the label. */
+  key?: string;
+  /** A fact under the bar: `Bills`. Default none. */
+  note?: string;
+  /** Makes the whole row a button that opens what it names. Default none. */
+  onOpen?: () => void;
+  /** What the row opens, as its tooltip and in its name; it starts with a verb: `View March details for Harbor Point`. Default `View {label} details`. */
+  openLabel?: string;
 };
 
 export type ComparisonBarsProps = {
@@ -21,8 +33,15 @@ export type ComparisonBarsProps = {
   unit: string;
   /** What the comparison is, for screen readers: the list's accessible name. */
   label: string;
+  /** Ranks the rows: largest first, the ones with no figure last, each value followed by its share of the total. Default `false`, the order given and no share. */
+  ranked?: boolean;
+  /** How many rows show before Show All. Default all of them, or 10 when `ranked`. */
+  limit?: number;
+  /** What a row with no figure says in its place. Default `No data`. */
+  empty?: string;
 };
 
+const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 /** A row's color, read through `theme.vars` so the bars follow the active color scheme. */
@@ -32,49 +51,90 @@ function barColor(theme: Theme, neutral?: boolean): string {
 }
 
 /**
- * Two or three figures side by side as bars: this period against the same months a year earlier. The period that is
- * the point takes the first series color and the baseline `chart.neutral` (Rules → Charts, Highlight, don't rainbow);
- * a row with no figure is an outline. Each row names its period and writes its value in full, so nothing rests on the
- * bar alone. Built from MUI's `Box` and `Typography`, as `SegmentedBar` is: a bar and its label need no canvas.
+ * Figures side by side as bars: this period against the same months a year earlier, or a total's items ranked largest
+ * first (`ranked`). The period that is the point takes the first series color and its baseline `chart.neutral`
+ * (Rules → Charts, Highlight, don't rainbow); ranked rows share the first series color; a row with no figure is an
+ * outline. Each row is named and writes its value in full, so nothing rests on the bar alone. A row with `onOpen` is a
+ * button for the whole row. Built from MUI's `Box`, `ButtonBase` and `Typography`, as `SegmentedBar` is: a bar and its
+ * label need no canvas, so every row takes the keyboard.
  *
- * @summary A few figures as labelled bars, one highlighted against a neutral baseline.
+ * @summary Figures as labelled bars: one against a neutral baseline, or a total's items ranked and openable.
  * @import import { ComparisonBars } from 'src/components/ComparisonBars';
  */
-export function ComparisonBars({ rows, unit, label }: ComparisonBarsProps) {
+export function ComparisonBars({ rows, unit, label, ranked = false, limit = ranked ? 10 : Infinity, empty = 'No data' }: ComparisonBarsProps) {
+  const [all, setAll] = useState(false);
+  const ordered = ranked ? [...rows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.label.localeCompare(b.label)) : rows;
   const top = Math.max(0, ...rows.map((row) => row.value ?? 0));
+  const total = rows.reduce((sum, row) => sum + (row.value ?? 0), 0);
+  const shown = all ? ordered : ordered.slice(0, limit);
   return (
-    <Stack component="ul" aria-label={label} sx={{ listStyle: 'none', m: 0, p: 0, gap: 1.5 }}>
-      {rows.map((row) => {
-        const empty = row.value === undefined;
-        const width = empty || top === 0 ? 0 : Math.max(2, (row.value! / top) * 100);
-        return (
-          <Stack component="li" key={row.label} sx={{ gap: 0.5 }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-              {/* A long label truncates with its full text in a tooltip (Rules → Content and layout). */}
-              <Typography variant="caption" color="textSecondary" component="div" sx={{ minWidth: 0 }}>
-                <TruncatedText>{row.label}</TruncatedText>
-              </Typography>
-              <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                {empty ? 'No data' : `${whole.format(row.value!)} ${unit}`}
-              </Typography>
+    <Stack sx={{ gap: 1 }}>
+      <Stack component="ul" aria-label={label} sx={{ listStyle: 'none', m: 0, p: 0, gap: 1.5 }}>
+        {shown.map((row) => {
+          const none = row.value === undefined;
+          const width = none || top === 0 ? 0 : Math.max(2, (row.value! / top) * 100);
+          const figure = none ? empty : `${whole.format(row.value!)} ${unit}${ranked && total > 0 ? ` · ${percent.format(row.value! / total)}` : ''}`;
+          const openLabel = row.openLabel ?? `View ${row.label} details`;
+          const body = (
+            <Stack sx={{ gap: 0.5, width: '100%', textAlign: 'start' }}>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+                {/* A long label truncates with its full text in a tooltip (Rules → Content and layout); an openable row's
+                    tooltip and name carry it, since a button can't hold another tab stop. */}
+                <Typography variant="caption" color={row.onOpen ? 'primary' : 'textSecondary'} component="div" noWrap={Boolean(row.onOpen)} sx={{ minWidth: 0 }}>
+                  {row.onOpen ? row.label : <TruncatedText>{row.label}</TruncatedText>}
+                </Typography>
+                <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                  {figure}
+                </Typography>
+              </Stack>
+              {/* The track is the card's surface edge; the bar fills its share of the largest figure. */}
+              <Box
+                aria-hidden
+                sx={(theme) => ({
+                  height: 8,
+                  borderRadius: 1,
+                  border: 1,
+                  borderColor: none ? barColor(theme, row.neutral) : 'transparent',
+                  bgcolor: none ? 'transparent' : 'background.level2',
+                  overflow: 'hidden',
+                })}
+              >
+                {!none && <Box sx={(theme) => ({ height: '100%', width: `${width}%`, bgcolor: barColor(theme, row.neutral), borderRadius: 1 })} />}
+              </Box>
+              {row.note && (
+                <Typography variant="caption" color="textSecondary">
+                  {row.note}
+                </Typography>
+              )}
             </Stack>
-            {/* The track is the card's surface edge; the bar fills its share of the largest figure. */}
-            <Box
-              aria-hidden
-              sx={(theme) => ({
-                height: 8,
-                borderRadius: 1,
-                border: 1,
-                borderColor: empty ? barColor(theme, row.neutral) : 'transparent',
-                bgcolor: empty ? 'transparent' : 'background.level2',
-                overflow: 'hidden',
-              })}
-            >
-              {!empty && <Box sx={(theme) => ({ height: '100%', width: `${width}%`, bgcolor: barColor(theme, row.neutral), borderRadius: 1 })} />}
-            </Box>
-          </Stack>
-        );
-      })}
+          );
+          return (
+            <li key={row.key ?? row.label}>
+              {row.onOpen ? (
+                <Tooltip title={openLabel} placement="left">
+                  <ButtonBase
+                    onClick={row.onOpen}
+                    aria-label={`${row.label}: ${figure}${row.note ? `, ${row.note}` : ''}. ${openLabel}`}
+                    // Room around the row for the hover tint, without moving its text.
+                    sx={{ display: 'block', width: (theme) => `calc(100% + ${theme.spacing(2)})`, mx: -1, px: 1, py: 0.75, my: -0.75, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                  >
+                    {body}
+                  </ButtonBase>
+                </Tooltip>
+              ) : (
+                body
+              )}
+            </li>
+          );
+        })}
+      </Stack>
+      {ordered.length > limit && (
+        <Box>
+          <Button aria-expanded={all} onClick={() => setAll((open) => !open)}>
+            {all ? 'Show Fewer' : `Show All ${whole.format(ordered.length)}`}
+          </Button>
+        </Box>
+      )}
     </Stack>
   );
 }

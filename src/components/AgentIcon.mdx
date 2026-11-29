@@ -1,0 +1,58 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as AgentIconStories from './AgentIcon.stories';
+
+<Meta of={AgentIconStories} summary="Kilowatt's AgentIcon, the agent's animated mark: dots drifting along three rings, idle while it waits and thinking while it works." />
+
+# AgentIcon
+
+`AgentIcon` is the agent's mark: dots drifting along three rings, in the theme's `chart.sequential` steps for the resolved color scheme. It's drawn on a canvas by a small renderer Enertiv built (`src/vendor/orbit-icon`), in a `Box` (`@mui/material`, Material UI v9) that holds its place until the scheme is known.
+
+<Canvas of={AgentIconStories.Idle} />
+
+## When to use
+
+- Use it wherever the agent speaks or acts: before its note (`NextStep`, `PageNoteButton`), its message, or the box people write to it in.
+- Set `state="thinking"` while the agent works on an answer, and `idle` the rest of the time.
+- For any other icon, use `Icon`. This is a mark, not one of the icon set.
+
+## Usage
+
+```tsx
+import { AgentIcon } from 'src/components/AgentIcon';
+
+<AgentIcon size={24} state={working ? 'thinking' : 'idle'} />
+```
+
+## States
+
+- **Idle:** the rings hold their tilt and the dots drift along them.
+- **Thinking:** the rings spin. The change blends over 0.6 seconds.
+- **Reduced motion:** a still frame of the current state.
+- **Offscreen, or in a hidden tab:** the animation stops.
+
+## Do and don't
+
+- Do put the agent's name or its words beside it.
+- Don't use it alone as a control's only content without an accessible name; the mark is hidden from assistive technology.
+- Do use 24px beside a line of text and 32px on its own.
+- Don't recolor it or pass other tones; it takes the theme's.
+- Do say the agent is working in words too.
+- Don't let the spin be the only sign of progress.
+
+## MUI departures
+
+None of Kilowatt's departures change `Box`.
+
+Theme-wide departures apply too; its tones are `chart.sequential` (`chart-palette`). See Foundations → MUI departures.
+
+## Accessibility
+
+- The canvas is `aria-hidden` and takes no pointer events.
+- It honours `prefers-reduced-motion`.
+
+## Related
+
+- `NextStep` and `PageNote`, which lead with it.
+- `Icon` for every other icon.
+
+<Stories includePrimary={false} />

@@ -1,0 +1,103 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as DrawerSurfaceStories from './DrawerSurface.stories';
+
+<Meta of={DrawerSurfaceStories} summary="Kilowatt's DrawerSurface, one surface in the app's detail drawer (a month, issues, an alert): its kind and title, the trail it was reached by, Previous and Next, a scrolling body and a footer of actions." />
+
+# DrawerSurface
+
+`DrawerSurface` is one surface in the app's detail drawer, where a person checks something without leaving the page: a month, a list of issues, an alert. Its header leads with its kind and scope, then its title; the body scrolls, and actions sit in a footer. Surfaces opened from one another stack: the last one shows, Back returns to the one under it as it was, and the header says the trail ("March › Issues › Meter 4471"). It draws into `AppShell`'s `detail` through `useDetailSlot`. It's Kilowatt's own component, composed from MUI's `IconButton`, `Breadcrumbs`, `Divider`, `Tooltip`, `Typography` and `Dialog` (`@mui/material`, Material UI v9; MUI documents their props).
+
+<Canvas of={DrawerSurfaceStories.Default} />
+
+## When to use
+
+- Use it for something a row, a chart's month or an item opens: checking it in place, with the page live beneath.
+- For one object's record, with its facts and settings to edit, use `RecordDrawer`.
+- For a single figure's explanation, use `SourceFigure`, which opens a dialog.
+- For a task that must finish before the page goes on, use a `Dialog`.
+
+## Usage
+
+Once, round the app: the router, from the app's own, and the drawer's slot.
+
+```tsx
+import { DetailSlotContext, useDetailSlot } from 'src/components/detailSlot';
+import { DrawerRouterContext, DrawerTrailContext } from 'src/components/drawerTrail';
+
+// React Router, for one:
+const { pathname, search } = useLocation();
+const navigate = useNavigate();
+const router = useMemo(() => ({ search, replace: (next) => navigate({ pathname, search: next }, { replace: true }) }), [pathname, search, navigate]);
+
+const { slot, detail, detailLabel } = useDetailSlot();
+
+<DrawerRouterContext value={router}>
+  <DrawerTrailContext value={trail}>
+    <DetailSlotContext value={slot}>
+      <AppShell detail={detail} detailLabel={detailLabel}>{page}</AppShell>
+    </DetailSlotContext>
+  </DrawerTrailContext>
+</DrawerRouterContext>;
+```
+
+Then, anywhere in a page:
+
+```tsx
+import { DrawerSurface } from 'src/components/DrawerSurface';
+import { backSearch, closedSearch, openedSearch, useDrawerRouter } from 'src/components/drawerTrail';
+
+const { search, replace } = useDrawerRouter();
+
+<DrawerSurface open inUrl kind="Issue" scope="Highpoint 1 · Electricity" title={issue.title} onClose={() => replace(closedSearch(search))}>
+  …
+</DrawerSurface>;
+```
+
+The stack lives in the URL: `item` names what the drawer shows and `under` the items it was reached through, so a shared link, a reload or the browser's Back restores it. `openedSearch` opens an item over the one showing, `backSearch` steps back, `steppedSearch` puts another in its place, and `closedSearch` closes the drawer. `DrawerTrailContext` gives the ids their names, since only the app can. A surface the URL doesn't hold leaves `inUrl` off and sits over the URL's whole stack.
+
+`useDrawerRun(ids)` tells the drawer what a list's rows open, in order, and `useDrawerSteps(item)` gives the ids either side, for `onPrevious` and `onNext`.
+
+## States
+
+- **Open:** focus moves to the title. The page beneath stays live.
+- **Over another surface:** Back shows, and the trail over the kind. The surface under it stays mounted, so it is as it was.
+- **One of a run:** Previous and Next, each disabled at the run's end.
+- **With breadcrumbs:** they stand in place of the kind and the trail.
+- **On a phone:** a full-screen sheet.
+- **Outside the shell:** with no `DetailSlotContext`, MUI's `Dialog`.
+
+## Do and don't
+
+- Do name the kind in one word, and what it's about in `scope`.
+- Don't put the kind in the title; the line over it says so.
+- Do keep what the drawer shows in the URL, so a link carries it.
+- Don't open a dialog over the drawer for something to read; open another surface, which Back leaves.
+- Do give Previous and Next where the surface came from a list.
+- Don't close the drawer to step to the next row.
+
+## MUI departures
+
+- `focus-ring`: keyboard focus on its buttons is a 2px ring in `palette.control.focus`, the brand blue.
+- `icon-button-radius`: its icon buttons take the theme radius.
+- `icons`: its icons are Material Symbols through `Icon`.
+- `paper-surface-levels`: outside the shell, the dialog takes its surface from its elevation; in the shell, the drawer's is `AppShell`'s.
+- `small-size`: its buttons stay at `small`, the default.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
+
+Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The drawer is an `aside` named by the surface's kind and title; the surface is a `section` named by its title, an `h2`, which takes focus when it opens.
+- Escape closes the surface in focus and no other.
+- Every icon button is named, with the same words in a tooltip. Previous and Next say what they step through.
+- The body is focusable, so the keyboard can scroll it.
+- A chart's month or bar opens by pointer only; give the same way in through a control or a row.
+
+## Related
+
+- `MonthBar`, the month above every surface.
+- `RecordDrawer` for one object's record.
+- `AppShell`, whose `detail` holds the drawer.
+
+<Stories includePrimary={false} />

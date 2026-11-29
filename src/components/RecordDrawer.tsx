@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
@@ -111,6 +114,8 @@ export type RecordDrawerRecord = {
   groups: RecordGroup[];
   /** The record's history, newest first. */
   activity: RecordActivityEntry[];
+  /** Draws each group as an accordion, the first open; a group being edited stays open. Defaults to false, plain sections. */
+  accordions?: boolean;
 };
 
 /** One field's new value, from a group's Save. */
@@ -238,7 +243,7 @@ export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainA
           <Icon name="close" />
         </IconButton>
       </Stack>
-      <Tabs value={tab} onChange={(_, next: 'record' | 'activity') => guard(() => setTab(next))} aria-label="Record Sections" sx={{ mx: 2, mb: 1.5 }}>
+      <Tabs value={tab} onChange={(_, next: 'record' | 'activity') => guard(() => setTab(next))} aria-label="Record Sections" sx={{ px: 2 }}>
         <Tab value="record" label="Record" id={`${id}-tab-record`} aria-controls={`${id}-panel-record`} />
         <Tab value="activity" label="Activity" id={`${id}-tab-activity`} aria-controls={`${id}-panel-activity`} />
       </Tabs>
@@ -254,20 +259,41 @@ export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainA
                 </Button>
               </Box>
             )}
-            {record.groups.map((group) => (
-              <GroupView
-                key={group.id}
-                group={group}
-                editing={editing === group.id}
-                draft={draft}
-                setDraft={setDraft}
-                onEdit={() => requestEdit(group)}
-                onSave={() => save(group)}
-                onCancel={cancel}
-                onConfirm={onConfirm}
-                onFollow={(link) => guard(link.onOpen)}
-              />
-            ))}
+            {record.accordions ? (
+              <Box>
+                {record.groups.map((group, i) => (
+                  <GroupAccordion key={`${record.id}-${group.id}`} label={group.label} following={i > 0} defaultExpanded={i === 0} forceOpen={editing === group.id}>
+                    <GroupView
+                      group={group}
+                      editing={editing === group.id}
+                      draft={draft}
+                      setDraft={setDraft}
+                      onEdit={() => requestEdit(group)}
+                      onSave={() => save(group)}
+                      onCancel={cancel}
+                      onConfirm={onConfirm}
+                      onFollow={(link) => guard(link.onOpen)}
+                      titled={false}
+                    />
+                  </GroupAccordion>
+                ))}
+              </Box>
+            ) : (
+              record.groups.map((group) => (
+                <GroupView
+                  key={group.id}
+                  group={group}
+                  editing={editing === group.id}
+                  draft={draft}
+                  setDraft={setDraft}
+                  onEdit={() => requestEdit(group)}
+                  onSave={() => save(group)}
+                  onCancel={cancel}
+                  onConfirm={onConfirm}
+                  onFollow={(link) => guard(link.onOpen)}
+                />
+              ))
+            )}
           </Stack>
         ) : (
           <ActivityView entries={record.activity} />
@@ -332,9 +358,30 @@ type GroupViewProps = {
   onCancel: () => void;
   onConfirm?: (field: RecordField) => void;
   onFollow: (link: RecordLink) => void;
+  /** Whether the group draws its own title; an accordion's summary carries it instead. Default true. */
+  titled?: boolean;
 };
 
-function GroupView({ group, editing, draft, setDraft, onEdit, onSave, onCancel, onConfirm, onFollow }: GroupViewProps) {
+/** A record section as an outlined accordion; one that follows another leaves the shared edge to it, as the figure explanations do. */
+function GroupAccordion({ label, following, defaultExpanded, forceOpen, children }: { label: string; following: boolean; defaultExpanded: boolean; forceOpen: boolean; children: ReactNode }) {
+  const id = useId();
+  const [open, setOpen] = useState(defaultExpanded);
+  return (
+    <Accordion disableGutters variant="outlined" expanded={open || forceOpen} onChange={(_, next) => setOpen(next)} sx={following ? { borderTop: 0 } : undefined}>
+      <AccordionSummary expandIcon={<Icon name="expand_more" />} aria-controls={`${id}-content`} id={`${id}-header`}>
+        {/* MUI's summary is already a heading (h3); the label is its text. */}
+        <Typography variant="subtitle2" component="span">
+          {label}
+        </Typography>
+      </AccordionSummary>
+      <AccordionDetails id={`${id}-content`} aria-labelledby={`${id}-header`} sx={{ pt: 0 }}>
+        {children}
+      </AccordionDetails>
+    </Accordion>
+  );
+}
+
+function GroupView({ group, editing, draft, setDraft, onEdit, onSave, onCancel, onConfirm, onFollow, titled = true }: GroupViewProps) {
   const hasInputs = group.fields.some((f) => f.input);
   const editButton = (
     <Button startIcon={<Icon name="edit" />} disabled={!group.editable} onClick={onEdit} aria-label={`Edit ${group.label}`}>
@@ -342,11 +389,14 @@ function GroupView({ group, editing, draft, setDraft, onEdit, onSave, onCancel, 
     </Button>
   );
   return (
-    <Stack component="section" aria-label={group.label} sx={{ gap: 1 }}>
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-        <Typography variant="subtitle2" component="h3">
-          {group.label}
-        </Typography>
+    // In an accordion the details are already a region named by the summary, so the group isn't another.
+    <Stack {...(titled && { component: 'section', 'aria-label': group.label })} sx={{ gap: 1 }}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: titled ? 'space-between' : 'flex-end', gap: 1, '&:empty': { display: 'none' } }}>
+        {titled && (
+          <Typography variant="subtitle2" component="h3">
+            {group.label}
+          </Typography>
+        )}
         {hasInputs &&
           !editing &&
           // A disabled button fires no events, so the tooltip wraps it (MUI → Tooltip → Disabled elements).

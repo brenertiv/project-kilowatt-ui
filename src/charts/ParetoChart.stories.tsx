@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { ParetoChart } from 'src/charts/ParetoChart';
 import { opportunities } from 'src/fixtures/charts';
+import { clickColumn, hasColumns } from 'src/stories/chartClicks';
 import { inCard } from 'src/stories/decorators';
 
 const total = opportunities.reduce((sum, { savings }) => sum + savings, 0);
@@ -45,4 +46,37 @@ export const NoThreshold: Story = {
   name: 'Without a threshold',
   parameters: { card: { title: 'Annual Savings by Opportunity' } },
   args: { ...Opportunities.args, threshold: null },
+};
+
+const rest = sorted.slice(6);
+/** The six largest, then the rest grouped into Other, which is larger than some of them. */
+const grouped = [...sorted.slice(0, 6), { opportunity: `Other (${rest.length})`, savings: rest.reduce((sum, { savings }) => sum + savings, 0) }];
+
+/** The smallest items grouped into one, which stays last whatever its size: `otherLast`. */
+export const OtherLast: Story = {
+  name: 'Other last',
+  parameters: { card: { title: 'Annual Savings by Opportunity' } },
+  args: {
+    ...Opportunities.args,
+    data: grouped,
+    otherLast: true,
+    summary: `The six largest of ${opportunities.length} opportunities, with the other ${rest.length} grouped last.`,
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /grouped last/ });
+    await waitFor(() => expect(hasColumns(figure)).toBe(true));
+  },
+};
+
+/** Each column opens its item: `onCategoryClick` hands back its row, so the page can narrow a list to it. */
+export const OpenAnItem: Story = {
+  name: 'Open an item',
+  parameters: { card: { title: 'Annual Savings by Opportunity' } },
+  args: { ...Opportunities.args, onCategoryClick: fn() },
+  play: async ({ args, canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /make up 80%/ });
+    await waitFor(() => expect(hasColumns(figure)).toBe(true));
+    clickColumn(figure, 0);
+    await expect(args.onCategoryClick).toHaveBeenCalledWith(expect.objectContaining({ opportunity: sorted[0].opportunity }));
+  },
 };

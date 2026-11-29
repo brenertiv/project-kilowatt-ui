@@ -1,0 +1,94 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as FunnelChartStories from './FunnelChart.stories';
+
+<Meta
+  of={FunnelChartStories}
+  summary="Kilowatt's reference funnel: how many of a set reach each step of a process, left to right, with counts and shares as text."
+/>
+
+# Funnel chart
+
+A funnel chart shows how many of a set reach each step they pass through in order: contacts who were invited, then signed in, then stayed active. `FunnelChart` is Kilowatt's reference implementation: amCharts 5 (`@amcharts/amcharts5/percent`) run through `useChart`, so it takes the chart theme for the active color scheme (Rules → Charts), inside MUI's `Card` (Material UI v9). Each slice is as tall as its count against the first, with a faint band to the next. Every slice takes the first `chart.series` color, since the steps are one thing narrowing. Enertiv's app rebuilds its charts from this one rather than importing it.
+
+<Canvas of={FunnelChartStories.Steps} />
+
+## When to use
+
+- Use a funnel only where a spec names one: a short run of steps the same set passes through in order, where each step holds some of the one before.
+- For any other ranking or comparison of counts, use columns; heights from a shared baseline compare better.
+- For the parts of one whole at one point, use a donut chart.
+- For what moved a total from one value to another, use a waterfall chart.
+
+## Usage
+
+```tsx
+import Card from '@mui/material/Card';
+import CardHeader from '@mui/material/CardHeader';
+import { FunnelChart } from 'src/charts/FunnelChart';
+
+const steps = [
+  { label: 'Contacts', value: 240 },
+  { label: 'Invited', value: 186 },
+  { label: 'Signed In', value: 122 },
+];
+
+<Card variant="outlined">
+  <CardHeader title="Contacts by Step" />
+  <FunnelChart steps={steps} unit="contacts" summary="Of 240 contacts, 186 were invited and 122 signed in." />
+</Card>;
+```
+
+Props, with their defaults:
+
+- `steps`: the steps, first to last, each with its `label` and `value`. Keep it stable (a constant or `useMemo`).
+- `unit`: what one unit is, in the tooltip after each count.
+- `summary`: one sentence, the figure's accessible name.
+- `height`: the funnel's height in pixels, without the text under it. Default `120`.
+- `inset`: the padding at the sides and bottom, `2` (16px), `1` (8px) or `0`. Default `2`.
+
+## States
+
+- **Empty.** With nothing in the first step, every count is 0 and its share a dash, never 0%.
+
+## Do and don't
+
+- Do put the chart in an outlined `Card` (`variant="outlined"`) under a title-only `CardHeader`, straight in the `Card` with no `CardContent`: the chart pads itself through `inset`.
+- Don't put the unit in the card header; it sits with the numbers, in the tooltips.
+- Do keep to three to five steps with short names, so each fits under its slice.
+- Don't use it for steps a thing can skip or reach in any order; use columns.
+- Do write `summary` with each step's count.
+- Don't give each step its own color; the steps are one thing narrowing, not parts of a whole.
+
+## MUI departures
+
+- `chart-palette`: every slice takes the first `chart.series` color.
+
+Theme-wide departures (the surface levels the card sits on, the theme radius) apply too; see Foundations → MUI departures.
+
+## amCharts departures
+
+How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; Foundations → amCharts departures has the reasons.
+
+- `chart-colors`: the chart's chrome takes the palette's roles, and the slices take `chart.series`.
+- `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
+- `number-separators`: a tooltip's exact value takes the viewer's thousands and decimal separators.
+- `reduced-motion`: the chart animates only when the user hasn't asked for reduced motion.
+- `chart-card`: the chart sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).
+- `full-value-tooltips`: every slice has a tooltip with its step, exact count, unit and share (`tooltipNumberFormat`).
+- `chart-text-alternative`: the `figure` around the chart is named by `summary` (`aria-label`).
+- `funnel-steps`: every slice takes one series color, and the steps' names, counts and shares are page text under the slices.
+
+## Accessibility
+
+- The steps are an ordered list under the canvas, each with its count, its share of the first and its name, so a screen reader hears the funnel in order.
+- The chart draws on a canvas, so the `figure` around it is named by `summary` through `aria-label`.
+- Nothing rests on color: the steps read by their place, their height and their text.
+
+## Related
+
+- Charts → Column for counts compared side by side.
+- Charts → Waterfall for what moved a total.
+- Rules → Charts for chart colors and the chart theme.
+
+<Stories includePrimary={false} />

@@ -52,6 +52,7 @@ Kilowatt is rebuilding the widgets of Enertiv's Portfolio Dashboard. `docs/dashb
 | `src/charts` | The amCharts reference charts, `useChart`, the chart theme (`theme.ts`) and the departures from stock amCharts it's built from (`departures.ts`), and their tests. |
 | `src/maps` | The reference maps (`SiteMap`), the CARTO basemap theme and `mapColors` (`theme.ts`), the departures from stock CARTO it's built from (`departures.ts`), the CARTO access token (`carto.ts`), and their tests. |
 | `src/icons.tsx` | The `Icon` component and the icon names it accepts. |
+| `src/vendor` | Vendored renderers (`orbit-icon`, behind `AgentIcon`), used only through their component. |
 | `src/api` | API types, the mock adapter, `AsyncState` and the query hooks. |
 | `src/widgets` | Dashboard widget recipes, their mappings from API responses to chart props (`mappings.ts`), and their stories. |
 | `src/fixtures/data` | The sample portfolio the mock API serves, and the time series drawn from it (`series.ts`). |

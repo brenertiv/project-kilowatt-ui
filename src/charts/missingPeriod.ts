@@ -52,6 +52,26 @@ export function missingPeriodClicks<Row extends Record<string, unknown>>(
 }
 
 /**
+ * Calls `onClick` with the row under a click on the plot, whether or not it has a value, so a page can open the period
+ * (a month's details). The plot takes a hand pointer. Pointer only, as `missingPeriodClicks` is.
+ *
+ * @param chart - The XY chart.
+ * @param rowAt - The row at a place across the plot, given as a fraction from its left edge (`0` to `1`), or none.
+ * @param onClick - Called with the row.
+ */
+export function periodClicks<Row extends Record<string, unknown>>(chart: am5xy.XYChart, rowAt: (across: number) => Row | undefined, onClick: (row: Row) => void) {
+  const plot = chart.plotContainer;
+  plot.set('cursorOverStyle', 'pointer');
+  plot.events.on('click', ({ point }) => {
+    const local = plot.toLocal(point);
+    const [width, height] = [plot.width(), plot.height()];
+    if (!width || !height || local.x < 0 || local.y < 0 || local.x > width || local.y > height) return;
+    const row = rowAt(local.x / width);
+    if (row) onClick(row);
+  });
+}
+
+/**
  * The row of a date axis's data whose interval holds a timestamp, or none: the last row that starts at or before it,
  * unless the timestamp is past the end of the last row's interval.
  *

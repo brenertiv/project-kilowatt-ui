@@ -16,7 +16,7 @@ import * as ProvenancePopoverStories from './ProvenancePopover.stories';
 
 - Use `ProvenanceFigure` for a number inside a sentence that people may need to trust or check: a total, an intensity, a count, anything worked out from data and cited in prose.
 - Pass the provenance as data (`CitedFigure`), so a message or record that cites the number can store where it came from and show it again later.
-- For a card's headline number, use `SourceFigure`, which opens a dialog listing the same rows in the same order, with more room.
+- For a card's headline number, use `SourceFigure`, which opens a modal with the same facts in Calculation and Sources accordions.
 - For a number in a table or a chart, use plain text with tabular numerals and give the table or chart its own source; a popover per cell is too many controls.
 - For a number with nothing to explain, use plain text; a button with nothing behind it costs a tab stop.
 
@@ -94,6 +94,7 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 - `small-size`: the sheet's Close button and Show the Figures stay at `small`, the default.
 - `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the popover and the bottom sheet sit on their elevation's surface level, as every `Popover` and `Drawer` does, in place of MUI's white light surface and its dark-scheme overlay.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 The number's underline (`border.level2`), its hover tint (`action.hover`) and the rows' type (`caption` terms in `text.secondary`, `body2` details) are existing theme roles. Theme-wide departures (CSS variables, the theme radius, surface and border levels, the text colors) apply too; see Foundations → MUI departures.
 
@@ -109,7 +110,7 @@ The number's underline (`border.level2`), its hover tint (`action.hover`) and th
 
 ## Related
 
-- `SourceFigure` for a card's headline number, which opens a dialog with the same rows in the same order.
+- `SourceFigure` for a card's headline number, which opens a modal with the same facts in Calculation and Sources accordions.
 - `Link` for a source's link once the popover has closed.
 - Rules → Typography on tabular numerals, and Rules → Content and layout on `Intl` formatting and line length.
 

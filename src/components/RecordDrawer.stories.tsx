@@ -129,7 +129,7 @@ const meta = {
   component: RecordDrawer,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Tabs', 'Tab', 'Table', 'TextField', 'Dialog', 'Link', 'Switch'] },
+  parameters: { muiComponents: ['Tabs', 'Tab', 'Accordion', 'Table', 'TextField', 'Dialog', 'Link', 'Switch'] },
   decorators: [
     (Story) => (
       <Paper component="aside" elevation={2} aria-label="Harbor Point" sx={{ display: 'flex', width: 440, height: 640, borderRadius: 1, overflow: 'hidden' }}>
@@ -265,6 +265,20 @@ export const WeeklyHoursInput: Story = {
     await userEvent.click(saturday);
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'hours' }), [expect.objectContaining({ fieldId: 'weekly', value: expect.objectContaining({ sat: { open: '08:00', close: '18:00' }, sun: null }) })]);
+  },
+};
+
+/** `record.accordions`: each group is an accordion, the first open; a group being edited stays open. */
+export const Accordions: Story = {
+  args: { record: { ...sampleRecord, accordions: true } },
+  play: async ({ args, canvas, userEvent }) => {
+    const [first, second] = args.record.groups;
+    const open = canvas.getByRole('button', { name: first.label });
+    await expect(open).toHaveAttribute('aria-expanded', 'true');
+    const closed = canvas.getByRole('button', { name: second.label });
+    await expect(closed).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(closed);
+    await expect(closed).toHaveAttribute('aria-expanded', 'true');
   },
 };
 

@@ -1,0 +1,94 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as PageNoteStories from './PageNote.stories';
+
+<Meta of={PageNoteStories} summary="Kilowatt's PageNote, a page's note in the app's header: a button holding the agent's mark that opens over the row to show the note, asks the agent about it, and can be dismissed." />
+
+# PageNote
+
+`PageNote` hands a page's note to the app, and `PageNoteButton` shows it in the app's header: closed, a square holding the agent's mark; hovered, focused or tapped, a card that widens leftwards over the row to 324px and shows the note, with Dismiss at its top right. The note first shows on one line; once the card is open it may take a second, and the card grows down over the page. The button's slot in the row stays the square, so nothing beside it moves. It's Kilowatt's own, built on MUI's `ButtonBase`, `IconButton`, `Tooltip` and `Typography` (`@mui/material`, Material UI v9), whose props are MUI's: see the [ButtonBase API](https://mui.com/material-ui/api/button-base/).
+
+<Canvas of={PageNoteStories.InTheHeader} />
+
+## When to use
+
+- Use `PageNote` on a page with something to recommend, where the app's header shows notes. The page gives up no space for it.
+- Where the note should stay in view on the page, use `NextStep`, the bar under the page's header. A page has one or the other.
+- For a result that appears on its own, use `Snackbar` or `Alert`.
+
+## Usage
+
+Once, round the app: `usePageNotes` holds the notes pages hand in, and the header shows the latest, while the person has page recommendations on.
+
+```tsx
+import { PageNoteButton, PageNoteHost, usePageNotes } from 'src/components/PageNote';
+
+const { notice, note } = usePageNotes();
+const host = useMemo(() => ({ notice }), [notice]);
+
+<PageNoteHost value={host}>
+  <AppShell
+    headerEnd={
+      <>
+        {recommendations && note && <PageNoteButton key={note.state} note={note} onAsk={askAgent} onDismiss={turnOff} />}
+        <AskButton />
+      </>
+    }
+  >
+    {page}
+  </AppShell>
+</PageNoteHost>;
+```
+
+Then, on a page:
+
+```tsx
+import { PageNote } from 'src/components/PageNote';
+
+<PageNote state="3 of 12 properties have no named contact. Reports for them go to the account owner." />
+```
+
+`state` and `summary` are `NextStep`'s: the header shows the `summary`, or `shortNote(state)`, and `onAsk` gets the whole state. A state that says there is nothing to do ("Nothing to do here: …") is not handed over.
+
+## States
+
+- **Closed:** the agent's mark in a 50px square, on the header's `background.level3` fill with a `border.level0` edge and the theme radius.
+- **Open:** on hover, on keyboard focus, or on the first tap on a touch screen: "Enertiv Agent" in `caption` over the note in `body2`, and Dismiss.
+- **Asked:** pressing the open note calls `onAsk`, which opens the assistant with the note in its message box, to edit and send.
+- **Dismissed:** `onDismiss` turns page recommendations off until the person turns them back on in their settings.
+- **No note:** the app draws no button.
+
+## Do and don't
+
+- Do put the button first among the header's actions, so it opens over the scope beside it.
+- Don't put it at the header's start or in the page; it opens leftwards over its row.
+- Do write the note as `NextStep`'s state: one sentence that names the problem, with its numbers.
+- Don't hand over a note about nothing; a page with nothing to do has no button.
+- Do give the person a setting that turns recommendations back on.
+- Don't bring a dismissed note back by itself.
+- Do key the button by the note's `state`, so another page's note starts closed.
+- Don't show two notes; the latest page's is the one.
+
+## MUI departures
+
+- `focus-ring`: keyboard focus on the note and on Dismiss is a 2px ring in `palette.control.focus`, the brand blue; the note also takes `action.focus` as its fill.
+- `icon-button-radius`: Dismiss takes the theme radius.
+- `icons`: Dismiss's icon is a Material Symbol through `Icon`.
+- `small-size`: Dismiss stays at `IconButton`'s small size, with less padding, so it sits close to the card's corner at 24px or more.
+- `tooltip-boundary`: its tooltip stays inside the scrolling area it's in, and hides while what it describes is covered or scrolled out of view.
+
+Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The button is in a `status` region named "Page recommendation", so a screen reader hears a page's note arrive.
+- Closed, the button is named "Show Enertiv Agent"; open, for the note it asks about. `aria-expanded` says which.
+- Keyboard focus opens it; Escape closes it.
+- Dismiss is a button of its own beside the note, named with its tooltip's words.
+
+## Related
+
+- `NextStep` for the same note as a bar on the page.
+- `AgentIcon`, the mark.
+- `AppShell`, whose `headerEnd` holds the button.
+
+<Stories includePrimary={false} />

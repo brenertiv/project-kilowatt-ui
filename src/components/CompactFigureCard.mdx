@@ -1,0 +1,76 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as CompactFigureCardStories from './CompactFigureCard.stories';
+
+<Meta
+  of={CompactFigureCardStories}
+  summary="Kilowatt's CompactFigureCard and CompactFigureRow, a page's headline figures in one short row over the chart, map or treemap they sum up."
+/>
+
+# CompactFigureCard
+
+`CompactFigureCard` sets one headline figure in the least height: the title as `body2` over the figure in `h4`, with no header bar and no minimum height. `CompactFigureRow` lays up to three of them side by side. They're Kilowatt's own components, built from MUI's `Card`, `CardContent`, `Grid` and `Typography` (`@mui/material`, Material UI v9); see the [Card API](https://mui.com/material-ui/api/card/).
+
+<Canvas of={CompactFigureCardStories.Row} />
+
+## When to use
+
+- Use a `CompactFigureRow` at the top of a page, over the chart, map or treemap its figures sum up, so the figures take one short row and the visualization the rest.
+- For a figure with a chart of its own, or a grid of figures that is the page's content, use a `Card` with a `CardHeader` (Card → Metric).
+- For one or two lesser figures inside a card, set them `compact` (`SourceFigure`).
+
+## Usage
+
+```tsx
+import { CompactFigureCard, CompactFigureRow } from 'src/components/CompactFigureCard';
+import { PlainFigure, SourceFigure } from 'src/components/SourceFigure';
+
+<CompactFigureRow>
+  <CompactFigureCard title="Total Cost" subheader="Jan 1 – Dec 31, 2025">
+    <SourceFigure title="Total Cost" value="$412,300" source={source} />
+  </CompactFigureCard>
+  <CompactFigureCard title="Properties" subheader="As of Dec 31, 2025">
+    <PlainFigure value="45" />
+  </CompactFigureCard>
+</CompactFigureRow>;
+```
+
+The row reads the page's own width (`useContentUp`), so it stacks beside a docked panel as it does on a narrow window.
+
+## Variants
+
+- **With dates** (`subheader`): the figure's dates under the title, in `caption` and `text.tertiary`, so a title stays the same as they change. A date range and nothing else.
+- **With an icon** (`icon`): the title's icon, in the secondary color.
+
+<Canvas of={CompactFigureCardStories.WithDates} />
+
+## Do and don't
+
+- Do keep the row to three cards of one figure each.
+- Don't put a chart, a list or a second figure in a compact card; that's a `Card` with a `CardHeader`.
+- Do give every card in a row a `subheader`, or none of them, so the figures line up.
+- Don't write a description in `subheader`; it holds dates and nothing else.
+- Do pass `SourceFigure`, `ExplainedFigure` or `PlainFigure`; the card sets them in `h4`.
+- Don't set `minHeight: 0` on another kind of card to shorten it; this one, a bar and a folded card are the only opt-outs.
+
+## MUI departures
+
+- `card-content-padding`: the content keeps 16px at the sides, with 12px over and under it, the card's own short padding.
+- `card-radius`: the card rounds at twice the theme radius, 16px.
+- `card-min-height`: opted out with `minHeight: 0`, so the row is as tall as its figures.
+- `paper-surface-levels`: the card sits on `background.level3`.
+
+Theme-wide departures (the type scale, the text colors, surface and border levels) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The title is an `h2`, so people can move between the figures by heading.
+- A long title truncates on one line with its full text in a tooltip (`TruncatedText`).
+- The figure keeps its own behavior: a `SourceFigure` is a button that opens its explanation.
+
+## Related
+
+- `SourceFigure` for the figure inside.
+- `Card` → Metric for a figure card in a grid.
+- `cardGrid` for the rest of the page's rows.
+
+<Stories includePrimary={false} />

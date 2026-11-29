@@ -78,11 +78,11 @@ export type FeatureRowProps = {
 export function FeatureRow({ lead, cells, sx }: FeatureRowProps) {
   const md = useContentUp('md');
   return (
-    <Grid container spacing={2} sx={sx}>
+    <Grid container spacing={1} sx={sx}>
       <Grid size={md ? 6 : 12}>{lead}</Grid>
       <Grid size={md ? 6 : 12}>
         {/* Two lines of two that stretch to the lead's height. */}
-        <Grid container spacing={2} sx={{ height: '100%' }}>
+        <Grid container spacing={1} sx={{ height: '100%' }}>
           {cells.map((cell, i) => (
             <Grid key={i} size={6}>
               {cell}

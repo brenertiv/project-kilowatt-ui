@@ -17,7 +17,7 @@ import {
   scoreBenchmark,
   yearlyPathways,
 } from 'src/fixtures/charts';
-import { clickPlot, hasPlot } from 'src/stories/chartClicks';
+import { clickPlot, hasPlot, hoverPlot } from 'src/stories/chartClicks';
 import { inCard } from 'src/stories/decorators';
 
 const kWh = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -167,7 +167,7 @@ export const Target: Story = {
   },
 };
 
-/** A stretch of time the line is read in, such as the window a finding is about: `ranges` draws it as a band in `action.hover`, named inside at the top right. */
+/** A stretch of time the line is read in, such as the window a finding is about: `ranges` draws it as a band behind the gridlines (`action.selected` in light, `background.level1` in dark), named inside at the top right. */
 export const TimeRanges: Story = {
   parameters: { card: { title: 'Energy Use' } },
   args: {
@@ -289,5 +289,51 @@ export const MissingPeriod: Story = {
     });
     clickPlot(figure, 0.5 / 6);
     await expect(args.onMissingClick).not.toHaveBeenCalledWith(expect.objectContaining({ date: Date.UTC(2026, 0, 1) }));
+  },
+};
+
+/** Every month opens: `onPeriodClick` hands back the row of the month clicked, with a value or without one, so the page can open its details. */
+export const OpenAPeriod: Story = {
+  name: 'Open a period',
+  parameters: { card: { title: 'Water Use' } },
+  args: {
+    unit: 'gal',
+    data: waterByMonth,
+    series: waterSeries,
+    interval: 'month',
+    onPeriodClick: fn(),
+    summary: 'Water use by month, January to June 2026, each month opening its details; March has no reading.',
+  },
+  play: async ({ args, canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /each month opening its details/ });
+    await waitFor(() => expect(hasPlot(figure)).toBe(true));
+    await waitFor(() => {
+      clickPlot(figure, 0.5 / 6);
+      expect(args.onPeriodClick).toHaveBeenCalledWith({ date: Date.UTC(2026, 0, 1), water: 3120 });
+    });
+    clickPlot(figure, 2.5 / 6);
+    await expect(args.onPeriodClick).toHaveBeenCalledWith({ date: Date.UTC(2026, 2, 1) });
+  },
+};
+
+/** The period under the pointer: `onHover` gives the page its row as the pointer moves over the plot, and none when it leaves. */
+export const FollowThePointer: Story = {
+  name: 'Follow the pointer',
+  parameters: { card: { title: 'Water Use' } },
+  args: {
+    unit: 'gal',
+    data: waterByMonth,
+    series: waterSeries,
+    interval: 'month',
+    onHover: fn(),
+    summary: 'Water use by month, January to June 2026, rising to 3,890 gallons in June; March has no reading.',
+  },
+  play: async ({ args, canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /rising to 3,890 gallons/ });
+    await waitFor(() => expect(hasPlot(figure)).toBe(true));
+    await waitFor(() => {
+      hoverPlot(figure, 1.5 / 6);
+      expect(args.onHover).toHaveBeenCalledWith({ date: Date.UTC(2026, 1, 1), water: 2980 });
+    });
   },
 };

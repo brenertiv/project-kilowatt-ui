@@ -1,0 +1,79 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as TabStripStories from './TabStrip.stories';
+
+<Meta
+  of={TabStripStories}
+  summary="Kilowatt's TabStrip, a page's tabs on one row as MUI's Tabs with their line, the ones that don't fit folding into a +N menu."
+/>
+
+# TabStrip
+
+`TabStrip` puts a page's tabs on one row at the width the page has: MUI's `Tabs` with their line, and the tabs that don't fit in a “+N” button, N being how many it holds, that opens them in a menu. With room for every tab there is no button, and the open tab is never folded, so the strip always says where you are. It's Kilowatt's own component, built from MUI's `Tabs`, `Tab`, `Button` and `Menu` (`@mui/material`, Material UI v9); see the [Tabs API](https://mui.com/material-ui/api/tabs/).
+
+<Canvas of={TabStripStories.Fits} />
+
+## When to use
+
+- Use it for a page's tabs, which sit in `PageHeader` (`tabs`).
+- For two or three tabs inside a card, a drawer or a dialog, use MUI's `Tabs`.
+- To switch how the same data is shown, use `FilterBar`'s view menu or a `ToggleButtonGroup`.
+
+## Usage
+
+```tsx
+import { TabStrip } from 'src/components/TabStrip';
+
+<TabStrip
+  label="Usage Views"
+  tabs={[
+    { id: 'total', label: 'Total' },
+    { id: 'by-property', label: 'By Property' },
+  ]}
+  current={tab}
+  onChoose={setTab}
+/>;
+```
+
+Tabs that share a panel take `idPrefix`; give the panel `id={panelId(prefix)}` and `aria-labelledby={tabId(prefix, current)}`. Tabs that are pages of their own have no panel and leave it out.
+
+## States
+
+- **Folded:** tabs fold from the end, one after another, and nothing jumps ahead of a tab that doesn't fit. The open tab keeps its place in the order.
+
+<Canvas of={TabStripStories.Folded} />
+
+## Do and don't
+
+- Do put the tabs people use most first; the last ones fold first.
+- Don't scroll a page's tabs sideways; a scrolled tab gives no sign it's there, and “+N” says how many are.
+- Do keep labels short and in Title Case.
+- Don't drop a tab on a narrow page; it folds and stays reachable.
+
+## MUI departures
+
+- `button-text-case`: the tabs' labels and the button are shown as written, in Title Case.
+- `button-text-weight`: the labels are regular weight.
+- `control-outlines`: “+N” is a text button, so it shows no outline.
+- `flat-buttons`: “+N” is a text button, so it has no shadow to remove.
+- `icons`: the button's `arrow_drop_down` is an `Icon`, Material Symbols at weight 300.
+- `selected-fills-icons`: not used; the tabs have no icons.
+- `small-size`: “+N” stays at `small`, the default.
+- `control-text`: the button's text is 14px, the tabs' own size.
+- `paper-surface-levels`: the menu sits on its elevation's surface level.
+- `focus-ring`: the tabs and the button show the 2px focus ring in `palette.control.focus`.
+
+Theme-wide departures (surfaces, the theme radius, type) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The strip is a `tablist` named by `label`, and the arrow keys move between the tabs on it.
+- The button is named for what it holds (“+2 More Tabs”), with `aria-haspopup="menu"` and `aria-expanded`; its items are a menu. A folded tab is a menu item, so it isn't in the tablist until it's open.
+- The copy of the strip it measures is `inert` and hidden from screen readers.
+
+## Related
+
+- `Tabs` for tabs inside a card, a drawer or a dialog.
+- `PageHeader` for the header the strip sits in.
+- `FilterBar`, whose filters fold the same way.
+
+<Stories includePrimary={false} />

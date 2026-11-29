@@ -31,7 +31,9 @@ import { MonthBars, MonthBarsLegend } from 'src/components/MonthBars';
 <MonthBarsLegend />
 ```
 
-Write `summary` as one sentence with the counts and the months that matter: it's the tooltip and the accessible name. Put `MonthBarsLegend` in the row under a table of strips, or `inline` beside a grid of them.
+Write `summary` as one sentence with the counts and the months that matter: it's the tooltip and the accessible name. Put `MonthBarsLegend` in the row under a table of strips, or `inline` beside a grid of them. On a page that draws only some of the states, give the key those alone (`states={['complete', 'gap']}`); it keeps its own order, and names all eight by default.
+
+<Canvas of={MonthBarsStories.SomeStates} />
 
 <Canvas of={MonthBarsStories.InATable} />
 
@@ -85,7 +87,7 @@ The strip as a whole has four more states:
 
 ## MUI departures
 
-None of Kilowatt's departures change `Box`, `Tooltip` or `Typography`.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 Theme-wide departures (the intents on surfaces that fill the bars, the `focus-ring` on the focusable strip, the surface levels) apply too; see Foundations → MUI departures. The bars round at a quarter of the theme radius, the size of a 4px bar's corner.
 

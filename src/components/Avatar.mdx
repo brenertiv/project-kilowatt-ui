@@ -1,0 +1,62 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as AvatarStories from './Avatar.stories';
+
+<Meta
+  of={AvatarStories}
+  summary="MUI's Avatar for a person's initials or a thing's picture, and Kilowatt's PersonAvatar for a person's initials beside their name."
+/>
+
+# Avatar
+
+An avatar stands for a person or a thing in a small square or circle: initials, an icon or a picture. Kilowatt uses MUI's `Avatar` from `@mui/material` (Material UI v9), with a theme that makes initials readable; see the [Avatar API](https://mui.com/material-ui/api/avatar/). `PersonAvatar` is Kilowatt's own: a person's initials, 32px, beside their name.
+
+<Canvas of={AvatarStories.Person} />
+
+## When to use
+
+- Use `PersonAvatar` beside a person's name in a table cell or a list row.
+- Use `Avatar` with an image for a property's photo or a company's logo.
+- For a workspace's type, use `TypeChip`; for a status, use a `Chip`.
+
+## Usage
+
+```tsx
+import Stack from '@mui/material/Stack';
+import { PersonAvatar } from 'src/components/PersonAvatar';
+
+<Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+  <PersonAvatar name="Priya Shah" />
+  Priya Shah
+</Stack>;
+```
+
+## Variants
+
+- `circular` (MUI's default) for people, `rounded` for things.
+- With `src`, the picture; with children, initials or an `Icon`.
+
+## Do and don't
+
+- Do show the name beside a person's avatar.
+- Don't use initials alone for a person; two people can share them.
+- Do leave an avatar's color to the theme.
+- Don't give each person a color; it would be a color with no meaning.
+
+## MUI departures
+
+- `avatar-contrast`: an avatar with no image takes `background.level0` under `text.primary`, instead of MUI's grey under the page color, which reads 1.7:1 on Kilowatt's surfaces.
+
+Theme-wide departures (the type scale, the theme radius on `rounded`) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- `PersonAvatar` is hidden from screen readers (`aria-hidden`): the name beside it is what's read.
+- An image takes an `alt`, or an empty one where a name is beside it.
+- Initials pass 4.5:1 on their surface in both schemes.
+
+## Related
+
+- `TypeChip` for a workspace's type.
+- `Table` for the rows it sits in.
+
+<Stories includePrimary={false} />

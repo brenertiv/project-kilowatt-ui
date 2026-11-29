@@ -8,7 +8,7 @@ import * as CardGridStories from './CardGrid.stories';
 
 # Card grid
 
-Every content page lays its cards out on MUI's 12-column `Grid` (`@mui/material`, Material UI v9; MUI documents its props) with one 16px gutter. `useCardGrid` says how many twelfths each card takes, by what it holds and how wide the page is, and rebalances a row so no card sits alone beside empty columns. `FeatureRow` is the one layout with a quarter-width card: a lead card six columns wide and two rows high beside a 2 × 2 of figure cards. Both read the page's own width through `useContentUp`, so a docked panel or the assistant narrows every page alike. The rules are in Rules → Content and layout.
+Every content page lays its cards out on MUI's 12-column `Grid` (`@mui/material`, Material UI v9; MUI documents its props) with one 8px gutter. `useCardGrid` says how many twelfths each card takes, by what it holds and how wide the page is, and rebalances a row so no card sits alone beside empty columns. `FeatureRow` is the one layout with a quarter-width card: a lead card six columns wide and two rows high beside a 2 × 2 of figure cards. Both read the page's own width through `useContentUp`, so a docked panel or the assistant narrows every page alike. The rules are in Rules → Content and layout.
 
 <Canvas of={CardGridStories.Feature} />
 
@@ -29,7 +29,7 @@ import { FeatureRow, useCardGrid } from 'src/components/cardGrid';
 function Overview({ cards }) {
   const grid = useCardGrid();
   return (
-    <Grid container spacing={2}>
+    <Grid container spacing={1}>
       {cards.map((card, i) => (
         <Grid key={card.id} size={grid.span('figure', cards.length, i)}>
           <MetricCard {...card} />
@@ -71,7 +71,7 @@ function Overview({ cards }) {
 
 None of Kilowatt's departures change `Grid`.
 
-Theme-wide departures (the spacing scale, the breakpoints) apply too; see Foundations → MUI departures. The helper sets no value of its own: the gutter is `spacing={2}` and the spans are twelfths.
+Theme-wide departures (the spacing scale, the breakpoints) apply too; see Foundations → MUI departures. The helper sets no value of its own: the gutter is `spacing={1}` and the spans are twelfths.
 
 ## Accessibility
 

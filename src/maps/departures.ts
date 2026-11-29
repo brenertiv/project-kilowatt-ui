@@ -87,7 +87,7 @@ export const mapDepartures: MapDeparture[] = [
     id: 'basemap-surfaces',
     kind: 'theme',
     title: 'Land, water and buildings from the surfaces',
-    why: "CARTO's basemaps use their own warm grays. Kilowatt's land is `map.land`, a step of the surface ramp past the page, so the map sits recessed in its card, apart from every app surface; parks, land cover and residential areas take `background.level2`, a step lighter than the land, so towns and parks show as patches when zoomed out; buildings take `border.level2`, a step past the land the other way; and water is `map.water`, a step of the same ramp past the land.",
+    why: "CARTO's basemaps use their own warm grays. Kilowatt's land is `map.land`, a step of the surface ramp past the page, so the map sits recessed in its card, apart from every app surface; parks, land cover and residential areas take `background.level2`, a step lighter than the land, so towns and parks show as patches when zoomed out; buildings take `border.level2`, a step past the land the other way; and water is `map.water`, a step of the same ramp further past the land, dark enough to show a coast when zoomed out; in light it's the buildings' step.",
     maps: all,
     apply: (context) => {
       const { layers, mui, land } = context;

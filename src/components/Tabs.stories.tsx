@@ -11,7 +11,7 @@ import { Icon } from 'src/icons';
 
 /**
  * MUI's `Tabs` and `Tab`, used as MUI documents them. Kilowatt has no wrapper: the theme's
- * departures (Foundations → MUI departures) draw them as a segmented control.
+ * departures (Foundations → MUI departures) are the only differences from stock MUI.
  */
 const meta = {
   title: 'Navigation/Tabs',
@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Switch between views of one thing: each `Tab` controls a `tabpanel`, and the open one sits on the raised segment. */
+/** Switch between views of one thing: each `Tab` controls a `tabpanel`, and MUI's line marks the open one. */
 export const Basic: Story = {
   render: function Render(args) {
     const [tab, setTab] = useState('account');
@@ -48,7 +48,7 @@ export const Basic: Story = {
   },
 };
 
-/** Tabs inside a card, on the card's surface: the recessed track and raised segment hold on every surface level. */
+/** Tabs inside a card, on the card's surface. */
 export const InACard: Story = {
   name: 'In a card',
   render: function Render(args) {
@@ -81,7 +81,7 @@ export const WithIcons: Story = {
   },
 };
 
-/** Tabs that share their container's width equally: `variant="fullWidth"`, the one variant whose track spans its container. */
+/** Tabs that share their container's width equally: `variant="fullWidth"`. */
 export const FullWidth: Story = {
   name: 'Full width',
   args: { variant: 'fullWidth' },

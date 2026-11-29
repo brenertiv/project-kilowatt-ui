@@ -8,7 +8,7 @@ import * as PatternsStories from './Patterns.stories';
 
 # Patterns
 
-Four small patterns a page repeats, each composed once from MUI's `Button`, `Tooltip`, `Stack` and `Typography` (`@mui/material`, Material UI v9) and Kilowatt's `AsyncContent`, so every page answers the same situation the same way: `NotBuiltYet` for an action whose destination isn't built, `WidgetScopeIdle` for a widget at a scope it can't take, `RowAction` for a table row's action, and `ExportShare` for a page's Share and a report's downloads. They're Kilowatt's own; the props of the parts are MUI's: see the [Button API](https://mui.com/material-ui/api/button/) and [Tooltip API](https://mui.com/material-ui/api/tooltip/).
+Four small patterns a page repeats, each composed once from MUI's `Button`, `IconButton`, `Tooltip`, `Stack` and `Typography` (`@mui/material`, Material UI v9) and Kilowatt's `AsyncContent`, so every page answers the same situation the same way: `NotBuiltYet` for an action whose destination isn't built, `WidgetScopeIdle` for a widget at a scope it can't take, `RowAction` for a table row's action, and `ExportShare` for a dashboard's or report's Share and a report's downloads, as icon buttons. They're Kilowatt's own; the props of the parts are MUI's: see the [Button API](https://mui.com/material-ui/api/button/) and [Tooltip API](https://mui.com/material-ui/api/tooltip/).
 
 <Canvas of={PatternsStories.NotBuilt} />
 
@@ -17,7 +17,7 @@ Four small patterns a page repeats, each composed once from MUI's `Button`, `Too
 - Use `NotBuiltYet` where an action leads somewhere that doesn't exist yet: the button stays, disabled, and `{template} isn’t built yet` sits beside it in words. For an action that's unavailable for another reason, write that reason instead, in the same place.
 - Use `WidgetScopeIdle` as a dashboard widget's card body when the page's scope isn't one the widget can draw (a property-level chart while the page is on a group of groups). The card keeps its place and height. For data that's missing at a scope the widget does take, use `AsyncContent`'s empty state.
 - Use `RowAction` for a text button in a table row, whether or not the row itself opens on click. When the role or the row's state doesn't allow the action, pass `disabledReason`; the button disables and the reason shows in a tooltip. For an icon-only row action, use `IconButton` with an `aria-label` and the same `Tooltip` around a `span`.
-- Use `ExportShare` in a page header for Share alone, which copies the page's link with its scope, period and filters. A page or dashboard header has no Export: a table's rows are exported from the table's own toolbar (Data Grid → Toolbar), so the person sees and shapes what they export first (Rules → Content and layout). A report, which is itself the document, keeps its own downloads: there `ExportShare` adds Export PDF (the browser's print) and, for a report's figures, Export CSV. Give it `notify` so the result lands in the page's `Snackbar`. Turn `share` off where the page already has its own Share.
+- Use `ExportShare` in a dashboard's or report's own header for Share, which copies the page's link with its scope, period and filters; no other page header has Share. A page or dashboard header has no Export: a table's rows are exported from the table's own toolbar (Data Grid → Toolbar), so the person sees and shapes what they export first (Rules → Content and layout). A report, which is itself the document, keeps its own downloads: there `ExportShare` adds Export PDF (the browser's print) and, for a report's figures, Export CSV. Give it `notify` so the result lands in the page's `Snackbar`. Turn `share` off where the page already has its own Share.
 - For the states of data itself (loading, empty, error, no access), use `AsyncContent`.
 
 ## Usage
@@ -32,7 +32,7 @@ import { ExportShare, NotBuiltYet, RowAction, WidgetScopeIdle } from 'src/compon
 
 <RowAction label="Assign" onClick={assign} disabledReason={canAssign ? undefined : 'Only an admin can assign a work order.'} />
 
-// A page header: Share only.
+// A dashboard's header: Share only.
 <ExportShare notify={(message) => setToast(message)} />
 
 // A report, which keeps its own downloads.
@@ -65,20 +65,24 @@ import { ExportShare, NotBuiltYet, RowAction, WidgetScopeIdle } from 'src/compon
 - Don't handle the row's and the action's clicks on the row alone; the action would open the row too.
 - Do report every export and share through `notify`, so the person hears the result.
 - Don't make Share copy silently; a copied link that no one is told about looks like nothing happened.
-- Do keep Export CSV, Export PDF and Share as text buttons in a row, in that order, on a report.
+- Do keep Export CSV, Export PDF and Share as icon buttons with tooltips, in that order, on a report, like its header's other actions.
+- Don't put Share on a page that isn't a dashboard or a report.
 - Don't put Export CSV or Export PDF in a page or dashboard header; export a table from its Data Grid toolbar.
-- Don't make one of them contained; the page's main action is elsewhere.
+- Do leave `ExportShare`'s buttons as they are; the page's main action is elsewhere.
+- Don't make one of them contained.
 
 ## MUI departures
 
-- `button-text-case`: the labels ("Export CSV", "Share", and `label`) are shown as written, in Title Case.
+- `button-text-case`: the labels (`NotBuiltYet`'s and `RowAction`'s `label`) are shown as written, in Title Case.
 - `button-text-weight`: the labels are regular weight.
 - `flat-buttons`: a contained button beside these would be flat; the patterns themselves use text buttons.
 - `control-outlines`: an outlined primary button beside these takes the control outline; the patterns' text buttons have none.
 - `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the button, instead of MUI's background tint alone.
 - `small-size`: every button stays at `small`, the default.
 - `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
-- `icons`: a `startIcon` on one of these buttons is an `Icon` from `src/icons`, a Material Symbol.
+- `icon-button-radius`: `ExportShare`'s icon buttons round at the theme radius.
+- `icons`: `ExportShare`'s icons, and a `startIcon` on one of the text buttons, are an `Icon` from `src/icons`, a Material Symbol.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 Theme-wide departures (the type scale, the text colors, the surface levels the card sits on) apply too; see Foundations → MUI departures.
 
@@ -87,6 +91,7 @@ Theme-wide departures (the type scale, the text colors, the surface levels the c
 - `NotBuiltYet`'s reason is visible text beside the button, so it's read in the same place by everyone.
 - `RowAction`'s tooltip sits on a `span` around the disabled button, since a disabled button fires no pointer or focus events; MUI's `Tooltip` names the span with the reason, so it's read with the button.
 - `WidgetScopeIdle` sits in `AsyncContent`'s polite live region, so a scope change that empties the widget is announced.
+- `ExportShare`'s icon buttons are each named, with the same name in a tooltip; a disabled export's tooltip sits on a `span` around it.
 - `ExportShare` reports through `notify`; show the message in a `Snackbar` or an `aria-live` region, so a download or a copied link is announced. Export PDF opens the browser's own print dialog.
 - Every button is a native `button` with a visible focus ring.
 
