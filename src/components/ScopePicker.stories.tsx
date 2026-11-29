@@ -190,7 +190,7 @@ export const ChooseProperty: Story = {
   },
 };
 
-/** The properties as cards, each its square photo over its name, place and area; List goes back to the table. */
+/** The properties as cards, each its 16:9 photo over its name, place and area; List goes back to the table. */
 export const Cards: Story = {
   args: { groups: filterGroups, properties: filterProperties, onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {

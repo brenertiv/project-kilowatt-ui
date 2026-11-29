@@ -144,6 +144,21 @@ Foundations → Typography lists every variant's computed size, weight, line hei
 - **Dollar figures on figure cards carry USD.** A headline figure in dollars takes USD as its unit, before any unit it already has (“$37,120 USD”, “$3.03 USD per sq ft”), as every other figure carries its unit. `SourceFigure`, `ExplainedFigure`, `PlainFigure` and the assistant's chart card add it (`figureUnit`). Table cells, sentences, chart labels and chips write the dollar sign alone.
 - **Locale formatting.** Format numbers, units, currency, dates and times with `Intl` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`) in the user's locale. Never build them by hand (`value.toFixed(2) + ' kWh'`, `'$' + amount`, `month + '/' + day`). A building's local time zone applies to its readings; say which zone a time is in when it isn't the user's.
 
+## Images
+
+Every image takes one of three aspect ratios, chosen by where it sits (the `image-aspect-ratios` departure). Set the ratio with `aspectRatio` in `sx` and let the image crop to it with `objectFit: 'cover'`; never set an image's height or let its source decide its shape.
+
+| Where the image sits | Aspect ratio | `sx` |
+| --- | --- | --- |
+| A card: half the row or wider (`spans('chart', n)`, full width, the feature row's lead, 8 + 4) | 3:2 | `aspectRatio: '3 / 2'` |
+| A smaller card: a third of the row or less (`spans('figure', n)`, `spans('collection', n)`, the feature row's 2 × 2) | 16:9 | `aspectRatio: '16 / 9'` |
+| An avatar or a property thumbnail, at any size | 1:1 | `aspectRatio: '1'` |
+
+- **The card's width decides, not the photo.** A card picks its ratio from its span in the card grid, the same at every breakpoint, so cards of one kind keep one shape when they stack.
+- **A card's image is flush.** It fills the card's width at the top, with no padding and square corners; the card's radius and `overflow: hidden` round it ([Concentric corners](#concentric-corners)).
+- **Avatars and thumbnails are 1:1.** An `Avatar`, circular or `rounded`, keeps its `width` and `height` equal. A property thumbnail outside an `Avatar` (a property bar, a list row) takes `aspectRatio: '1'` and the theme radius. A property's photo at the top of a card is the card's image, not a thumbnail: `ScopePicker`'s property cards are 16:9.
+- **Crop, don't stretch.** Don't distort an image to fill its box (`objectFit: 'fill'`) or letterbox it (`contain`); crop it to the ratio. A logo is the one exception: it sits whole in its 1:1 tile with `objectFit: 'contain'`, since cropping would cut off the mark. A diagram or chart isn't an image and keeps its own shape.
+
 ## Motion
 
 - **Respect reduced motion.** When the user asks for reduced motion, CssBaseline ends every CSS transition at once and stills the touch ripple (the `reduced-motion` departure). An animation in JavaScript (a chart's entrance, a counter running up) checks `useMediaQuery('(prefers-reduced-motion: reduce)')` and jumps to its end state. Progress indicators and skeletons keep moving: the motion is the information.
@@ -259,6 +274,7 @@ Check every screen against this list before review. Each line points back to the
 - [ ] Color, type, spacing, radius and elevation come from theme roles, with no hex values, pixel radii, font sizes or font families of its own ([Token tiers](#token-tiers)).
 - [ ] Surfaces use `background.level*` and `border.level*`, with one border per edge and concentric corners ([Surfaces and borders](#surfaces-and-borders), [One border per edge](#one-border-per-edge), [Concentric corners](#concentric-corners)).
 - [ ] Text uses Typography variants, and numbers that are data use tabular figures ([Typography](#typography)).
+- [ ] Images in cards are 3:2 (16:9 in a card a third of the row or less), and avatars and property thumbnails are 1:1 ([Images](#images)).
 - [ ] It works in light and dark, and its transitions still under `prefers-reduced-motion` ([Motion](#motion)).
 - [ ] Every control has a visible focus state, an accessible name and a 24px hit area, and no meaning rests on color alone ([Accessibility](#accessibility)).
 - [ ] Its loading, empty, error and partial-data states each show something true, never a blank or misleading view.

@@ -402,6 +402,18 @@ export const departures: Departure[] = [
     options: () => ({ components: { MuiCard: { styleOverrides: { root: { minHeight: 'calc(20 * var(--mui-spacing))' } } } } }),
   },
   {
+    id: 'image-aspect-ratios',
+    area: 'Components',
+    components: ['CardMedia', 'Avatar'],
+    title: 'Images take one of three aspect ratios',
+    why: "MUI's `CardMedia` shows an image at whatever shape its source or the instance's `sx` gives it, so photos of one kind crop differently from card to card. Kilowatt fixes three ratios by where the image sits, so a row of cards lines up and a photo crops the same wherever it appears. Rules → Images has the details.",
+    convention: {
+      muiDefault: "`CardMedia` has no aspect ratio: an image keeps its source's shape, or the height an instance sets. `Avatar` is square",
+      kilowatt: "3:2 for an image in a card, 16:9 in a smaller card (a third of the row or less), and 1:1 for avatars and property thumbnails, set with `aspectRatio` and cropped with `objectFit: 'cover'` (a logo sits whole in its tile with `contain`)",
+      where: 'Every image in a card (CardMedia or an img), every Avatar, and every property thumbnail',
+    },
+  },
+  {
     id: 'table-cell-border',
     area: 'Components',
     components: ['Table'],
