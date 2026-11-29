@@ -3,54 +3,40 @@ import * as FilterBarStories from './FilterBar.stories';
 
 <Meta
   of={FilterBarStories}
-  summary="Kilowatt's FilterBar, the one filters bar every page uses: filters on the left, the period on the right, the view to its right, folding into one Filters field by the page's width."
+  summary="Kilowatt's FilterBar, the one filters bar every page uses: the page's filters in one priority order, as many as fit on the row and the rest folded into the Filters field by the page's width, with the view at its right."
 />
 
 # FilterBar
 
-`FilterBar` is the one bar for a page's filters: filters on the left, the period on the right, and the view to the right of the period. It's Kilowatt's own component, composed from MUI's `TextField`, `IconButton`, `Menu`, `Popover`, `Drawer` and `Tooltip` (`@mui/material`, Material UI v9; MUI documents their props) and Kilowatt's `PeriodPicker`. Where the controls no longer fit on one row it folds rather than wraps, by the page's width, not the window's.
+`FilterBar` is the one bar for a page's filters. A page gives them in order of importance; as many as fit the page's width sit on the row, most important first, and the rest fold into the Filters field in the same order. The view sits at its right, and a bar inside a page may hold a period. It's Kilowatt's own component, composed from MUI's `TextField`, `IconButton`, `ToggleButton`, `Menu`, `Popover`, `Drawer`, `Switch` and `Tooltip` (`@mui/material`, Material UI v9; MUI documents their props) and Kilowatt's `PeriodPicker`.
 
 <Canvas of={FilterBarStories.Full} />
 
 ## When to use
 
 - Use it for every filter set on a page, so filters read the same way everywhere.
-- Use it for a page's period and its view (Cards, Table) as well, even with no filters beside them.
-- For narrowing the scope itself, use `ScopePicker`; a filter narrows what a page shows and never sets the scope.
+- Use it for a page's view (Dashboard, Table) as well, even with no filters beside it.
+- For the page's period, use `PageHeader`'s `period`, on the title's row. `period` here is for a bar inside a page, with a period of its own.
+- For narrowing the scope itself, use `ScopePicker`'s filter; a filter here narrows what one page shows.
 - For switching between a page's sub-lists, use `Tabs`, not a filter.
 - For a setting of a chart or a card, such as a unit, keep the control with the chart.
 
 ## Usage
 
 ```tsx
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
-import { FilterBar, filterWidth } from 'src/components/FilterBar';
+import { FilterBar } from 'src/components/FilterBar';
+import { listItem, menuItem, toggleItem } from 'src/components/filterItems';
 
 <FilterBar
-  filters={{
-    count: 1,
-    set: type === 'all' ? 0 : 1,
-    render: (fullWidth) => (
-      <TextField
-        select
-        label="Property Type"
-        value={type}
-        onChange={(event) => setType(event.target.value)}
-        fullWidth={fullWidth}
-        sx={fullWidth ? undefined : { minWidth: filterWidth }}
-      >
-        <MenuItem value="all">All</MenuItem>
-        <MenuItem value="office">Office</MenuItem>
-      </TextField>
-    ),
-    onClear: () => setType('all'),
-  }}
-  period={{ presets, value: period, onChange: setPeriod, firstMonth, lastMonth }}
+  items={[
+    menuItem({ id: 'utility', label: 'Utility', options: utilities, value: utility, fallback: 'all', onChange: setUtility }),
+    listItem({ id: 'type', label: 'Property Type', options: types, value: type, onChange: setType, allLabel: 'All Types' }),
+    toggleItem({ id: 'estimated', label: 'Estimated Only', checked: estimated, onChange: setEstimated }),
+  ]}
   view={{
     value: view,
     options: [
-      { value: 'cards', label: 'Cards', icon: 'grid_view' },
+      { value: 'dashboard', label: 'Dashboard', icon: 'grid_view' },
       { value: 'table', label: 'Table', icon: 'table_rows' },
     ],
     onChange: setView,
@@ -58,40 +44,46 @@ import { FilterBar, filterWidth } from 'src/components/FilterBar';
 />
 ```
 
-Every part is optional. `count` is how many filter controls `render` draws, which sets the width the bar needs; `set` is how many differ from their default. Draw the filters at the small size, and give each `filterWidth` as its `minWidth` on the bar's row, or take the full width in the popover or sheet. The bar sets 24px under itself (none with `before`), and `PageHeader` takes it as `filters`, so it pins with the page's title.
+Every part is optional. List the filters in order of importance, and build each with `src/components/filterItems` (FilterControls), which picks its control by what kind of filter it is. An item can also be written by hand, with its `summary`, `set`, `onClear` and its own `control`. A filter is 200px wide on the row unless its `width` says less. The bar sets 24px under itself (none with `before`), and `PageHeader` takes it as `filters`, so it pins with the page's title.
 
-To keep the row for a search field, pass it as `before`: it takes the row's free width, the filters fold into the Filters field beside it, and the bar leaves no margin under itself, so the page sets the space to what follows. `fold` alone folds the filters at any width:
+To keep the row for a search field, pass it as `before`: it takes the row's free width, every filter folds into the Filters field beside it, and the bar leaves no margin under itself, so the page sets the space to what follows. `fold` alone folds every filter at any width:
 
 ```tsx
-<FilterBar before={<TextField fullWidth placeholder="Search" />} filters={filters} />
-<FilterBar fold filters={filters} period={period} />
+<FilterBar before={<TextField fullWidth placeholder="Search" slotProps={{ htmlInput: { 'aria-label': 'Search' } }} />} items={items} />
+<FilterBar fold items={items} />
 ```
 
-Inside `AppShell` the bar reads the page's width through `useContentUp` (AppShell → Columns by the page's width). Outside it, it reads the window's width when it renders, and doesn't follow a resize.
+Inside `AppShell` the bar reads the page's width through `usePageWidth` (AppShell → Columns by the page's width). Outside it, it reads the window's width when it renders, and doesn't follow a resize.
 
 ## Variants
 
-- **Full:** filters, period and view on one row. The filters take the free width, so the period and the view stay at the right.
-- **Filters only:** they stay on the left.
-- **Period and view:** they stay on the right. With no view, the period sits at the right.
+- **A filter on the row:** a field naming the filter and showing what's chosen, which opens its control in a popover with Clear and Done. Text past the field's width fades out, and its popover shows it in full.
+- **Menu:** one choice from a plain list is a select.
+- **Toggle:** a yes or no is a toggle button, set in one click, ticked while it's on.
+- **View:** an outlined icon button, as tall as the fields, showing the chosen view's icon, with the tooltip and name “View: Dashboard”, which opens a menu of every view. A menu rather than a toggle, so there can be more than two.
+- **Period:** at the row's right, before the view, for a bar inside a page.
 - **Always folded:** `fold` shows the Filters field at any width, for a page whose row is better spent on something else.
-- **With a control before:** `before` holds one control, a small search field, at the row's start, taking its free width. The bar is folded with it and sets no margin under itself.
-- **View:** an icon button showing the chosen view's icon, with the tooltip and name “View: Cards”, which opens a menu of every view, each with its icon and the chosen one selected. A menu rather than a toggle, so there can be more than two.
+- **With a control before:** `before` holds one control, a search field, at the row's start, taking its free width.
 
 ## States
 
-- **One row:** while every control fits: each filter at 220px or more, the 260px period, the view's 40px button and the 16px gaps.
-- **Folded:** below that, the bar shows the period, one Filters field saying how many are set (“None”, “2 set”) and the view. From `sm` up (the window's width, not the page's) the field opens the filters in a popover under it, two to a row, with Clear All and Done; on a phone it opens them in a bottom sheet, one to a row, since a sheet across the whole window is only useful on a small device. Changes apply as they're made; Done only closes the popover or sheet.
-- **Folded with no period:** the Filters field sits at the left and is at most the period field's width (260px), so it never spans the page.
-- **Period on its own row:** below about 412px of page, the period takes the row at full width, and the Filters field grows into the row under it, up to 260px.
+- **One row:** while every filter fits beside the period and the view, there's no Filters field.
+- **Partly folded:** the least important filters fold first. A filter never jumps ahead of a more important one to fill a gap, and nothing moves when a filter is set. The fit is by the page's width, not the window's.
+- **The Filters field:** says how many of the filters inside it are set (“None”, “2 set”). From `sm` up (the window's width) it opens a popover, one filter to a row in order, with Clear All and Done; on a phone it opens a bottom sheet. A filter is a section there, its name over its control, and a yes or no is a switch. Changes apply as they're made.
+- **Folded:** on a phone, and with `before` or `fold`, every filter is in the Filters field, which is at most 200px wide.
+- **Period on its own row:** below about 412px of page, the period takes the row at full width, and the Filters field sits in the row under it.
+
+Four of these are defaults that use may still change: the Filters field holds only what's folded, it is named Filters, the row has no cap on how many filters it shows, and a page's search sits before the bar.
 
 ## Do and don't
 
-- Do set every control in the bar at the small size, together (Rules → Component size).
+- Do list the filters in order of importance, the one that defines the page first.
+- Don't reorder them by width to fit more on the row; the order is what people learn.
+- Do leave every control in the bar at the default small size.
 - Don't mix sizes in the bar; it stays one height, 40px.
 - Do keep one bar per page, above what it filters.
 - Don't build a second row of filters; past what fits, the bar folds into the Filters field.
-- Do pass `count` for every control `render` draws, so the bar folds before anything is squeezed.
+- Do build each filter with `filterItems`, so one kind of filter works the same way on every page.
 - Don't wrap the bar in your own flex row; it lays out its own parts.
 - Do pass a page's search field as `before`, so search and filters share one row.
 - Don't put a second filter or a button in `before`; it holds one control that can take the row's free width.
@@ -100,31 +92,35 @@ Inside `AppShell` the bar reads the page's width through `useContentUp` (AppShel
 
 ## MUI departures
 
-- `button-text-case`: Clear All and Done are written in Title Case.
+- `button-text-case`: Clear, Clear All, Done and the toggles are written in Title Case.
 - `button-text-weight`: their labels are at the regular weight.
-- `control-outlines`: the fields are outlined in the control color.
+- `control-outlines`: the fields and the view's button are outlined in the control color, stronger on hover.
 - `flat-buttons`: Done is contained and flat.
 - `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
 - `icon-button-radius`: the view button and the popover's and sheet's close buttons take the theme radius.
 - `icons`: every icon is a Material Symbol through `Icon`.
-- `small-size`: the fields stay at `small`, the default, so the bar sits at 40px. The view's icon button is set to `medium`, MUI's 40px icon button, so it is as tall as the fields beside it.
+- `small-size`: the fields stay at `small`, the default, so the bar sits at 40px. The view's icon button is drawn 40px square, as tall as the fields beside it.
 - `control-text`: the text in its controls, fields and the view menu is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the menu, the popover and the sheet take their surface from their elevation.
 - `selected-fills-icons`: the chosen view's icon is filled in the menu.
+- `toggle-button-text`: a yes or no that's off is in `text.secondary`.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
 
 ## Accessibility
 
 - The bar is a `group` named by `label`.
-- The Filters field is a read-only combobox, as the period's field is, and says it opens a dialog (`aria-haspopup`) and whether that dialog is open (`aria-expanded`); Enter, Space and the down arrow open it, as a click does. Its value says how many filters are set.
-- The popover is MUI's `Popover` with the `dialog` role, and the sheet MUI's `Drawer`; each is named by its heading, traps focus, closes on Escape and returns focus to the field.
+- A filter's field and the Filters field are read-only comboboxes, and say they open a dialog (`aria-haspopup`) and whether it's open (`aria-expanded`); Enter, Space and the down arrow open them, as a click does. Their value says what's chosen, or how many filters are set.
+- A toggle says whether it's on with `aria-pressed`, and with a check as well as its color.
+- Each popover is MUI's `Popover` with the `dialog` role, and the sheet MUI's `Drawer`; each is named by its heading, traps focus, closes on Escape and returns focus to the field.
 - A control passed as `before` brings its own accessible name: a search field with only a placeholder needs an `aria-label`.
-- The view button's name says what's chosen (“View: Cards”), says it opens a menu, and has its tooltip. MUI's `Menu` moves focus into the menu and closes on Escape.
+- The view button's name says what's chosen (“View: Dashboard”), says it opens a menu, and has its tooltip. MUI's `Menu` moves focus into the menu and closes on Escape.
 
 ## Related
 
-- `PageHeader`, which pins the bar with the page's title.
+- `FilterControls` for each kind of filter's control.
+- `PageHeader`, which pins the bar with the page's title and holds the page's period.
 - `PeriodPicker` for the period.
 - `AppShell`, whose measured page width the bar folds by.
 - Rules → Component size on a filter bar's small size.

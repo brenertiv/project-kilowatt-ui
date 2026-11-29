@@ -262,7 +262,7 @@ export const Metric: Story = {
     </Card>
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /view source for Energy Use$/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /view details for Energy Use$/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Energy Use' });
     await waitFor(() => expect(within(dialog).getByText(comparison)).toBeVisible());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));

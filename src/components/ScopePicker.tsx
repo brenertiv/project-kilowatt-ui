@@ -1,17 +1,16 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import Autocomplete from '@mui/material/Autocomplete';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
-import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardActionArea from '@mui/material/CardActionArea';
+import CardContent from '@mui/material/CardContent';
+import CardMedia from '@mui/material/CardMedia';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogContentText from '@mui/material/DialogContentText';
-import DialogTitle from '@mui/material/DialogTitle';
-import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import List from '@mui/material/List';
@@ -19,9 +18,9 @@ import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
+import Popover from '@mui/material/Popover';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -31,14 +30,16 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { alpha, useTheme, type Theme } from '@mui/material/styles';
 import { Icon, type IconName } from '../icons';
 import { useContentUp } from './contentWidth';
 import { HeaderLabel } from './HeaderLabel';
-import { emptyFilter, filterSet, hasCriteria, isFilterActive, matchesCriteria, suggestName, type ScopeFilter } from './scopeFilterModel';
+import { describeFilter, emptyFilter, filterChips, filterSet, hasCriteria, isFilterActive, matchesCriteria, type ScopeFilter } from './scopeFilterModel';
 
 export type { ScopeFilter } from './scopeFilterModel';
 
@@ -55,6 +56,11 @@ export type ScopeGroup = {
    * ones they can open, and the count reads "3 of 12 properties". Default none: the count is `propertyIds`' length.
    */
   total?: number;
+  /**
+   * The group this one sits under, for a sub-group. Two levels at most: the filter's
+   * Group field lists the top-level groups and opens a group's sub-groups in a second column. Default none.
+   */
+  parentId?: string;
 };
 
 /** A property the user can choose as the scope. */
@@ -67,7 +73,7 @@ export type ScopeProperty = {
   city?: string;
   /** The street address, searched. */
   address?: string;
-  /** A photo of the building, shown in its crumb. Without one, the crumb shows the property icon. */
+  /** A photo of the building, shown in the scope button and the dialog. Without one, both show the property icon. */
   image?: string;
   /** The state, which the filter narrows by. */
   state?: string;
@@ -75,6 +81,8 @@ export type ScopeProperty = {
   type?: string;
   /** The floor area in ft², which the filter narrows by. */
   area?: number;
+  /** The management company, which the filter narrows by. */
+  managementCompany?: string;
   /**
    * A sold or inactive property: listed and chosen like any other, never greyed, with an outlined Inactive chip after
    * its name in the Properties column and in search. Default `false`.
@@ -82,13 +90,14 @@ export type ScopeProperty = {
   inactive?: boolean;
 };
 
-/** What every section works in: the whole portfolio, one group, one of the user's saved portfolios, or one property. */
+/**
+ * What every section works in: the whole portfolio, one group or one property. No
+ * saved portfolio of the user's; a person works within the groups their Admin defined.
+ */
 export type Scope =
   | { level: 'portfolio' }
   | { level: 'group'; id: string }
-  /** A portfolio the user saved from the filter. */
-  | { level: 'saved'; id: string }
-  /** `groupId` is the group or saved portfolio the property was chosen through, shown as its parent in the path. */
+  /** `groupId` is the group the property was chosen through, shown as its parent in the path. */
   | { level: 'property'; id: string; groupId?: string };
 
 export type ScopePickerProps = {
@@ -104,7 +113,7 @@ export type ScopePickerProps = {
   recent?: Scope[];
   /**
    * Fixes the scope, for an item that keeps its own properties (a report, a plan): one crumb naming `value`, with a
-   * lock in place of the level's icon and no chevron or close button. `type` is the line over the name ("Report
+   * lock in place of the level's icon and no chevron. `type` leads its accessible name ("Report
    * scope"); `reason` says why it's fixed, in the crumb's tooltip. Default none: the scope can change.
    */
   locked?: {
@@ -116,33 +125,31 @@ export type ScopePickerProps = {
      */
     menu?: { label: string; onClick: () => void }[];
   };
-  /** The user's saved portfolios, newest first, listed under Your Portfolios at the top of the Portfolios column. Each is a fixed set of properties, shaped as a group. Default none. */
-  portfolios?: ScopeGroup[];
   /** The filter the dialog browses with (`emptyFilter` from `src/components/scopeFilterModel` when nothing is set). Default none. */
   filter?: ScopeFilter;
   /** Called with the changed filter. With it, the dialog shows its Filter button. Default none: no filter. */
   onFilterChange?: (filter: ScopeFilter) => void;
-  /** Saves a set of properties as a new portfolio and returns its id. Default none: the filter can't be saved. */
-  onSavePortfolio?: (name: string, propertyIds: string[]) => string;
-  /** Called with a saved portfolio's new name or properties. Default none. */
-  onUpdatePortfolio?: (id: string, patch: { name?: string; propertyIds?: string[] }) => void;
-  /** Called with a saved portfolio's id after its deletion is confirmed. Move the scope up if it was in that portfolio. Default none. */
-  onDeletePortfolio?: (id: string) => void;
   /**
-   * The key that opens Change Scope at the scope's level from anywhere on the page: pressed on its own, outside text
+   * The key that opens Properties Scope from anywhere on the page: pressed on its own, outside text
    * fields and open dialogs. A locked or single-property picker has nothing to open, so it ignores the key. Default
    * `'s'`; `false` turns the shortcut off.
    */
   shortcut?: string | false;
   /**
-   * How the picker is drawn. `'crumbs'` is the header's crumbs. `'button'` is one outlined button across its
+   * How the picker is drawn. `'header'` is the header's button. `'button'` is one outlined button across its
    * container's width, naming the current level, for a form that asks for properties; it is as tall as a small text
-   * field and opens Change Scope at that level, as the phone's one button does. Default `'crumbs'`.
+   * field and opens the same dialog. Default `'header'`.
    */
-  trigger?: 'crumbs' | 'button';
+  trigger?: 'header' | 'button';
+  /**
+   * Where the filter's row goes, under the header (AppShell's `headerBelow`). Given,
+   * an active filter shows there as its count and one chip per kind instead of as one chip after the button. Default
+   * none: the chip after the button.
+   */
+  filterBar?: HTMLElement | null;
 };
 
-const levelIcon = { portfolio: 'location_city', group: 'folder', saved: 'folder_special', property: 'apartment' } satisfies Record<Scope['level'], IconName>;
+const levelIcon = { portfolio: 'location_city', group: 'folder', property: 'apartment' } satisfies Record<Scope['level'], IconName>;
 
 function sameScope(a: Scope, b: Scope) {
   return a.level === b.level && (a.level === 'portfolio' || (b.level !== 'portfolio' && a.id === b.id));
@@ -154,18 +161,15 @@ function countProperties(count: number) {
 }
 
 /**
- * A crumb's corner radius (16px), concentric with the theme-radius photo 8px inside it (Rules →
- * Concentric corners). The crumb and both its halves use it, since the halves touch its edge.
+ * The scope button's corner radius (8px, the theme radius): concentric with the app frame it sits in, whose 16px less the
+ * header's 8px gap on every side is 8px (Rules → Concentric corners), as the floating panel is.
  */
-const crumbRadius = 2;
+const crumbRadius = 1;
 
-/** The crumb frame: the control outline at the crumb radius, as on the selects and outlined buttons (`control.border`). */
+/** The scope button's frame: the control outline at its radius, as on the selects and outlined buttons (`control.border`). */
 const crumbFrame = { border: 1, borderColor: 'control.border', borderRadius: crumbRadius } as const;
 
-/**
- * A crumb: a surface, split flush into the level's button and one icon button, each the crumb's
- * full height, so either half fills on hover.
- */
+/** A framed surface naming a scope that opens nothing, for an account with one property. */
 function Crumb({ surface, label, children }: { surface: string; label: string; children: ReactNode }) {
   return (
     <Stack
@@ -179,16 +183,11 @@ function Crumb({ surface, label, children }: { surface: string; label: string; c
   );
 }
 
-/**
- * The header widths, in pixels, below which the scope changes shape: under `crumbsFloor` two crumbs no longer fit at
- * their floors, so the scope is one button; under `scopeLabelFloor` that button's label has no room, so it's the
- * level's icon alone. Measured against the width AppShell gives its `headerStart` (the window's outside AppShell).
- */
-const crumbsFloor = 372;
+/** The header width, in pixels, below which the scope button's label has no room, so it's the level's icon alone. */
 const scopeLabelFloor = 140;
 
 /**
- * A crumb button's content: the 32px leading slot, 8px from every edge, then the label. Below `sm` the
+ * The scope button's content: the 32px leading slot, 8px from every edge, then the label. Below `sm` the
  * leading slot (the level's icon or the property's photo) gives its room to the name.
  */
 function CrumbContent({ lead, children }: { lead: ReactNode; children: ReactNode }) {
@@ -215,43 +214,11 @@ function useTruncated(ref: RefObject<HTMLElement | null>, text: string) {
   return truncated;
 }
 
-type CrumbButtonProps = {
-  lead: ReactNode;
-  type: string;
-  name: string;
-  /** What the button does, in its tooltip: "Change portfolio", "Set West Region as the scope". */
-  action: string;
-  current: boolean;
-  onClick: () => void;
-};
-
-/**
- * A crumb's name button. Its name truncates with an ellipsis as the header narrows, down to a floor of
- * about six characters, and while it's cut off the tooltip leads with the full name.
- */
-function CrumbButton({ lead, type, name, action, current, onClick }: CrumbButtonProps) {
-  const nameRef = useRef<HTMLSpanElement>(null);
-  const truncated = useTruncated(nameRef, name);
-  return (
-    <Tooltip describeChild title={truncated ? `${name}. ${action}` : action}>
-      <Button
-        color="inherit"
-        aria-current={current ? 'location' : undefined}
-        onClick={onClick}
-        // Below `sm` the leading slot is gone, so the name takes the chevron half's 12px from the edge.
-        sx={{ p: 1, pl: { xs: 1.5, sm: 1 }, minWidth: 0, maxWidth: '32ch', borderRadius: crumbRadius }}
-      >
-        <CrumbContent lead={lead}>
-          <CrumbLabel type={type} name={name} nameRef={nameRef} />
-        </CrumbContent>
-      </Button>
-    </Tooltip>
-  );
-}
-
 type ScopeButtonProps = {
   type: string;
   name: string;
+  /** At property scope, the address under the name. */
+  detail?: string;
   /** The portfolio a property was chosen through, in the accessible name. */
   parent?: string;
   lead: ReactNode;
@@ -259,15 +226,18 @@ type ScopeButtonProps = {
   iconOnly: boolean;
   /** Names the level in a tooltip while the name is cut off or gone. Off on touch screens (phones). */
   tooltip: boolean;
+  /** Across the header's width (phones); else as wide as its name. */
+  fill: boolean;
   expanded: boolean;
   onClick: () => void;
 };
 
 /**
- * The scope as one button naming the current level, which opens Change Scope at that level: on phones, and in a
- * header too narrow for the crumbs. While its name is cut off, or gone with only the icon left, a tooltip names it.
+ * The scope as one button naming the current level, which opens the Properties Scope
+ * dialog: the group's badge and name, or the property's photo, name and address. On the paper surface, outlined, the
+ * chevrons at its end. While its name is cut off, or gone with only the icon left, a tooltip names it.
  */
-function ScopeButton({ type, name, parent, lead, iconOnly, tooltip, expanded, onClick }: ScopeButtonProps) {
+function ScopeButton({ type, name, detail, parent, lead, iconOnly, tooltip, fill, expanded, onClick }: ScopeButtonProps) {
   const nameRef = useRef<HTMLSpanElement>(null);
   const truncated = useTruncated(nameRef, iconOnly ? '' : name);
   return (
@@ -279,24 +249,35 @@ function ScopeButton({ type, name, parent, lead, iconOnly, tooltip, expanded, on
         aria-expanded={expanded}
         onClick={onClick}
         endIcon={iconOnly ? undefined : <Icon name="expand_all" />}
-        // The crumb's frame without its fill, across the header's middle, the chevron at its end.
         sx={{
           ...crumbFrame,
-          flex: iconOnly ? 'none' : 1,
+          bgcolor: 'background.paper',
+          '&:hover': { bgcolor: 'action.hover' },
+          flex: iconOnly ? 'none' : fill ? 1 : '0 1 auto',
           justifyContent: 'space-between',
-          p: iconOnly ? 0.5 : 1,
+          minHeight: (theme) => theme.spacing(6),
+          py: iconOnly ? 0.5 : detail ? 0.5 : 1,
           pl: iconOnly ? 0.5 : { xs: 1.5, sm: 1 },
           pr: iconOnly ? 0.5 : 1.5,
           minWidth: 0,
           maxWidth: '100%',
-          '& .MuiButton-endIcon': { ml: 1.5 },
+          '& .MuiButton-endIcon': { ml: 3, color: 'text.secondary' },
         }}
       >
         {iconOnly ? (
           <Box sx={{ display: 'flex' }}>{lead}</Box>
         ) : (
           <CrumbContent lead={lead}>
-            <CrumbLabel type={type} name={name} nameRef={nameRef} />
+            <Stack sx={{ alignItems: 'flex-start', minWidth: '6ch', textAlign: 'left' }}>
+              <Typography ref={nameRef} component="span" variant={detail ? 'body2' : 'body1'} color="textPrimary" noWrap sx={{ maxWidth: '100%' }}>
+                {name}
+              </Typography>
+              {detail && (
+                <Typography component="span" variant="caption" color="textSecondary" noWrap sx={{ maxWidth: '100%' }}>
+                  {detail}
+                </Typography>
+              )}
+            </Stack>
           </CrumbContent>
         )}
       </Button>
@@ -304,14 +285,16 @@ function ScopeButton({ type, name, parent, lead, iconOnly, tooltip, expanded, on
   );
 }
 
-/**
- * The line between crumbs: a vertical `Divider` as tall as a crumb's leading slot, leaning like a
- * slash so it still reads as a path. A step stronger than `divider` so it holds against the crumbs'
- * fills. Breadcrumbs hides its separators from screen readers.
- */
-const crumbSeparator = <Divider orientation="vertical" sx={{ height: 32, borderColor: 'border.level2', transform: 'rotate(11deg)' }} />;
+/** A portfolio's or group's lead: its icon on a filled brand-blue square, the size of a property's photo. */
+function LevelBadge({ name }: { name: IconName }) {
+  return (
+    <Box sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: crumbRadius, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}>
+      <Icon name={name} />
+    </Box>
+  );
+}
 
-/** A crumb's leading slot, 32px like the property's photo, so every crumb is the same height. */
+/** The locked crumb's leading slot, 32px like the property's photo, so it is as tall as the scope button. */
 function CrumbIcon({ name }: { name: IconName }) {
   return (
     <Box sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32 }}>
@@ -320,14 +303,13 @@ function CrumbIcon({ name }: { name: IconName }) {
   );
 }
 
-/** A crumb's two lines: the level's type, small, over its name. Both truncate, never below about six characters. */
-function CrumbLabel({ type, name, nameRef }: { type: string; name: string; nameRef?: RefObject<HTMLSpanElement | null> }) {
+/**
+ * A crumb's label: its name, truncating, never below about six characters. The level's type is in the crumb's
+ * accessible name alone.
+ */
+function CrumbLabel({ name, nameRef }: { name: string; nameRef?: RefObject<HTMLSpanElement | null> }) {
   return (
-    // Line height `normal` with a 4px gap, so the two lines read as one label with room between them.
-    <Stack sx={{ alignItems: 'flex-start', gap: 0.5, minWidth: '6ch', textAlign: 'left', lineHeight: 'normal' }}>
-      <Typography component="span" variant="caption" color="textSecondary" noWrap sx={{ maxWidth: '100%', lineHeight: 'inherit' }}>
-        {type}
-      </Typography>
+    <Stack sx={{ alignItems: 'flex-start', minWidth: '6ch', textAlign: 'left', lineHeight: 'normal' }}>
       <Typography ref={nameRef} component="span" variant="body2" color="textPrimary" noWrap sx={{ maxWidth: '100%', lineHeight: 'inherit' }}>
         {name}
       </Typography>
@@ -345,7 +327,7 @@ function PropertyAvatar({ property }: { property: ScopeProperty }) {
 }
 
 /**
- * The locked state: one crumb drawn as the portfolio crumb is, with a lock where the level's icon goes and
+ * The locked state: one crumb drawn as the scope button is, with a lock where the level's icon goes and
  * nothing to open. It's a status, not a control, but focusable, so the keyboard reaches the tooltip's reason.
  */
 function LockedCrumb({ type, name, reason, menu }: { type: string; name: string; reason: string; menu?: { label: string; onClick: () => void }[] }) {
@@ -393,7 +375,7 @@ function LockedCrumb({ type, name, reason, menu }: { type: string; name: string;
         }}
       >
         <CrumbContent lead={<Box sx={{ color: 'text.secondary', display: 'flex' }}><CrumbIcon name="lock" /></Box>}>
-          <CrumbLabel type={type} name={name} />
+          <CrumbLabel name={name} />
         </CrumbContent>
       </Stack>
     </Tooltip>
@@ -417,36 +399,28 @@ function LockedCrumb({ type, name, reason, menu }: { type: string; name: string;
 }
 
 /**
- * The scope control for AppShell's `headerStart`: at most two crumbs, the portfolio (all properties or
- * one group) and, at property scope, the property. Each crumb is a split button: its name sets that
- * level as the scope, and its chevron opens the Change Scope dialog at that level, on the groups or on
- * the portfolio's properties. One close button after the active crumb goes up a level: from a property
- * to its portfolio, from a group to all properties. A single-property account shows the property and
- * opens nothing, and `locked` fixes the scope for an item that keeps its own: one crumb with a lock, which is a
- * menu button for the item's owner when `locked.menu` lists actions. In a form, `trigger="button"` draws the picker
- * as one outlined button at a text field's height.
- * Below `md`, and where the header's start is narrower than the crumbs need (372px), the crumbs are one
- * button naming the current level, and the close button's job is the dialog's first row; below 140px the
- * button is the level's icon alone, named in its tooltip.
+ * The scope control for AppShell's `headerStart`. One button: it
+ * names the group in scope (or All properties) and opens the Properties Scope dialog; at property scope it names the
+ * property with its photo and address, after a back button to the portfolio the property was chosen through. A
+ * single-property account shows the property and opens nothing, and `locked` fixes the scope for an item that keeps its
+ * own: one crumb with a lock, which is a menu button for the item's owner when `locked.menu` lists actions. In a form,
+ * `trigger="button"` draws the picker as one outlined button at a text field's height. Below 140px of header the button
+ * is the level's icon alone, named in its tooltip.
  *
- * @summary The global scope as split-button breadcrumbs, with a dialog to search and browse groups and properties.
+ * @summary The global scope as one button, with a dialog to choose a group, filter and pick properties.
  * @import import { ScopePicker } from 'src/components/ScopePicker';
  */
-export function ScopePicker({ groups, properties, value, onChange, recent = [], locked, portfolios = [], filter, onFilterChange, onSavePortfolio, onUpdatePortfolio, onDeletePortfolio, shortcut = 's', trigger = 'crumbs' }: ScopePickerProps) {
-  // The level the dialog opens at, or null while it's closed.
-  const [step, setStep] = useState<DialogStep | null>(null);
+export function ScopePicker({ groups, properties, value, onChange, recent = [], locked, filter, onFilterChange, shortcut = 's', trigger = 'header', filterBar }: ScopePickerProps) {
+  const [open, setOpen] = useState(false);
   const theme = useTheme();
   const phone = !useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
-  // A header too narrow for two crumbs at their floors takes the phone's one button, so Change Scope and the way up stay
-  // in reach and the header's buttons are never overlapped; narrower still, the button is its level's icon alone.
-  const fitsCrumbs = useContentUp(crumbsFloor);
+  // Where the header has no room for a label, the button is its level's icon alone, so the header's buttons are never
+  // overlapped.
   const fitsLabel = useContentUp(scopeLabelFloor);
-  const compact = phone || !fitsCrumbs;
 
-  // The keyboard shortcut: the key on its own, outside text fields and open dialogs, opens Change Scope at the scope's
-  // level. A locked or single-property picker has nothing to open, so the key does nothing there.
+  // The keyboard shortcut: the key on its own, outside text fields and open dialogs, opens Properties
+  // Scope. A locked or single-property picker has nothing to open, so the key does nothing there.
   const canOpen = properties.length > 1 && !locked;
-  const atProperty = value.level === 'property';
   useEffect(() => {
     if (!canOpen || !shortcut) return;
     const key = shortcut.toLowerCase();
@@ -455,18 +429,27 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest('[role="dialog"]'))) return;
       event.preventDefault();
-      setStep(atProperty ? 'properties' : 'groups');
+      setOpen(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canOpen, shortcut, atProperty]);
+  }, [canOpen, shortcut]);
 
   const groupById = new Map(groups.map((group) => [group.id, group]));
-  const savedById = new Map(portfolios.map((portfolio) => [portfolio.id, portfolio]));
   const propertyById = new Map(properties.map((property) => [property.id, property]));
 
+  // At group scope the filter keeps only the picks inside the group, however the group
+  // was reached (the Group field, Recent, a link), so picks from elsewhere never leave it showing none of its properties;
+  // with none left, the criteria count again.
+  const scopeGroupIds = value.level === 'group' ? groups.find((group) => group.id === value.id)?.propertyIds : undefined;
+  const outsidePicks = Boolean(scopeGroupIds && filter && filter.selected.some((id) => !scopeGroupIds.includes(id)));
+  useEffect(() => {
+    if (!outsidePicks || !filter || !onFilterChange || !scopeGroupIds) return;
+    onFilterChange({ ...filter, selected: filter.selected.filter((id) => scopeGroupIds.includes(id)) });
+  }, [outsidePicks, filter, onFilterChange, scopeGroupIds]);
+
   const choose = (scope: Scope) => {
-    setStep(null);
+    setOpen(false);
     if (!sameScope(scope, value)) onChange(scope);
   };
 
@@ -474,7 +457,7 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
     const name =
       value.level === 'portfolio'
         ? 'All properties'
-        : ((value.level === 'group' ? groupById.get(value.id) : value.level === 'saved' ? savedById.get(value.id) : propertyById.get(value.id))?.name ?? '');
+        : ((value.level === 'group' ? groupById.get(value.id) : propertyById.get(value.id))?.name ?? '');
     return <LockedCrumb type={locked.type} name={name} reason={locked.reason} menu={locked.menu} />;
   }
 
@@ -483,7 +466,7 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
       <Crumb surface="background.level5" label={`Property ${properties[0].name}`}>
         <Box sx={{ p: 1, pl: { xs: 1.5, sm: 1 } }}>
           <CrumbContent lead={<PropertyAvatar property={properties[0]} />}>
-            <CrumbLabel type="Property" name={properties[0].name} />
+            <CrumbLabel name={properties[0].name} />
           </CrumbContent>
         </Box>
       </Crumb>
@@ -491,105 +474,95 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
   }
 
   const property = value.level === 'property' ? propertyById.get(value.id) : undefined;
-  // The portfolio crumb: the group or saved portfolio in scope, or the one a property was chosen through; else all properties.
-  const parentId = value.level === 'group' || value.level === 'saved' ? value.id : value.level === 'property' ? value.groupId : undefined;
-  const savedParent = parentId && value.level !== 'group' ? savedById.get(parentId) : undefined;
-  const group = savedParent ?? (parentId && value.level !== 'saved' ? groupById.get(parentId) : undefined);
-  const groupScope: Scope = savedParent ? { level: 'saved', id: savedParent.id } : group ? { level: 'group', id: group.id } : { level: 'portfolio' };
-  const portfolioIsCurrent = value.level !== 'property';
-  const portfolioIcon = savedParent ? levelIcon.saved : group ? levelIcon.group : levelIcon.portfolio;
-  // Up a level, from the active crumb: a property to its portfolio, a group to all properties.
+  // The portfolio: the group in scope, or the one a property was chosen through; else all properties.
+  const parentId = value.level === 'group' ? value.id : value.level === 'property' ? value.groupId : undefined;
+  const group = parentId ? groupById.get(parentId) : undefined;
+  const groupScope: Scope = group ? { level: 'group', id: group.id } : { level: 'portfolio' };
+  const portfolioIcon = group ? levelIcon.group : levelIcon.portfolio;
+  // Up a level, from the current scope: a property to its portfolio, a group to all properties. The header's back button
+  // takes the first; the phone dialog's first row takes either.
   const up: { scope: Scope; label: string } | undefined = property
     ? { scope: groupScope, label: group ? `Back to ${group.name}` : 'Back to all properties' }
     : group
       ? { scope: { level: 'portfolio' }, label: 'Back to all properties' }
       : undefined;
 
-  const chevron = (level: DialogStep, label: string) => (
-    <IconButton
-      aria-label={label}
-      aria-haspopup="dialog"
-      aria-expanded={step === level}
-      onClick={() => setStep(level)}
-      sx={{ px: 1.5, borderRadius: crumbRadius }}
-    >
-      <Icon name="expand_all" />
-    </IconButton>
-  );
-
-  // Icon only: its accessible name says where it goes. The fill (the portfolio crumb's surface) sits on a
-  // wrapper, so the button's own hover color still shows on top of it.
-  const upButton = up && (
-    <Box sx={{ flexShrink: 0, bgcolor: 'background.level3', borderRadius: 1 }}>
-      <IconButton aria-label={up.label} onClick={() => choose(up.scope)}>
-        <Icon name="close_small" />
-      </IconButton>
-    </Box>
-  );
-  // The active crumb carries the close button in its own breadcrumb item, so the item's floor counts it.
-  const withUp = (crumb: ReactNode) => (
-    <Stack direction="row" data-scope-up="" sx={{ alignItems: 'center', gap: 0.5, minWidth: 0, '& > [role=group]': { flex: '1 1 auto' } }}>
-      {crumb}
-      {upButton}
-    </Stack>
-  );
-
-  const portfolioCrumb = (
-    // A step above the header's surface (level2), with the faintest border to frame it.
-    <Crumb surface="background.level3" label={`Portfolio ${group ? group.name : 'All properties'}`}>
-      <CrumbButton
-        lead={<CrumbIcon name={portfolioIcon} />}
-        type="Portfolio"
-        name={group ? group.name : 'All properties'}
-        action={portfolioIsCurrent ? 'Change Portfolio' : `Set ${group?.name ?? 'all properties'} as the scope`}
-        current={portfolioIsCurrent}
-        onClick={() => (portfolioIsCurrent ? setStep('groups') : choose(groupScope))}
-      />
-      {chevron('groups', 'Change Portfolio')}
-    </Crumb>
-  );
-  const propertyCrumb = property && (
-    // The highest surface, so the property in scope stands out from its portfolio.
-    <Crumb surface="background.level5" label={`Property ${property.name}`}>
-      <CrumbButton
-        lead={<PropertyAvatar property={property} />}
-        type="Property"
-        name={property.name}
-        action="Change Property"
-        current
-        onClick={() => setStep('properties')}
-      />
-      {chevron('properties', 'Change Property')}
-    </Crumb>
-  );
-
-  // What the phone's button and the dialog's compact header name: the current level, its type, and at property scope
-  // the portfolio it was chosen through.
+  // What the scope button and the phone dialog's header name: the current level, its type, and at property scope the
+  // portfolio it was chosen through and its address.
+  // A group reads Group under its name, as a property reads its address.
   const here = property
-    ? { type: 'Property', name: property.name, icon: levelIcon.property, lead: <PropertyAvatar property={property} />, parent: group?.name }
-    : { type: 'Portfolio', name: group ? group.name : 'All properties', icon: portfolioIcon, lead: <CrumbIcon name={portfolioIcon} />, parent: undefined };
+    ? { type: 'Property', name: property.name, icon: levelIcon.property, lead: <PropertyAvatar property={property} />, parent: group?.name, detail: [property.address, property.city].filter(Boolean).join(', ') || undefined }
+    : { type: 'Portfolio', name: group ? group.name : 'All properties', icon: portfolioIcon, lead: <LevelBadge name={portfolioIcon} />, parent: undefined, detail: group ? 'Group' : undefined };
 
   const dialog = (
     <ScopeDialog
-      open={step !== null}
-      step={step ?? 'groups'}
+      open={open}
       fullScreen={phone}
       groups={groups}
       properties={properties}
       value={value}
       recent={recent}
-      portfolios={portfolios}
       filter={filter}
       onFilterChange={onFilterChange}
-      onSavePortfolio={onSavePortfolio}
-      onUpdatePortfolio={onUpdatePortfolio}
-      onDeletePortfolio={onDeletePortfolio}
-      here={compact ? { icon: here.icon, name: here.name, detail: here.parent ? `${here.type} in ${here.parent}` : here.type } : undefined}
-      up={compact ? up : undefined}
-      onClose={() => setStep(null)}
+      here={phone ? { icon: here.icon, name: here.name, detail: here.parent ? `${here.type} in ${here.parent}` : here.type } : undefined}
+      up={phone ? up : undefined}
+      onClose={() => setOpen(false)}
       onChoose={choose}
+      onScope={(scope) => {
+        if (!sameScope(scope, value)) onChange(scope);
+      }}
     />
   );
+
+  // The filter narrows the scope above a property, so the header says so. With no `filterBar`, a chip after the button names what the filter holds and how many of the
+  // portfolio's properties it keeps ("Office · TX · 12 of 40"); it opens the dialog, and its delete clears the filter.
+  const filterOn = Boolean(onFilterChange && filter && isFilterActive(filter));
+  const portfolioIds = group ? group.propertyIds : properties.map((p) => p.id);
+  const keptIds = filterOn ? new Set(filterSet(properties, filter!).map((p) => p.id)) : null;
+  const keptCount = keptIds ? portfolioIds.filter((id) => keptIds.has(id)).length : portfolioIds.length;
+  const filterWords = filterOn ? describeFilter(filter!) : [];
+  const filterCount = `${new Intl.NumberFormat().format(keptCount)} of ${plural(portfolioIds.length, 'property')}`;
+  const filterRow =
+    filterBar && filterOn && onFilterChange && !property
+      ? createPortal(
+          <ScopeFilterRow
+            kept={keptCount}
+            total={portfolioIds.length}
+            filter={filter!}
+            phone={phone}
+            onEdit={() => setOpen(true)}
+            onFilterChange={onFilterChange}
+          />,
+          filterBar,
+        )
+      : null;
+  const filterControl =
+    onFilterChange && !property && filterOn ? (
+        filterBar !== undefined ? null : (
+        <Tooltip title={`Filtered to ${filterWords.join(', ')}: ${filterCount}. Edit Filters`}>
+          <Chip
+            variant="outlined"
+            icon={<Icon name="tune" />}
+            label={phone ? new Intl.NumberFormat().format(keptCount) : `${filterWords.join(' · ')} · ${filterCount}`}
+            aria-label={`Filtered to ${filterWords.join(', ')}, ${filterCount}. Edit Filters`}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            onDelete={() => onFilterChange(emptyFilter)}
+            deleteIcon={<Icon name="close" aria-label="Clear Filters" />}
+            sx={{ flexShrink: 1, minWidth: 0, maxWidth: (theme) => theme.spacing(48), fontVariantNumeric: 'tabular-nums' }}
+          />
+        </Tooltip>
+        )
+    ) : null;
+  const withFilter = (picker: ReactNode) =>
+    filterControl ? (
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, minWidth: 0, height: '100%' }}>
+        {picker}
+        {filterControl}
+      </Stack>
+    ) : (
+      picker
+    );
 
   // In a form: MUI's outlined button at the field's full width, the level's icon before its name and the chevron at its
   // end, as tall as a small text field (40px, the default) with its 16px text, so it lines up with the fields it sits among.
@@ -603,8 +576,8 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
           endIcon={<Icon name="expand_all" />}
           aria-label={`${here.type} ${here.name}${here.parent ? `, in ${here.parent}` : ''}. Change Scope`}
           aria-haspopup="dialog"
-          aria-expanded={step !== null}
-          onClick={() => setStep(property ? 'properties' : 'groups')}
+          aria-expanded={open}
+          onClick={() => setOpen(true)}
           sx={{ justifyContent: 'flex-start', minHeight: (theme) => theme.spacing(5), typography: 'body1', '& .MuiButton-endIcon': { ml: 'auto' } }}
         >
           <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -616,86 +589,174 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
     );
   }
 
-  // On phones, and where the header can't hold the crumbs, the scope is one button naming the current level, which
-  // opens Change Scope at that level. No path of crumbs and no close button: going up a level is the dialog's first row.
-  if (compact) {
-    return (
-      <>
-        <ScopeButton
-          type={here.type}
-          name={here.name}
-          parent={here.parent}
-          lead={here.lead}
-          iconOnly={!phone && !fitsLabel}
-          tooltip={!phone}
-          expanded={step !== null}
-          onClick={() => setStep(property ? 'properties' : 'groups')}
-        />
-        {dialog}
-      </>
-    );
-  }
-
+  // At property scope, a back button to the portfolio the property was chosen through.
+  const backButton = property && up && (
+    <Tooltip title={up.label}>
+      <IconButton
+        aria-label={up.label}
+        onClick={() => choose(up.scope)}
+        sx={{ ...crumbFrame, flexShrink: 0, alignSelf: 'stretch', width: (theme) => theme.spacing(6), bgcolor: 'background.paper', '&:hover': { bgcolor: 'action.hover' } }}
+      >
+        <Icon name="arrow_back" />
+      </IconButton>
+    </Tooltip>
+  );
   return (
     <>
-      {/* One line that shrinks rather than wraps; the portfolio crumb gives way before the property's. */}
-      <Breadcrumbs
-        aria-label="Scope"
-        separator={crumbSeparator}
-        sx={(theme) => ({
-          minWidth: 0,
-          // In the names' style, so the floor's `ch` matches them.
-          ...theme.typography.body2,
-          '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
-          // Each crumb's floor: about six characters of its name, plus its fixed parts (border, padding,
-          // leading slot and gap, chevron), and the close button where the item has it, so a name never
-          // disappears. Below `sm` the leading slot is gone.
-          '& .MuiBreadcrumbs-li': {
-            minWidth: `calc(6ch + ${theme.spacing(13.25)})`,
-            [theme.breakpoints.down('sm')]: { minWidth: `calc(6ch + ${theme.spacing(8.75)})` },
-          },
-          '& .MuiBreadcrumbs-li:has([data-scope-up])': {
-            minWidth: `calc(6ch + ${theme.spacing(18.75)})`,
-            [theme.breakpoints.down('sm')]: { minWidth: `calc(6ch + ${theme.spacing(14.25)})` },
-          },
-          '& .MuiBreadcrumbs-li:first-of-type': { flexShrink: 3 },
-          '& .MuiBreadcrumbs-separator': { flexShrink: 0 },
-        })}
-      >
-        {propertyCrumb ? portfolioCrumb : upButton ? withUp(portfolioCrumb) : portfolioCrumb}
-        {propertyCrumb && withUp(propertyCrumb)}
-      </Breadcrumbs>
+      {withFilter(
+        <Stack direction="row" sx={{ gap: 1, minWidth: 0, flex: phone ? 1 : '0 1 auto' }}>
+          {backButton}
+          <ScopeButton
+            type={here.type}
+            name={here.name}
+            detail={here.detail}
+            parent={here.parent}
+            lead={here.lead}
+            iconOnly={!phone && !fitsLabel}
+            tooltip={!phone}
+            fill={phone}
+            expanded={open}
+            onClick={() => setOpen(true)}
+          />
+        </Stack>,
+      )}
       {dialog}
+      {filterRow}
     </>
   );
 }
 
-/** Where the dialog opens: on the groups (the portfolio's chevron) or on a portfolio's properties (the property's). */
-type DialogStep = 'groups' | 'properties';
+/**
+ * The filter's row under the header. The count comes first and never folds or
+ * scrolls ("2 of 14 properties"), then one chip per filter kind: a chip opens the filter view, its delete removes that
+ * kind alone. At `md` and up the row is one line and the chips that don't fit fold into "+N", which opens the filter
+ * view; on phones the chips scroll sideways under a fade, with Edit Filters fixed at the end.
+ */
+function ScopeFilterRow({ kept, total, filter, phone, onEdit, onFilterChange }: { kept: number; total: number; filter: ScopeFilter; phone: boolean; onEdit: () => void; onFilterChange: (filter: ScopeFilter) => void }) {
+  const chips = filterChips(filter);
+  // The chips in the brand-blue tint (secondary at the selected opacity, as TypeChip tints) with brand-blue text, medium weight.
+  const chipSx = {
+    flexShrink: 0,
+    maxWidth: (theme: Theme) => theme.spacing(40),
+    bgcolor: (theme: Theme) => alpha(theme.palette.secondary.main, theme.palette.action.selectedOpacity),
+    '&.MuiChip-clickable:hover, &.Mui-focusVisible': { bgcolor: (theme: Theme) => alpha(theme.palette.secondary.main, theme.palette.action.selectedOpacity + theme.palette.action.hoverOpacity) },
+    color: 'secondary.main',
+    fontWeight: 'fontWeightMedium',
+    '& .MuiChip-deleteIcon': { color: 'secondary.main' },
+  };
+  const boxRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(chips.length);
+  const labels = chips.map((chip) => chip.label).join('|');
+  // Fits the chips from their measured widths (an invisible copy of the whole row, with a "+N" at its end) to the room
+  // the row has, again whenever it resizes.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const measure = measureRef.current;
+    if (phone || !box || !measure) return setShown(chips.length);
+    const fit = () => {
+      const gap = parseFloat(getComputedStyle(measure).columnGap) || 0;
+      const items = Array.from(measure.children) as HTMLElement[];
+      const more = items.pop()!;
+      const widths = items.map((item) => item.getBoundingClientRect().width);
+      const room = box.clientWidth;
+      if (widths.reduce((sum, width) => sum + width, 0) + gap * (widths.length - 1) <= room) return setShown(widths.length);
+      let used = more.getBoundingClientRect().width;
+      let count = 0;
+      while (count < widths.length && used + gap + widths[count] <= room) used += gap + widths[count++];
+      setShown(count);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [labels, phone, chips.length]);
+
+  const chip = (item: (typeof chips)[number]) => (
+    <Chip
+      key={item.key}
+     
+      label={item.label}
+      aria-haspopup="dialog"
+      onClick={onEdit}
+      onDelete={() => onFilterChange(item.clear)}
+      deleteIcon={<Icon name="close" aria-label={`Remove ${item.label}`} />}
+      sx={chipSx}
+    />
+  );
+  const hidden = chips.length - shown;
+  const count = `${new Intl.NumberFormat().format(kept)} of ${new Intl.NumberFormat().format(total)}`;
+
+  return (
+    <Stack
+      direction="row"
+      role="region"
+      aria-label="Property Filters"
+      sx={{ alignItems: 'center', gap: 1, px: { xs: 2, md: 3 }, pb: 1, minWidth: 0 }}
+    >
+      <Icon name="tune" fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
+      <Typography variant="body2" color="textSecondary" noWrap sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }} aria-label={`${count} properties`}>
+        {count}
+      </Typography>
+      {phone ? (
+        <Stack
+          direction="row"
+          sx={(theme) => ({
+            flex: 1,
+            minWidth: 0,
+            gap: 1,
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': { display: 'none' },
+            pr: 3,
+            maskImage: `linear-gradient(to right, black calc(100% - ${theme.spacing(3)}), transparent)`,
+          })}
+        >
+          {chips.map(chip)}
+        </Stack>
+      ) : (
+        <Box ref={boxRef} sx={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden' }}>
+          <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
+            {chips.slice(0, shown).map(chip)}
+            {hidden > 0 && <Chip variant="outlined" label={`+${hidden}`} aria-label={`${plural(hidden, 'more filter')}. Edit Filters`} aria-haspopup="dialog" onClick={onEdit} sx={{ flexShrink: 0 }} />}
+          </Stack>
+          <Stack ref={measureRef} direction="row" aria-hidden sx={{ gap: 1, position: 'absolute', top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none' }}>
+            {chips.map((item) => <Chip key={item.key} label={item.label} onDelete={() => undefined} deleteIcon={<Icon name="close" />} sx={chipSx} />)}
+            <Chip variant="outlined" label={`+${chips.length}`} sx={{ flexShrink: 0 }} />
+          </Stack>
+        </Box>
+      )}
+      {/* Clear all alone at the end; the chips and the scope button open the filters. */}
+      <Button color="inherit" endIcon={<Icon name="close" />} onClick={() => onFilterChange(emptyFilter)} sx={{ flexShrink: 0, color: 'text.secondary' }}>
+        Clear all
+      </Button>
+    </Stack>
+  );
+}
 
 type ScopeDialogProps = {
   open: boolean;
-  step: DialogStep;
   fullScreen: boolean;
   groups: ScopeGroup[];
   properties: ScopeProperty[];
   value: Scope;
   recent: Scope[];
-  portfolios: ScopeGroup[];
   filter?: ScopeFilter;
   onFilterChange?: (filter: ScopeFilter) => void;
-  onSavePortfolio?: (name: string, propertyIds: string[]) => string;
-  onUpdatePortfolio?: (id: string, patch: { name?: string; propertyIds?: string[] }) => void;
-  onDeletePortfolio?: (id: string) => void;
   /** On phones, the current scope the dialog's compact header names. */
   here?: { icon: IconName; name: string; detail: string };
   /** On phones, the level above the current scope, the compact header's Back row. */
   up?: { scope: Scope; label: string };
   onClose: () => void;
+  /** Sets the scope and closes the dialog: a property, a recent scope, the way up. */
   onChoose: (scope: Scope) => void;
+  /** Sets the scope and keeps the dialog open: a group from the Group field. */
+  onScope: (scope: Scope) => void;
 };
 
 type Location = { kind: 'State' | 'City'; value: string };
+/** How Properties Scope shows the properties, as a table's rows or as cards. */
+type PropertiesView = 'list' | 'cards';
 type SortKey = 'name' | 'city' | 'type' | 'area';
 
 const collator = new Intl.Collator(undefined, { numeric: true });
@@ -713,20 +774,34 @@ const parseArea = (text: string) => {
 };
 
 type ScopeFilterViewProps = {
-  /** The properties the user can access, in portfolio order. */
+  /** The properties of the portfolio the scope is in (all of them or a group's), in portfolio order. */
   properties: ScopeProperty[];
   value: ScopeFilter;
   onChange: (filter: ScopeFilter) => void;
   /** Phone width: the table drops its Location and Type columns, and each row names them under the property. */
   compact: boolean;
+  /** The search's text, which narrows the rows by name, address or city. */
+  query: string;
+  /** Select mode, with a checkbox per row to pick properties by hand. */
+  selecting: boolean;
+  /** The control after the count, the Select Properties toggle. */
+  countAction?: ReactNode;
+  /** Outside select mode, a row opens its property as the scope. */
+  onOpen?: (property: ScopeProperty) => void;
+  /** The property in scope, marked with its check. */
+  currentId?: string;
+  /** What the table says when the search keeps no row. */
+  noMatch?: ReactNode;
+  /** The properties as the table's rows or as a grid of cards. Default `'list'`. */
+  view?: PropertiesView;
 };
 
 /**
- * The filter view of the Change Scope dialog: criteria (location, type, floor area) over a table of the properties
+ * The criteria and the properties of the Properties Scope dialog: criteria (location, type, floor area) over a table of the properties
  * the user can access, with a checkbox per row to pick properties by hand. The dialog around it draws the title and
- * the actions. A filter inside the dialog, worded as one ("Filtered to"), never as the scope.
+ * the actions. Worded as a filter ("Filtered to").
  */
-function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterViewProps) {
+function ScopeFilterView({ properties, value, onChange, compact, query, selecting, countAction, onOpen, currentId, noMatch, view = 'list' }: ScopeFilterViewProps) {
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' } | null>(null);
   const captionId = useId();
 
@@ -736,8 +811,11 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
     return [...states.map((s) => ({ kind: 'State' as const, value: s })), ...cities.map((c) => ({ kind: 'City' as const, value: c }))];
   }, [properties]);
   const types = useMemo(() => [...new Set(properties.map((p) => p.type).filter((t): t is string => Boolean(t)))].sort(collator.compare), [properties]);
+  // The management companies, a short list like the types.
+  const managers = useMemo(() => [...new Set(properties.map((p) => p.managementCompany).filter((m): m is string => Boolean(m)))].sort(collator.compare), [properties]);
 
-  const shown = properties.filter((property) => matchesCriteria(property, value));
+  const term = query.trim().toLowerCase();
+  const shown = properties.filter((property) => matchesCriteria(property, value) && (!term || [property.name, property.address, property.city].some((text) => text?.toLowerCase().includes(term))));
   const rows = sort
     ? [...shown].sort((a, b) => {
         const x = sortValue(a, sort.key);
@@ -770,13 +848,26 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
     </TableCell>
   );
 
+  const empty =
+    term && noMatch ? (
+      noMatch
+    ) : (
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        <Typography variant="body2" color="textSecondary">
+          {term ? `No property matches “${query.trim()}”.` : properties.length === 0 ? 'This group has no properties.' : 'No property matches these criteria.'}
+        </Typography>
+        {hasCriteria(value) && <Button onClick={() => onChange({ ...emptyFilter, selected: value.selected })}>Clear Criteria</Button>}
+      </Stack>
+    );
+
   const locationValue = locations.filter((l) => (l.kind === 'State' ? value.states : value.cities).includes(l.value));
 
   return (
     <Stack sx={{ gap: 2, minHeight: 0, flex: 1 }}>
       {/* The criteria, one row of fields on wide screens (Rules → Component size: one size per group); below `md`
-          Location and Type take a row each and the two area bounds share one, so the table keeps its room on phones. */}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr) minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr)' } }}>
+          each takes a row, so the table keeps its room on phones. Group moved before
+          the search, and Area is one field. */}
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.75fr) minmax(0, 1.25fr) minmax(0, 1.5fr) minmax(0, 1.25fr)' } }}>
         <Autocomplete
           multiple
           limitTags={2}
@@ -807,16 +898,42 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
             </MenuItem>
           ))}
         </TextField>
-        <AreaField label="Area From" value={value.minArea} onChange={(minArea) => onChange({ ...value, minArea })} />
-        <AreaField label="Area To" value={value.maxArea} onChange={(maxArea) => onChange({ ...value, maxArea })} />
+        {/* Management Company, a multiple Select as Type is. */}
+        <TextField
+          select
+          label="Management Company"
+          value={value.managers ?? []}
+          onChange={(event) => {
+            const next = event.target.value as unknown as string[] | string;
+            onChange({ ...value, managers: typeof next === 'string' ? next.split(',') : next });
+          }}
+          disabled={managers.length === 0}
+          slotProps={{ select: { multiple: true, renderValue: (selected) => (selected as string[]).join(', ') } }}
+          sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}
+        >
+          {managers.map((manager) => (
+            <MenuItem key={manager} value={manager}>
+              {manager}
+            </MenuItem>
+          ))}
+        </TextField>
+        <AreaRangeField minArea={value.minArea} maxArea={value.maxArea} onChange={(bounds) => onChange({ ...value, ...bounds })} />
       </Box>
 
       {/* What the table includes, worded as a filter, not a scope. */}
-      <Typography id={captionId} role="status" variant="body2" color="textSecondary">
-        {hasCriteria(value) ? `Filtered to ${new Intl.NumberFormat().format(shown.length)} of ${plural(properties.length, 'property')}` : plural(properties.length, 'property')}
-      </Typography>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, minHeight: 36 }}>
+        <Typography id={captionId} role="status" variant="body2" color="textSecondary" sx={{ mr: 'auto' }}>
+          {hasCriteria(value) || term ? `${hasCriteria(value) ? 'Filtered' : 'Narrowed'} to ${new Intl.NumberFormat().format(shown.length)} of ${plural(properties.length, 'property')}` : plural(properties.length, 'property')}
+        </Typography>
+        {countAction}
+      </Stack>
 
-      <TableContainer tabIndex={0} aria-labelledby={captionId} sx={{ minHeight: 0, flex: 1, overflow: 'auto' }}>
+      {view === 'cards' ? (
+        <PropertyCards rows={rows} labelledBy={captionId} compact={compact} selecting={selecting} picked={picked} currentId={currentId} onToggle={toggle} onOpen={onOpen} empty={empty} />
+      ) : (
+      // On phones the dialog's whole body scrolls, so the table takes its full height instead of shrinking to a strip
+      // that scrolls on its own.
+      <TableContainer tabIndex={0} aria-labelledby={captionId} sx={{ minHeight: 0, flex: compact ? 'none' : 1, overflow: compact ? 'visible' : 'auto' }}>
         {/* The sticky header takes the dialog's surface, as Table's page says a sticky table off a card does. */}
         <Table
           stickyHeader
@@ -830,6 +947,7 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
         >
           <TableHead>
             <TableRow>
+              {selecting && (
               <TableCell padding="checkbox">
                 <Checkbox
                   checked={shown.length > 0 && shownPicked === shown.length}
@@ -839,6 +957,7 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
                   slotProps={{ input: { 'aria-label': 'Pick every property shown' } }}
                 />
               </TableCell>
+              )}
               {header('name', 'Property')}
               {!compact && header('city', 'Location')}
               {!compact && header('type', 'Type')}
@@ -848,34 +967,53 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={compact ? 3 : 5}>
-                  <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <Typography variant="body2" color="textSecondary">
-                      No property matches these criteria.
-                    </Typography>
-                    <Button onClick={() => onChange({ ...emptyFilter, selected: value.selected })}>Clear Criteria</Button>
-                  </Stack>
-                </TableCell>
+                <TableCell colSpan={(compact ? 2 : 4) + (selecting ? 1 : 0)}>{empty}</TableCell>
               </TableRow>
             )}
             {rows.map((property) => {
               const checked = picked.has(property.id);
               const labelId = `${captionId}-${property.id}`;
+              const current = property.id === currentId;
+              // In select mode, MUI's selectable table rows (the whole row toggles its
+              // checkbox); otherwise the row opens its property as the scope, by click or Enter, the one in scope checked.
+              const rowProps = selecting
+                ? { role: 'checkbox', 'aria-checked': checked, tabIndex: -1, selected: checked, onClick: () => toggle(property.id) }
+                : {
+                    tabIndex: 0,
+                    selected: current,
+                    'aria-current': current ? ('true' as const) : undefined,
+                    onClick: () => onOpen?.(property),
+                    onKeyDown: (event: React.KeyboardEvent) => {
+                      if (event.key === 'Enter') onOpen?.(property);
+                    },
+                  };
               return (
-                // MUI's selectable table rows: the whole row toggles its checkbox.
-                <TableRow key={property.id} hover role="checkbox" aria-checked={checked} tabIndex={-1} selected={checked} onClick={() => toggle(property.id)} sx={{ cursor: 'pointer' }}>
-                  <TableCell padding="checkbox">
-                    <Checkbox checked={checked} slotProps={{ input: { 'aria-labelledby': labelId } }} />
-                  </TableCell>
+                <TableRow key={property.id} hover {...rowProps} sx={{ cursor: 'pointer' }}>
+                  {selecting && (
+                    <TableCell padding="checkbox">
+                      <Checkbox checked={checked} slotProps={{ input: { 'aria-labelledby': labelId } }} />
+                    </TableCell>
+                  )}
                   <TableCell>
-                    <Typography id={labelId} variant="body2">
-                      {property.name}
-                    </Typography>
-                    {compact && (
-                      <Typography variant="caption" color="textSecondary">
-                        {[property.city, property.type].filter(Boolean).join(' · ')}
-                      </Typography>
-                    )}
+                    {/* The property's square photo before its name, as in the scope button. */}
+                    <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5 }}>
+                      <PropertyAvatar property={property} />
+                      <Box sx={{ minWidth: 0 }}>
+                        <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+                          <Typography id={labelId} variant="body2">
+                            {property.name}
+                          </Typography>
+                          {/* A sold or inactive property says so after its name. */}
+                          {property.inactive && <Chip variant="outlined" label="Inactive" />}
+                          {!selecting && current && <Icon name="check" />}
+                        </Stack>
+                        {compact && (
+                          <Typography variant="caption" color="textSecondary">
+                            {[property.city, property.type, property.managementCompany].filter(Boolean).join(' · ')}
+                          </Typography>
+                        )}
+                      </Box>
+                    </Stack>
                   </TableCell>
                   {!compact && <TableCell>{property.city}</TableCell>}
                   {!compact && <TableCell>{property.type}</TableCell>}
@@ -895,18 +1033,283 @@ function ScopeFilterView({ properties, value, onChange, compact }: ScopeFilterVi
           </TableBody>
         </Table>
       </TableContainer>
+      )}
     </Stack>
   );
 }
 
+type PropertyCardsProps = {
+  rows: ScopeProperty[];
+  /** Phones, where the dialog's whole body scrolls: the grid takes its full height instead of scrolling itself. */
+  compact: boolean;
+  labelledBy: string;
+  selecting: boolean;
+  picked: Set<string>;
+  currentId?: string;
+  onToggle: (id: string) => void;
+  onOpen?: (property: ScopeProperty) => void;
+  empty: ReactNode;
+};
+
+/**
+ * The properties as a grid of outlined cards, each its square photo over its name,
+ * city and type, and floor area. A card is one `CardActionArea`: it opens its property as the scope, or in select mode
+ * picks it (the whole card is the checkbox, as a table row is). The property in scope and the picked ones take the
+ * brand-blue outline.
+ */
+function PropertyCards({ rows, labelledBy, compact, selecting, picked, currentId, onToggle, onOpen, empty }: PropertyCardsProps) {
+  if (rows.length === 0) return <Box sx={{ py: 1 }}>{empty}</Box>;
+  return (
+    // The cards 8px apart, as the app's card grids.
+    <Box
+      role="list"
+      aria-labelledby={labelledBy}
+      sx={{ minHeight: 0, flex: compact ? 'none' : 1, overflow: compact ? 'visible' : 'auto', display: 'grid', gap: 1, alignContent: 'start', gridAutoRows: 'max-content', gridTemplateColumns: (theme) => `repeat(auto-fill, minmax(${theme.spacing(18)}, 1fr))`, pb: 2 }}
+    >
+      {rows.map((property) => {
+        const checked = picked.has(property.id);
+        const current = property.id === currentId;
+        const marked = selecting ? checked : current;
+        const detail = [property.city, property.type].filter(Boolean).join(' · ');
+        return (
+          <Card key={property.id} role="listitem" variant="outlined" sx={marked ? { borderColor: 'secondary.main' } : undefined}>
+            <CardActionArea
+              {...(selecting
+                ? { role: 'checkbox', 'aria-checked': checked, onClick: () => onToggle(property.id) }
+                : { 'aria-current': current ? ('true' as const) : undefined, onClick: () => onOpen?.(property) })}
+              sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}
+            >
+              <Box sx={{ position: 'relative' }}>
+                {property.image ? (
+                  <CardMedia component="img" image={property.image} alt="" sx={{ aspectRatio: '1 / 1', objectFit: 'cover' }} />
+                ) : (
+                  <Box sx={{ aspectRatio: '1 / 1', display: 'grid', placeItems: 'center', bgcolor: 'background.level0', color: 'text.secondary' }}>
+                    <Icon name={levelIcon.property} fontSize="large" />
+                  </Box>
+                )}
+                {(selecting || current) && (
+                  <Box sx={{ position: 'absolute', top: (theme) => theme.spacing(1), left: (theme) => theme.spacing(1), display: 'flex', borderRadius: '50%', bgcolor: 'background.paper', color: marked ? 'secondary.main' : 'text.secondary' }}>
+                    <Icon name={marked ? 'check_circle' : 'radio_button_unchecked'} fill={marked} />
+                  </Box>
+                )}
+              </Box>
+              <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+                <Stack direction="row" sx={{ alignItems: 'center', gap: 1, minWidth: 0 }}>
+                  <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                    {property.name}
+                  </Typography>
+                  {property.inactive && <Chip variant="outlined" label="Inactive" />}
+                </Stack>
+                {detail && (
+                  <Typography variant="caption" color="textSecondary" noWrap>
+                    {detail}
+                  </Typography>
+                )}
+                <Typography variant="caption" color="textSecondary" noWrap sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {property.area === undefined ? 'Area not recorded' : `${new Intl.NumberFormat().format(property.area)}\u00a0ft²`}
+                </Typography>
+              </CardContent>
+            </CardActionArea>
+          </Card>
+        );
+      })}
+    </Box>
+  );
+}
+
+/**
+ * The Group field, before the search, and the portfolio the scope is
+ * in. A select whose list is: All properties, then the Company's
+ * top-level groups, each with its icon and count. A group with sub-groups ends in a chevron; hovering or focusing it
+ * opens a second column of its sub-groups (two levels at most; Right Arrow moves into it, Left Arrow back). Choosing sets
+ * the scope to that group or sub-group, or All properties. A group with no properties is listed, disabled. On phones,
+ * with no hover and no room for two columns, one column lists each group's sub-groups indented under it.
+ */
+function GroupField({ groups, selectedId, onChoose, compact }: { groups: ScopeGroup[]; selectedId: string | null; onChoose: (group?: ScopeGroup) => void; compact: boolean }) {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const subListRef = useRef<HTMLUListElement>(null);
+  const parentRefs = useRef(new Map<string, HTMLDivElement>());
+  const [open, setOpen] = useState(false);
+  const [parentId, setParentId] = useState<string | null>(null);
+  const known = new Set(groups.map((group) => group.id));
+  const subGroupsOf = (id: string) => groups.filter((group) => group.parentId === id);
+  const topLevel = groups.filter((group) => !group.parentId || !known.has(group.parentId));
+  const parent = parentId ? groups.find((group) => group.id === parentId) : undefined;
+  const subGroups = parent ? subGroupsOf(parent.id) : [];
+  const selected = selectedId ? groups.find((group) => group.id === selectedId) : undefined;
+  const close = () => {
+    setOpen(false);
+    setParentId(null);
+  };
+  const choose = (group?: ScopeGroup) => {
+    close();
+    onChoose(group);
+  };
+
+  const row = (group: ScopeGroup | undefined, icon: IconName, level: 1 | 2): ReactNode => {
+    const id = group?.id ?? 'all';
+    const subs = group && level === 1 ? subGroupsOf(group.id) : [];
+    const content = (
+      <>
+        <ListItemIcon sx={{ minWidth: 36 }}>
+          <Icon name={icon} />
+        </ListItemIcon>
+        <ListItemText primary={group ? group.name : 'All properties'} secondary={group ? countGroup(group) : undefined} />
+        {(group ? selectedId === group.id : !selectedId) && <Icon name="check" />}
+      </>
+    );
+    if (compact) {
+      // Phones: the row, then its sub-groups indented under it.
+      return [
+        <ListItem key={id} disablePadding>
+          <ListItemButton disabled={group !== undefined && group.propertyIds.length === 0} onClick={() => choose(group)} sx={{ borderRadius: 1, pl: level === 2 ? 5 : 2 }}>
+            {content}
+          </ListItemButton>
+        </ListItem>,
+        ...subs.map((sub) => row(sub, levelIcon.group, 2)),
+      ];
+    }
+    return (
+      <ListItem key={id} disablePadding>
+        <ListItemButton
+          ref={(node: HTMLDivElement | null) => {
+            if (group && node) parentRefs.current.set(group.id, node);
+          }}
+          // The open parent takes the selected fill.
+          selected={level === 1 && subs.length > 0 && parentId === id}
+          disabled={group !== undefined && group.propertyIds.length === 0}
+          aria-haspopup={subs.length > 0 ? 'true' : undefined}
+          aria-expanded={subs.length > 0 ? parentId === id : undefined}
+          onClick={() => choose(group)}
+          // A first-column row opens its sub-groups, or closes the second column when it has none.
+          onMouseEnter={level === 1 ? () => setParentId(subs.length > 0 ? id : null) : undefined}
+          onFocus={level === 1 ? () => setParentId(subs.length > 0 ? id : null) : undefined}
+          onKeyDown={(event) => {
+            if (level === 1 && event.key === 'ArrowRight' && subs.length > 0) {
+              event.preventDefault();
+              subListRef.current?.querySelector<HTMLElement>('.MuiListItemButton-root:not(.Mui-disabled)')?.focus();
+            }
+            if (level === 2 && event.key === 'ArrowLeft' && parentId) {
+              event.preventDefault();
+              parentRefs.current.get(parentId)?.focus();
+            }
+          }}
+          sx={{ borderRadius: 1 }}
+        >
+          {content}
+          {subs.length > 0 && <Icon name="chevron_right" />}
+        </ListItemButton>
+      </ListItem>
+    );
+  };
+
+  return (
+    <>
+      <TextField
+        ref={fieldRef}
+        select
+        label="Group"
+        value={selected ? selected.id : 'all'}
+        slotProps={{
+          // The select's own menu never opens: the field opens the two-column list below, on the chosen sub-group's
+          // column so its check shows.
+          select: {
+            open: false,
+            onOpen: () => {
+              setParentId(!compact && selected?.parentId && known.has(selected.parentId) ? selected.parentId : null);
+              setOpen(true);
+            },
+            renderValue: () => selected?.name ?? 'All properties',
+          },
+        }}
+        sx={{ width: { xs: '100%', sm: 280 }, flexShrink: 0 }}
+      >
+        <MenuItem value="all">All properties</MenuItem>
+        {groups.map((group) => (
+          <MenuItem key={group.id} value={group.id}>
+            {group.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      <Popover
+        open={open}
+        anchorEl={() => fieldRef.current!}
+        onClose={close}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{ paper: { sx: { display: 'flex', maxHeight: 420, maxWidth: 'calc(100vw - 32px)' } } }}
+      >
+        <List aria-label="Groups" sx={{ p: 1, width: 280, overflow: 'auto' }}>
+          {row(undefined, levelIcon.portfolio, 1)}
+          {topLevel.map((group) => row(group, levelIcon.group, 1))}
+        </List>
+        {!compact && parent && subGroups.length > 0 && (
+          <List ref={subListRef} aria-label={parent.name} sx={{ p: 1, width: 280, overflow: 'auto', borderLeft: 1, borderColor: 'divider' }}>
+            {subGroups.map((group) => row(group, levelIcon.group, 2))}
+          </List>
+        )}
+      </Popover>
+    </>
+  );
+}
+
+/**
+ * The floor area as one field. It reads the bounds
+ * set ("50,000–200,000 ft²", "At least 50,000 ft²") and opens a small panel with the two bounds and Clear.
+ */
+function AreaRangeField({ minArea, maxArea, onChange }: { minArea?: number; maxArea?: number; onChange: (bounds: { minArea?: number; maxArea?: number }) => void }) {
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const words = describeFilter({ ...emptyFilter, minArea, maxArea })[0];
+  const label = words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+  return (
+    <>
+      <TextField
+        ref={fieldRef}
+        select
+        label="Area"
+        value={label ? 'set' : ''}
+        slotProps={{ select: { open: false, onOpen: () => setOpen(true), renderValue: () => label } }}
+        sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}
+      >
+        <MenuItem value="set">{label}</MenuItem>
+      </TextField>
+      <Popover
+        open={open}
+        anchorEl={() => fieldRef.current!}
+        onClose={() => setOpen(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+      >
+        {/* pt leaves room for the fields' floating labels. */}
+        <Stack sx={{ p: 2, pt: 3, gap: 2, width: 320, maxWidth: 'calc(100vw - 32px)' }}>
+          <Stack direction="row" sx={{ gap: 2 }}>
+            <AreaField label="From" value={minArea} onChange={(value) => onChange({ minArea: value, maxArea })} autoFocus />
+            <AreaField label="To" value={maxArea} onChange={(value) => onChange({ minArea, maxArea: value })} />
+          </Stack>
+          <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1 }}>
+            <Button onClick={() => onChange({ minArea: undefined, maxArea: undefined })} disabled={minArea === undefined && maxArea === undefined}>
+              Clear
+            </Button>
+            <Button variant="contained" onClick={() => setOpen(false)}>
+              Done
+            </Button>
+          </Stack>
+        </Stack>
+      </Popover>
+    </>
+  );
+}
+
 /** One floor-area bound: a number field in ft², empty for no bound. */
-function AreaField({ label, value, onChange }: { label: string; value?: number; onChange: (value?: number) => void }) {
+function AreaField({ label, value, onChange, autoFocus }: { label: string; value?: number; onChange: (value?: number) => void; autoFocus?: boolean }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
   const shown = parseArea(text) === value ? text : value === undefined ? '' : String(value);
   return (
     <TextField
       label={label}
       value={shown}
+      autoFocus={autoFocus}
       onChange={(event) => {
         setText(event.target.value);
         onChange(parseArea(event.target.value));
@@ -926,128 +1329,51 @@ function filterSummary(properties: ScopeProperty[], filter: ScopeFilter) {
   return hasCriteria(filter) ? `${plural(filterSet(properties, filter).length, 'property')} match` : 'Pick properties or set criteria';
 }
 
-type NameDialogProps = {
-  open: boolean;
-  title: string;
-  /** The name the field opens with, selected so typing replaces it. */
-  initial: string;
-  confirmLabel: string;
-  onCancel: () => void;
-  onConfirm: (name: string) => void;
-};
-
-/** Names a portfolio: Save as portfolio, with the suggested name, and Rename. Enter or the button confirms; an empty name can't be saved. */
-function NameDialog({ open, title, initial, confirmLabel, onCancel, onConfirm }: NameDialogProps) {
-  const [name, setName] = useState(initial);
-  const titleId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <Dialog
-      open={open}
-      onClose={onCancel}
-      fullWidth
-      maxWidth="xs"
-      aria-labelledby={titleId}
-      // Focus and select the name once the dialog is in, so typing replaces it; the dialog's own focus handling would
-      // otherwise leave focus on the paper when it opens over Change Scope.
-      slotProps={{ transition: { onEnter: () => setName(initial), onEntered: () => inputRef.current?.focus() } }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim()) onConfirm(name.trim());
-        }}
-      >
-        <DialogTitle id={titleId}>{title}</DialogTitle>
-        {/* pt leaves room for the field's floating label, which DialogContent would clip. */}
-        <DialogContent sx={{ pt: 1 }}>
-          <TextField
-            inputRef={inputRef}
-            fullWidth
-            label="Name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onFocus={(event) => event.target.select()}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={!name.trim()}>
-            {confirmLabel}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
+/** The footer button's count, in title case: "1 Property", "12 Properties", read as "View 12 Properties". */
+function doneCount(count: number) {
+  const formatted = new Intl.NumberFormat().format(count);
+  return new Intl.PluralRules().select(count) === 'one' ? `${formatted} Property` : `${formatted} Properties`;
 }
 
-/** A count against the filter: "4 of 10 properties" while it narrows, else "10 properties". */
-function countAgainst(propertyIds: string[], allowed: Set<string> | null, total?: number) {
-  // A group the user can access only part of says so.
-  if (!allowed && total !== undefined) return `${new Intl.NumberFormat().format(propertyIds.length)} of ${countProperties(total)}`;
-  if (!allowed) return countProperties(propertyIds.length);
-  return `${new Intl.NumberFormat().format(propertyIds.filter((id) => allowed.has(id)).length)} of ${countProperties(propertyIds.length)}`;
+/** A group's count, against the whole group where the user can open only part of it: "3 of 12 properties". */
+function countGroup({ propertyIds, total }: ScopeGroup) {
+  return total === undefined ? countProperties(propertyIds.length) : `${new Intl.NumberFormat().format(propertyIds.length)} of ${countProperties(total)}`;
 }
 
 /**
- * Change Scope: search with the Filter button beside it, recent scopes, then Portfolios and Properties side by side, or
- * one at a time on phones, starting at `step`. Filter opens a table of the properties to narrow by criteria or pick by
- * hand; while a filter is on, the columns and results show only its properties (a portfolio with none of them stays,
- * disabled), a line under the search says so, and the result can be saved as a portfolio.
+ * The Properties Scope dialog, one view. Top to bottom: on phones the current scope and the way up; the Group field (the portfolio the
+ * scope is in) with the search after it; recent scopes; the criteria; the count with Select Properties; then a table of
+ * the group's properties the criteria and the search keep. A row opens its property as the scope and closes the dialog;
+ * in select mode each row has a checkbox to pick properties by hand. Choosing a group sets the scope and keeps the dialog
+ * open, so the criteria narrow within it. The criteria and picks are the filter on the scope. There are no saved
+ * portfolios: a person works within the groups their Admin defined and refines inside them.
  */
-function ScopeDialog({ open, step, fullScreen, groups, properties, value, recent, portfolios, filter, onFilterChange, onSavePortfolio, onUpdatePortfolio, onDeletePortfolio, here, up, onClose, onChoose }: ScopeDialogProps) {
+function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filter, onFilterChange, here, up, onClose, onChoose, onScope }: ScopeDialogProps) {
   const [query, setQuery] = useState('');
-  // The portfolio browsed in the Portfolios column: a group or saved portfolio, or null for all properties.
-  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
-  // On phones, whether the Properties column shows in place of the Portfolios column.
-  const [showProperties, setShowProperties] = useState(false);
-  // The filter view, and the saved portfolio it's editing (on a draft of its own) when it is.
-  const [filtering, setFiltering] = useState(false);
-  const [editing, setEditing] = useState<{ portfolio: ScopeGroup; draft: ScopeFilter } | null>(null);
-  const [naming, setNaming] = useState<{ title: string; initial: string; confirmLabel: string; confirm: (name: string) => void } | null>(null);
-  const [deleting, setDeleting] = useState<ScopeGroup | null>(null);
-  const [menu, setMenu] = useState<{ anchor: HTMLElement; portfolio: ScopeGroup } | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  // List or Cards, kept while the page is open.
+  const [view, setView] = useState<PropertiesView>('list');
+  // Without onFilterChange the criteria still narrow the table, on a filter of the dialog's own.
+  const [ownFilter, setOwnFilter] = useState<ScopeFilter>(emptyFilter);
   const titleId = useId();
 
-  const groupById = new Map([...groups, ...portfolios].map((group) => [group.id, group]));
-  const savedIds = new Set(portfolios.map((portfolio) => portfolio.id));
+  const groupById = new Map(groups.map((group) => [group.id, group]));
   const propertyById = new Map(properties.map((property) => [property.id, property]));
-  const openGroup = openGroupId ? groupById.get(openGroupId) : undefined;
-  const isCurrent = (scope: Scope) => sameScope(scope, value);
-  const scopeOf = (group: ScopeGroup): Scope => (savedIds.has(group.id) ? { level: 'saved', id: group.id } : { level: 'group', id: group.id });
 
-  // The filter the dialog browses with, and the properties it keeps (null while it's off).
-  const live = filter ?? emptyFilter;
-  const filterSetIds = onFilterChange && isFilterActive(live) ? filterSet(properties, live).map((property) => property.id) : null;
-  const allowed = filterSetIds ? new Set(filterSetIds) : null;
-  const kept = (property: ScopeProperty) => !allowed || allowed.has(property.id);
-  const noneKept = (group: { propertyIds: string[] }) => Boolean(allowed) && !group.propertyIds.some((id) => allowed!.has(id));
-  const columnProperties = (openGroup ? properties.filter((property) => openGroup.propertyIds.includes(property.id)) : properties).filter(kept);
+  // The group the scope is in: the group itself, or the one its property was chosen through.
+  const portfolioId = value.level === 'group' ? value.id : value.level === 'property' ? value.groupId : undefined;
+  const scopeGroup = portfolioId ? groupById.get(portfolioId) : undefined;
+  const scopeProperties = scopeGroup ? properties.filter((property) => scopeGroup.propertyIds.includes(property.id)) : properties;
 
-  // Open on the current scope (its group open, its property marked), at the chevron's level, browsing.
+  const live = onFilterChange ? (filter ?? emptyFilter) : ownFilter;
+  const setLive = onFilterChange ?? setOwnFilter;
+
+  // Open on the current scope, with the search empty and not selecting. Never in
+  // select mode on opening, even with properties picked; Select Properties shows the picks.
   const reset = () => {
     setQuery('');
-    const groupId = value.level === 'group' || value.level === 'saved' ? value.id : value.level === 'property' ? value.groupId : undefined;
-    setOpenGroupId(groupId && groupById.has(groupId) ? groupId : null);
-    setShowProperties(step === 'properties');
-    setFiltering(false);
-    setEditing(null);
+    setSelecting(false);
   };
-
-  const term = query.trim().toLowerCase();
-  const groupResults = term ? [...portfolios, ...groups].filter((group) => group.name.toLowerCase().includes(term)) : [];
-  // A property in several groups is one result per group, each showing its path.
-  const propertyResults = term
-    ? properties
-        .filter(kept)
-        .filter((property) => [property.name, property.address, property.city].some((text) => text?.toLowerCase().includes(term)))
-        .flatMap((property): { property: ScopeProperty; group?: ScopeGroup }[] => {
-          const memberOf = groups.filter((group) => group.propertyIds.includes(property.id));
-          return memberOf.length ? memberOf.map((group) => ({ property, group })) : [{ property }];
-        })
-    : [];
-  const resultCount = groupResults.length + propertyResults.length;
 
   const recentRows = recent
     .map((scope) => {
@@ -1058,167 +1384,66 @@ function ScopeDialog({ open, step, fullScreen, groups, properties, value, recent
     .filter((row) => row !== null)
     .slice(0, 5);
 
-  // Browsing a portfolio shows its properties and never changes scope.
-  const browse = (groupId: string | null) => {
-    setOpenGroupId(groupId);
-    setShowProperties(true);
-  };
-
-  const check = (scope: Scope) => isCurrent(scope) && <Icon name="check" />;
-
-  // Save the filter's set as a new portfolio under the name the user confirms; the filter clears, since the portfolio replaces it.
-  const takenNames = [...groups, ...portfolios].map((group) => group.name);
-  const startSave = (propertyIds: string[]) => {
-    if (!onSavePortfolio) return;
-    const set = properties.filter((property) => propertyIds.includes(property.id));
-    setNaming({
-      title: 'Save as Portfolio',
-      initial: suggestName(set, live, properties, takenNames),
-      confirmLabel: 'Save',
-      confirm: (name) => {
-        const id = onSavePortfolio(name, propertyIds);
-        onFilterChange?.(emptyFilter);
-        setNaming(null);
-        setFiltering(false);
-        setOpenGroupId(id);
-        setShowProperties(false);
-      },
-    });
-  };
-  const startEdit = (portfolio: ScopeGroup) => {
-    setEditing({ portfolio, draft: { ...emptyFilter, selected: portfolio.propertyIds } });
-    setFiltering(true);
-  };
-  const leaveFilter = () => {
-    setFiltering(false);
-    setEditing(null);
-  };
-
-  /**
-   * A portfolio row. The name selects that portfolio (all properties, one group or a saved portfolio) as the scope;
-   * the chevron, the row's secondary action, opens it to browse its properties. A plain list row, as the
-   * Properties column's and the results' are: the rows touch, as list items do (Rules → Accessibility), the browsed
-   * portfolio takes the selected fill and the current scope its check. While a filter is on, its count is what the
-   * filter keeps of it, and a portfolio the filter keeps none of is disabled, not hidden. A saved portfolio adds
-   * a More actions button before its chevron.
-   */
-  const portfolioRow = (scope: Scope, name: string, propertyIds: string[], groupId: string | null, saved?: ScopeGroup, total?: number) => {
-    const disabled = groupId !== null && noneKept({ propertyIds });
-    return (
-      <ListItem
-        key={groupId ?? 'all'}
-        disablePadding
-        // Two secondary actions need the room of two icon buttons beside the row's text.
-        sx={saved ? { '& > .MuiListItemButton-root': { pr: 12 } } : undefined}
-        secondaryAction={
-          <Stack direction="row">
-            {saved && (
-              <IconButton aria-label={`More Actions for ${name}`} aria-haspopup="menu" onClick={(event) => setMenu({ anchor: event.currentTarget, portfolio: saved })}>
-                <Icon name="more_horiz" />
-              </IconButton>
-            )}
-            <IconButton edge="end" disabled={disabled} aria-label={`Browse ${groupId ? name : 'all properties'}`} onClick={() => browse(groupId)}>
-              <Icon name="chevron_right" />
-            </IconButton>
-          </Stack>
-        }
-      >
-        <ListItemButton selected={openGroupId === groupId} disabled={disabled} onClick={() => onChoose(scope)} sx={{ borderRadius: 1 }}>
-          <ListItemIcon sx={{ minWidth: 36 }}>
-            <Icon name={saved ? levelIcon.saved : groupId ? levelIcon.group : levelIcon.portfolio} />
-          </ListItemIcon>
-          <ListItemText primary={name} secondary={countAgainst(propertyIds, allowed, total)} />
-          {check(scope)}
-        </ListItemButton>
-      </ListItem>
-    );
-  };
-
-  const groupsColumn = (
-    // The same inset as the Properties column's list; on wide screens, clear of the line before it.
-    <List aria-label="Portfolios" sx={{ p: 1, pr: fullScreen ? 1 : 2 }}>
-      {portfolioRow(
-        { level: 'portfolio' },
-        'All properties',
-        properties.map((property) => property.id),
-        null,
-      )}
-      {portfolios.length > 0 && <ListSubheader disableSticky>Your Portfolios</ListSubheader>}
-      {portfolios.map((portfolio) => portfolioRow({ level: 'saved', id: portfolio.id }, portfolio.name, portfolio.propertyIds, portfolio.id, portfolio))}
-      {portfolios.length > 0 && groups.length > 0 && <ListSubheader disableSticky>Company Portfolios</ListSubheader>}
-      {groups.map((group) => portfolioRow({ level: 'group', id: group.id }, group.name, group.propertyIds, group.id, undefined, group.total))}
-    </List>
-  );
-
-  const propertiesColumn = (
-    <Stack sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, px: 2, pt: 1, minHeight: 48 }}>
-        {fullScreen && (
-          <IconButton aria-label="Back to Portfolios" onClick={() => setShowProperties(false)} sx={{ ml: -1 }}>
-            <Icon name="chevron_left" />
-          </IconButton>
-        )}
-        <Typography variant="body2" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>
-          {openGroup ? `${openGroup.name} · ${countAgainst(openGroup.propertyIds, allowed, openGroup.total)}` : allowed ? `All properties · ${countAgainst(properties.map((property) => property.id), allowed)}` : `All ${countProperties(properties.length)}`}
-        </Typography>
-      </Stack>
-      <List aria-label={openGroup ? openGroup.name : 'All properties'} sx={{ p: 1 }}>
-        {columnProperties.length === 0 && (
-          <Typography variant="body2" color="textSecondary" sx={{ px: 2, py: 1 }}>
-            {allowed ? `None of ${openGroup ? `${openGroup.name}’s properties` : 'the properties'} match the filter.` : `${openGroup?.name} has no properties.`}
-          </Typography>
-        )}
-        {columnProperties.map((property) => {
-          const scope: Scope = { level: 'property', id: property.id, ...(openGroup && { groupId: openGroup.id }) };
-          return (
-            <ListItem key={property.id} disablePadding>
-              <ListItemButton selected={isCurrent(scope)} onClick={() => onChoose(scope)} sx={{ borderRadius: 1 }}>
-                <ListItemIcon sx={{ minWidth: 36 }}>
-                  <Icon name={levelIcon.property} />
-                </ListItemIcon>
-                <ListItemText primary={property.name} secondary={property.city} />
-                {/* A sold or inactive property says so after its name. */}
-                {property.inactive && <Chip variant="outlined" label="Inactive" sx={{ ml: 1 }} />}
-                {check(scope)}
-              </ListItemButton>
-            </ListItem>
-          );
-        })}
-      </List>
-    </Stack>
-  );
-
-  // While a filter is on, a line under the search says so in a filter's words, with the ways to save it, change it or clear it.
-  const filterLine = filterSetIds && (
-    <Stack direction="row" sx={{ alignItems: 'center', columnGap: 1, flexWrap: 'wrap' }}>
-      <Icon name="tune" color="action" />
-      <Typography role="status" variant="body2" sx={{ mr: 'auto' }}>
-        Filtered to {new Intl.NumberFormat().format(filterSetIds.length)} of {countProperties(properties.length)}
+  // A search that keeps nothing in a group may still find the property elsewhere: offer the whole portfolio.
+  const term = query.trim().toLowerCase();
+  const foundElsewhere =
+    scopeGroup && term && properties.some((property) => !scopeGroup.propertyIds.includes(property.id) && [property.name, property.address, property.city].some((text) => text?.toLowerCase().includes(term)));
+  const noMatch = foundElsewhere ? (
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+      <Typography variant="body2" color="textSecondary">
+        No property in {scopeGroup.name} matches “{query.trim()}”.
       </Typography>
-      <Stack direction="row" sx={{ flexWrap: 'wrap' }}>
-        {onSavePortfolio && (
-          <Button onClick={() => startSave(filterSetIds)} disabled={filterSetIds.length === 0}>
-            Save as Portfolio
-          </Button>
-        )}
-        <Button onClick={() => setFiltering(true)}>Edit</Button>
-        <Button onClick={() => onFilterChange?.(emptyFilter)}>Clear Filter</Button>
-      </Stack>
+      <Button onClick={() => onScope({ level: 'portfolio' })}>Search All Properties</Button>
+    </Stack>
+  ) : undefined;
+
+  const selectToggle = (
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+      <Button startIcon={<Icon name={selecting ? 'close' : 'checklist'} />} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
+        {selecting ? 'Stop Selecting' : 'Select Properties'}
+      </Button>
+      {/* The properties as a list or as cards. */}
+      <ToggleButtonGroup exclusive value={view} onChange={(_, next: PropertiesView | null) => next && setView(next)} aria-label="Properties view">
+        <ToggleButton value="list" aria-label="List">
+          <Icon name="format_list_bulleted" />
+        </ToggleButton>
+        <ToggleButton value="cards" aria-label="Cards">
+          <Icon name="grid_view" />
+        </ToggleButton>
+      </ToggleButtonGroup>
     </Stack>
   );
 
-  const browseView = (
-    <>
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="lg"
+      fullScreen={fullScreen}
+      aria-labelledby={titleId}
+      slotProps={{
+        transition: { onEnter: reset },
+        // Pinned near the top on wide screens and the viewport's height below that margin, so the table has room and
+        // the dialog doesn't jump as the rows change.
+        paper: {
+          sx: {
+            overscrollBehavior: 'contain',
+            ...(!fullScreen && { alignSelf: 'flex-start', mt: 10, height: (theme) => `calc(100dvh - ${theme.spacing(14)})` }),
+          },
+        },
+      }}
+    >
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 3 }}>
-        <Typography id={titleId} variant="h5" component="h2" sx={{ flex: 1 }}>
-          Change Scope
+        <Typography id={titleId} variant="h5" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
+          Properties Scope
         </Typography>
         <IconButton aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </IconButton>
       </Stack>
-      {/* On phones a compact header names the current scope, with its check as the columns mark it, and the level above
-          it as the first row, which goes up as the desktop crumb's close button does. */}
+      {/* On phones a compact header names the current scope, with its check, and the level above it as the first row,
+          which goes up as the header's back button does. */}
       {here && (
         <List aria-label="Current Scope" sx={{ px: 1, py: 0 }}>
           <ListItem sx={{ px: 2 }}>
@@ -1240,9 +1465,11 @@ function ScopeDialog({ open, step, fullScreen, groups, properties, value, recent
           )}
         </List>
       )}
-      {/* pt leaves room for the search field's floating label, which the scroll area would clip. */}
-      <Stack sx={{ px: 3, pt: 1, pb: 3, gap: 2, minHeight: 0, overflowY: 'auto' }}>
-        <Stack direction="row" sx={{ gap: 1 }}>
+      {/* pt leaves room for the fields' floating labels. On phones the whole body scrolls; on wide screens the table does. */}
+      <Stack sx={{ px: 3, pt: 1, gap: 2, minHeight: 0, flex: 1, overflowY: fullScreen ? 'auto' : undefined }}>
+        {/* The Group field before the search, one row from `sm`. */}
+        <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2 }}>
+          <GroupField groups={groups} selectedId={scopeGroup?.id ?? null} onChoose={(group) => onScope(group ? { level: 'group', id: group.id } : { level: 'portfolio' })} compact={fullScreen} />
           <TextField
             autoFocus
             fullWidth
@@ -1259,254 +1486,52 @@ function ScopeDialog({ open, step, fullScreen, groups, properties, value, recent
               },
             }}
           />
-          {onFilterChange && (
-            // As tall as the search field beside it, so the two read as one row.
-            <Button variant="outlined" startIcon={<Icon name="tune" />} aria-haspopup="dialog" onClick={() => setFiltering(true)} sx={{ flexShrink: 0, alignSelf: 'stretch' }}>
-              {filterSetIds ? `Filter · ${new Intl.NumberFormat().format(filterSetIds.length)}` : 'Filter'}
-            </Button>
-          )}
         </Stack>
-        {filterLine}
-        {term ? (
-          <Box>
-            <Typography role="status" variant="body2" color="textSecondary" sx={{ px: 2, pb: 1 }}>
-              {resultCount === 0 ? `No group or property matches “${query.trim()}”.` : new Intl.PluralRules().select(resultCount) === 'one' ? '1 result' : `${new Intl.NumberFormat().format(resultCount)} results`}
+        {recentRows.length > 0 && (
+          <Stack direction="row" component="section" aria-label="Recent" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="body2" color="textSecondary">
+              Recent
             </Typography>
-            <List aria-label="Results" sx={{ p: 0 }}>
-              {groupResults.map((group) => {
-                const scope = scopeOf(group);
-                return (
-                  <ListItem key={`group:${group.id}`} disablePadding>
-                    <ListItemButton selected={isCurrent(scope)} disabled={noneKept(group)} onClick={() => onChoose(scope)} sx={{ borderRadius: 1 }}>
-                      <ListItemIcon sx={{ minWidth: 36 }}>
-                        <Icon name={levelIcon[scope.level]} />
-                      </ListItemIcon>
-                      <ListItemText primary={group.name} secondary={countAgainst(group.propertyIds, allowed, group.total)} />
-                      {check(scope)}
-                    </ListItemButton>
-                  </ListItem>
-                );
-              })}
-              {propertyResults.map(({ property, group }) => {
-                const scope: Scope = { level: 'property', id: property.id, ...(group && { groupId: group.id }) };
-                return (
-                  <ListItem key={`property:${property.id}:${group?.id ?? ''}`} disablePadding>
-                    <ListItemButton selected={isCurrent(scope)} onClick={() => onChoose(scope)} sx={{ borderRadius: 1 }}>
-                      <ListItemIcon sx={{ minWidth: 36 }}>
-                        <Icon name={levelIcon.property} />
-                      </ListItemIcon>
-                      <ListItemText primary={property.name} secondary={[group?.name, property.address ?? property.city].filter(Boolean).join(' · ')} />
-                      {/* A sold or inactive property says so after its name. */}
-                      {property.inactive && <Chip variant="outlined" label="Inactive" sx={{ ml: 1 }} />}
-                      {check(scope)}
-                    </ListItemButton>
-                  </ListItem>
-                );
-              })}
-            </List>
-          </Box>
-        ) : (
-          <>
-            {recentRows.length > 0 && (
-              <Stack direction="row" component="section" aria-label="Recent" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography variant="body2" color="textSecondary">
-                  Recent
-                </Typography>
-                {recentRows.map(({ scope, name }) => (
-                  <Chip
-                    key={`${scope.level}:${scope.level === 'portfolio' ? '' : scope.id}`}
-                    variant="outlined"
-                    icon={<Icon name={levelIcon[scope.level]} />}
-                    label={name}
-                    onClick={() => onChoose(scope)}
-                  />
-                ))}
-              </Stack>
-            )}
-            {fullScreen ? (
-              showProperties ? (
-                propertiesColumn
-              ) : (
-                groupsColumn
-              )
-            ) : (
-              // No outer frame: the portfolio rows carry their own, so only the line between the columns stays.
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
-                <Box sx={{ borderRight: 1, borderColor: 'divider' }}>{groupsColumn}</Box>
-                {propertiesColumn}
-              </Box>
-            )}
-          </>
+            {recentRows.map(({ scope, name }) => (
+              <Chip
+                key={`${scope.level}:${scope.level === 'portfolio' ? '' : scope.id}`}
+                variant="outlined"
+                icon={<Icon name={levelIcon[scope.level]} />}
+                label={name}
+                onClick={() => onChoose(scope)}
+              />
+            ))}
+          </Stack>
         )}
-      </Stack>
-    </>
-  );
-
-  // The filter view edits the live filter, or a saved portfolio's draft while editing one.
-  const filterValue = editing ? editing.draft : live;
-  const setFilterValue = (next: ScopeFilter) => (editing ? setEditing({ ...editing, draft: next }) : onFilterChange?.(next));
-  const filterResult = filterSet(properties, filterValue).map((property) => property.id);
-  const filterView = (
-    <>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1 }}>
-        <IconButton aria-label={editing ? 'Cancel and Go Back' : 'Back to Browsing'} onClick={leaveFilter}>
-          <Icon name="chevron_left" />
-        </IconButton>
-        <Typography id={titleId} variant="h5" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
-          {editing ? `Edit ${editing.portfolio.name}` : 'Filter Properties'}
-        </Typography>
-        <IconButton aria-label="Close" onClick={onClose}>
-          <Icon name="close" />
-        </IconButton>
-      </Stack>
-      {/* pt leaves room for the fields' floating labels. */}
-      <Stack sx={{ px: 3, pt: 1, minHeight: 0, flex: 1 }}>
-        <ScopeFilterView properties={properties} value={filterValue} onChange={setFilterValue} compact={fullScreen} />
+        <ScopeFilterView
+          properties={scopeProperties}
+          value={live}
+          onChange={setLive}
+          compact={fullScreen}
+          query={query}
+          selecting={selecting}
+          countAction={selectToggle}
+          onOpen={(property) => onChoose({ level: 'property', id: property.id, ...(scopeGroup && { groupId: scopeGroup.id }) })}
+          currentId={value.level === 'property' ? value.id : undefined}
+          noMatch={noMatch}
+          view={view}
+        />
       </Stack>
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1, px: 3, py: 2, flexWrap: 'wrap', borderTop: 1, borderColor: 'divider' }}>
         {/* On phones the count takes its own line, above the buttons. */}
         <Typography variant="body2" color="textSecondary" sx={{ mr: 'auto', flexBasis: { xs: '100%', sm: 'auto' }, fontVariantNumeric: 'tabular-nums' }}>
-          {filterSummary(properties, filterValue)}
+          {isFilterActive(live) ? filterSummary(scopeProperties, live) : scopeGroup ? `${scopeGroup.name} · ${countProperties(scopeGroup.propertyIds.length)}` : `All ${countProperties(properties.length)}`}
         </Typography>
         <Stack direction="row" sx={{ ml: 'auto', gap: 1 }}>
-          {editing ? (
-            <>
-              <Button onClick={leaveFilter}>Cancel</Button>
-              <Button
-                variant="contained"
-                disabled={filterResult.length === 0}
-                onClick={() => {
-                  onUpdatePortfolio?.(editing.portfolio.id, { propertyIds: filterResult });
-                  setOpenGroupId(editing.portfolio.id);
-                  leaveFilter();
-                }}
-              >
-                Save Changes
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => onFilterChange?.(emptyFilter)} disabled={!isFilterActive(live)}>
-                Clear
-              </Button>
-              {onSavePortfolio && (
-                <Button onClick={() => startSave(filterResult)} disabled={!isFilterActive(live) || filterResult.length === 0}>
-                  Save as Portfolio
-                </Button>
-              )}
-              <Button variant="contained" onClick={leaveFilter}>
-                Done
-              </Button>
-            </>
-          )}
+          <Button onClick={() => setLive(emptyFilter)} disabled={!isFilterActive(live)}>
+            Clear
+          </Button>
+          {/* Large, a one-off: the dialog's one way out with the count the scope and filter leave ("View 12 Properties"). */}
+          <Button size="large" variant="contained" onClick={onClose} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            View {doneCount(isFilterActive(live) ? filterSet(scopeProperties, live).length : scopeProperties.length)}
+          </Button>
         </Stack>
       </Stack>
-    </>
-  );
-
-  return (
-    <>
-      <Dialog
-        open={open}
-        onClose={onClose}
-        fullWidth
-        maxWidth={filtering ? 'lg' : 'md'}
-        fullScreen={fullScreen}
-        aria-labelledby={titleId}
-        slotProps={{
-          transition: { onEnter: reset },
-          // Pinned near the top on wide screens, so it doesn't jump as the results change. Its height is capped to the
-          // viewport below that margin and MUI's own 32px below it, with a floor so a short list doesn't collapse the
-          // columns, which scroll inside it. The filter view takes the whole height, so its table has room.
-          paper: {
-            sx: {
-              overscrollBehavior: 'contain',
-              ...(!fullScreen && {
-                alignSelf: 'flex-start',
-                mt: 10,
-                maxHeight: (theme) => `calc(100dvh - ${theme.spacing(14)})`,
-                minHeight: (theme) => `min(${theme.spacing(60)}, calc(100dvh - ${theme.spacing(14)}))`,
-                ...(filtering && { height: (theme) => `calc(100dvh - ${theme.spacing(14)})` }),
-              }),
-            },
-          },
-        }}
-      >
-        {filtering ? filterView : browseView}
-      </Dialog>
-      <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}>
-        <MenuItem
-          onClick={() => {
-            if (menu) startEdit(menu.portfolio);
-            setMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <Icon name="edit" />
-          </ListItemIcon>
-          Edit Properties
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            const portfolio = menu?.portfolio;
-            setMenu(null);
-            if (portfolio)
-              setNaming({
-                title: 'Rename Portfolio',
-                initial: portfolio.name,
-                confirmLabel: 'Rename',
-                confirm: (name) => {
-                  onUpdatePortfolio?.(portfolio.id, { name });
-                  setNaming(null);
-                },
-              });
-          }}
-        >
-          <ListItemIcon>
-            <Icon name="edit_square" />
-          </ListItemIcon>
-          Rename
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setDeleting(menu?.portfolio ?? null);
-            setMenu(null);
-          }}
-        >
-          <ListItemIcon>
-            <Icon name="delete" />
-          </ListItemIcon>
-          Delete
-        </MenuItem>
-      </Menu>
-      <NameDialog
-        open={Boolean(naming)}
-        title={naming?.title ?? ''}
-        initial={naming?.initial ?? ''}
-        confirmLabel={naming?.confirmLabel ?? 'Save'}
-        onCancel={() => setNaming(null)}
-        onConfirm={(name) => naming?.confirm(name)}
-      />
-      <Dialog open={Boolean(deleting)} onClose={() => setDeleting(null)} maxWidth="xs" fullWidth aria-labelledby={`${titleId}-delete`}>
-        <DialogTitle id={`${titleId}-delete`}>Delete {deleting?.name}?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>It leaves Your Portfolios. Its properties stay where they are.</DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)}>Cancel</Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => {
-              if (deleting) onDeletePortfolio?.(deleting.id);
-              if (deleting && openGroupId === deleting.id) setOpenGroupId(null);
-              setDeleting(null);
-            }}
-          >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </>
+    </Dialog>
   );
 }

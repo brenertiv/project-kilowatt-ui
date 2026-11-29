@@ -1,19 +1,28 @@
 import CardContent from '@mui/material/CardContent';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { ComparisonBars } from 'src/components/ComparisonBars';
 import { inCard } from 'src/stories/decorators';
 
+/** Stands in for opening a property's detail; the Ranked story's play function checks it. */
+const openProperty = fn();
+
+/** Synthetic properties and their use, out of order. */
+const use: [string, number | undefined][] = [
+  ['Cedar Annex', 18_200], ['Harbor Point', 96_400], ['Lakeside Commons', 61_250], ['Maple Court', undefined], ['Northwind Tower', 142_800], ['Pine Court', 9_450],
+  ['Ridgeline Plaza', 74_100], ['Riverside Lofts', 33_700], ['Elm Street Labs', 52_300], ['Summit House', 27_900], ['Orchard Yard', 12_600], ['Granite Works', 45_500],
+];
+
 /**
- * Kilowatt's `ComparisonBars`: a few figures as labelled bars, the one that is the point in the first series color and
- * its baseline in `chart.neutral`. Each story shows it in a `Card`, under `CardContent`, as it ships.
+ * Kilowatt's `ComparisonBars`: figures as labelled bars, one against a neutral baseline or a total's items ranked
+ * largest first. Each story shows it in a `Card`, under `CardContent`, as it ships.
  */
 const meta = {
   title: 'Charts/Comparison bars',
   component: ComparisonBars,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Box', 'Stack', 'Typography'] },
+  parameters: { muiComponents: ['Box', 'Button', 'ButtonBase', 'Stack', 'Tooltip', 'Typography'] },
   decorators: [
     (Story) => (
       <CardContent sx={{ pt: 0 }}>
@@ -55,5 +64,27 @@ export const NoData: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('No data')).toBeVisible();
+  },
+};
+
+/** `ranked`: a total's items, largest first, each with its share; ten show before Show All, and a row with `onOpen` is a button. */
+export const Ranked: Story = {
+  parameters: { card: { title: 'Electricity Use by Property' } },
+  args: {
+    label: 'Electricity use by property, June 2026, largest first',
+    ranked: true,
+    rows: use.map(([label, value]) => ({ label, value, onOpen: () => openProperty(label), openLabel: `View June details for ${label}` })),
+  },
+  play: async ({ canvas, userEvent }) => {
+    openProperty.mockClear();
+    const rows = canvas.getAllByRole('listitem');
+    await expect(rows).toHaveLength(10);
+    await expect(rows[0]).toHaveTextContent('Northwind Tower');
+    await userEvent.click(canvas.getByRole('button', { name: /^Harbor Point: 96,400 kWh · 17%/ }));
+    await expect(openProperty).toHaveBeenCalledWith('Harbor Point');
+    await userEvent.click(canvas.getByRole('button', { name: 'Show All 12' }));
+    const listed = canvas.getAllByRole('listitem');
+    await expect(listed).toHaveLength(12);
+    await expect(listed[11]).toHaveTextContent('Maple Court');
   },
 };

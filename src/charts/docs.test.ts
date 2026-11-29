@@ -33,6 +33,8 @@ const charts: ChartName[] = [
   'ParetoChart',
   'BubbleChart',
   'StripPlot',
+  'FunnelChart',
+  'MirrorChart',
 ];
 
 /** The body of one `## heading` section. */

@@ -1,0 +1,65 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as TooltipStories from './Tooltip.stories';
+
+<Meta
+  of={TooltipStories}
+  summary="MUI's Tooltip for a short label or fact about the thing under the pointer or focus, kept inside the scrolling area of what it describes."
+/>
+
+# Tooltip
+
+A tooltip says a little about the thing under the pointer or keyboard focus: an icon button's name, the full text of a truncated label, the exact value behind a mark. Kilowatt uses MUI's `Tooltip` from `@mui/material` (Material UI v9) with no wrapper. Props are MUI's: see the [Tooltip API](https://mui.com/material-ui/api/tooltip/).
+
+<Canvas of={TooltipStories.Basic} />
+
+## When to use
+
+- Use it to name an icon-only control, or for a short fact about a mark.
+- For text that's cut off, use `TruncatedText`, which brings its own.
+- For anything a person acts on, or more than a sentence, use a `Popover` or a `Dialog`; a figure's explanation opens from the figure (`SourceFigure`).
+
+## Usage
+
+```tsx
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import { Icon } from 'src/icons';
+
+<Tooltip title="Refresh Readings">
+  <IconButton aria-label="Refresh Readings">
+    <Icon name="refresh" />
+  </IconButton>
+</Tooltip>;
+```
+
+## States
+
+- **At an edge:** the tooltip shifts or flips to stay inside the scrolling area of its anchor, 8px in from its edge.
+- **Covered:** while its anchor is under a sticky header, scrolled out of its container or off screen, the tooltip hides; it shows again when the anchor does.
+
+<Canvas of={TooltipStories.AtAnEdge} />
+
+## Do and don't
+
+- Do start the tooltip of something that opens with a verb: “View March details”.
+- Don't put a control, or the only copy of something a person needs, in a tooltip.
+- Do wrap a disabled control in a `span`, so the tooltip still gets the pointer.
+- Don't pass `slotProps.popper.modifiers` of your own; it replaces the ones that keep the tooltip in place.
+
+## MUI departures
+
+- `tooltip-boundary`: a tooltip stays inside its anchor's clipping parents, 8px in, instead of only inside the viewport, and hides while its anchor is covered or scrolled out of view.
+
+Theme-wide departures (the type scale, the theme radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- MUI opens it on hover and keyboard focus, closes it on Escape, and names the anchor with it unless `describeChild` makes it a description.
+- Give an icon-only control an `aria-label` as well, so its name doesn't depend on the tooltip.
+
+## Related
+
+- `TruncatedText` for text that may be cut off.
+- `SourceFigure` for a figure's explanation.
+
+<Stories includePrimary={false} />

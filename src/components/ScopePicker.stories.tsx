@@ -21,27 +21,28 @@ const properties: ScopeProperty[] = [
   { id: 'lebanon-dc', name: 'Lebanon Distribution Center', city: 'Lebanon, TN', address: '1000 Darrell Waltrip Drive' },
 ];
 
-/** Three groups; Harbor Point and 120 Broadway sit in two of them. */
+/** Three groups, the East Region with two sub-groups; Harbor Point and 120 Broadway sit in two groups. */
 const groups: ScopeGroup[] = [
   { id: 'west', name: 'West Region', propertyIds: ['highpoint-1', 'highpoint-2', 'mesa-commons', 'harbor-point'] },
   { id: 'east', name: 'East Region', propertyIds: ['120-broadway', '350-park', '55-water', 'lebanon-dc'] },
+  { id: 'east-offices', name: 'East Offices', parentId: 'east', propertyIds: ['120-broadway', '350-park', '55-water'] },
+  { id: 'east-industrial', name: 'East Industrial', parentId: 'east', propertyIds: ['lebanon-dc'] },
   { id: 'fund-2', name: 'Fund II', propertyIds: ['harbor-point', '120-broadway'] },
 ];
 
 /** Made-up properties with what the filter narrows by. Pine Court has no floor area on record. */
 const filterProperties: ScopeProperty[] = [
-  { id: 'harbor-tower', name: 'Harbor Tower', city: 'Austin, TX', state: 'TX', type: 'Office', area: 120000 },
-  { id: 'elm-plaza', name: 'Elm Plaza', city: 'Austin, TX', state: 'TX', type: 'Office', area: 40000 },
-  { id: 'dallas-yard', name: 'Dallas Yard', city: 'Dallas, TX', state: 'TX', type: 'Industrial', area: 300000 },
-  { id: 'lake-works', name: 'Lake Works', city: 'Columbus, OH', state: 'OH', type: 'Retail', area: 60000 },
+  { id: 'harbor-tower', name: 'Harbor Tower', city: 'Austin, TX', state: 'TX', type: 'Office', area: 120000, managementCompany: 'Crestline', image: highpoint1 },
+  { id: 'elm-plaza', name: 'Elm Plaza', city: 'Austin, TX', state: 'TX', type: 'Office', area: 40000, managementCompany: 'Oakmont' },
+  { id: 'dallas-yard', name: 'Dallas Yard', city: 'Dallas, TX', state: 'TX', type: 'Industrial', area: 300000, managementCompany: 'Crestline' },
+  { id: 'lake-works', name: 'Lake Works', city: 'Columbus, OH', state: 'OH', type: 'Retail', area: 60000, managementCompany: 'Oakmont' },
   { id: 'pine-court', name: 'Pine Court', city: 'Denver, CO', state: 'CO', type: 'Industrial' },
-  { id: 'bay-point', name: 'Bay Point', city: 'Miami, FL', state: 'FL', type: 'Retail', area: 50000 },
+  { id: 'bay-point', name: 'Bay Point', city: 'Miami, FL', state: 'FL', type: 'Retail', area: 50000, managementCompany: 'Crestline' },
 ];
 const filterGroups: ScopeGroup[] = [
   { id: 'south', name: 'South Region', propertyIds: ['harbor-tower', 'elm-plaza', 'dallas-yard', 'bay-point'] },
   { id: 'north', name: 'North Region', propertyIds: ['lake-works', 'pine-court'] },
 ];
-const savedPortfolio: ScopeGroup = { id: 'saved-1', name: 'Austin offices', propertyIds: ['harbor-tower', 'elm-plaza'] };
 
 /** A user who can open two of Canal District's nine properties and all of Ridgeline's. Foundry Lofts was sold. */
 const partProperties: ScopeProperty[] = [
@@ -64,61 +65,61 @@ function InHeaderOf({ width, children }: { width: number; children: ReactNode })
   );
 }
 
-/** Holds the scope, the filter and the saved portfolios in state, as an app would: the filter for the browser session, the portfolios per user and Company. */
-function FilterableScopePicker({ initialFilter = emptyFilter, initialPortfolios = [], onChange }: { initialFilter?: ScopeFilter; initialPortfolios?: ScopeGroup[]; onChange?: (scope: Scope) => void }) {
-  const [value, setValue] = useState<Scope>({ level: 'portfolio' });
+/** Holds the scope and the filter in state, as an app would, with the filter's row under the header in AppShell's `headerBelow`. */
+function FilterableScopePicker({ initialScope = { level: 'portfolio' }, initialFilter = emptyFilter, row = true }: { initialScope?: Scope; initialFilter?: ScopeFilter; row?: boolean }) {
+  const [value, setValue] = useState<Scope>(initialScope);
   const [filter, setFilter] = useState(initialFilter);
-  const [portfolios, setPortfolios] = useState(initialPortfolios);
+  const [filterBar, setFilterBar] = useState<HTMLElement | null>(null);
   return (
-    <ScopePicker
-      groups={filterGroups}
-      properties={filterProperties}
-      value={value}
-      onChange={(scope) => {
-        setValue(scope);
-        onChange?.(scope);
-      }}
-      portfolios={portfolios}
-      filter={filter}
-      onFilterChange={setFilter}
-      onSavePortfolio={(name, propertyIds) => {
-        const id = `saved-${portfolios.length + 2}`;
-        setPortfolios([{ id, name, propertyIds }, ...portfolios]);
-        return id;
-      }}
-      onUpdatePortfolio={(id, patch) => setPortfolios(portfolios.map((portfolio) => (portfolio.id === id ? { ...portfolio, ...patch } : portfolio)))}
-      onDeletePortfolio={(id) => {
-        setPortfolios(portfolios.filter((portfolio) => portfolio.id !== id));
-        // Deleting the portfolio in scope goes up to all properties.
-        if (value.level === 'saved' && value.id === id) setValue({ level: 'portfolio' });
-      }}
-    />
+    <>
+      <Box sx={{ display: 'flex', pb: 1 }}>
+        <ScopePicker
+          groups={filterGroups}
+          properties={filterProperties}
+          value={value}
+          onChange={setValue}
+          filter={filter}
+          onFilterChange={setFilter}
+          {...(row && { filterBar })}
+        />
+      </Box>
+      {row && <Box ref={setFilterBar} />}
+    </>
   );
 }
 
+/** Opens Properties Scope from the scope button, once it has faded in. */
+async function openScope(canvas: ReturnType<typeof within>, userEvent: { click: (element: Element) => Promise<void> }) {
+  await userEvent.click(canvas.getByRole('button', { name: /Change Scope$/ }));
+  const dialog = await screen.findByRole('dialog', { name: 'Properties Scope' });
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
+}
+
 /**
- * Kilowatt's `ScopePicker`: the global scope as breadcrumbs of split buttons for AppShell's
- * `headerStart`, and the Change Scope dialog its chevron opens. Each story holds the scope in state,
- * so choosing one updates the crumbs.
+ * Kilowatt's `ScopePicker`: the global scope as one button for AppShell's `headerStart`, and the Properties Scope
+ * dialog it opens. Each story holds the scope in state, so choosing one updates the button.
  */
 const meta = {
   title: 'Navigation/ScopePicker',
   component: ScopePicker,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Breadcrumbs', 'Divider', 'Button', 'IconButton', 'Avatar', 'Dialog', 'TextField', 'List', 'ListItemButton', 'Chip', 'Tooltip', 'Autocomplete', 'Select', 'Table', 'Checkbox', 'Menu', 'MenuItem'] },
+  parameters: { muiComponents: ['Button', 'IconButton', 'Avatar', 'Dialog', 'TextField', 'List', 'ListItemButton', 'Chip', 'Tooltip', 'Autocomplete', 'Select', 'Table', 'Checkbox', 'Menu', 'MenuItem', 'Popover', 'Card', 'CardActionArea', 'ToggleButton', 'ToggleButtonGroup'] },
   args: { groups, properties, value: { level: 'portfolio' }, onChange: () => {} },
   render: function Render(args) {
     const [value, setValue] = useState<Scope>(args.value);
     return (
-      <ScopePicker
-        {...args}
-        value={value}
-        onChange={(scope) => {
-          setValue(scope);
-          args.onChange(scope);
-        }}
-      />
+      <Box sx={{ display: 'flex' }}>
+        <ScopePicker
+          {...args}
+          value={value}
+          onChange={(scope) => {
+            setValue(scope);
+            args.onChange(scope);
+          }}
+        />
+      </Box>
     );
   },
 } satisfies Meta<typeof ScopePicker>;
@@ -126,130 +127,122 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The whole portfolio: “All properties”. The chevron opens Change Scope, on the current scope. */
+/** The whole portfolio: “All properties”. The button opens Properties Scope, on the search. */
 export const Portfolio: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
+    const dialog = await openScope(canvas, userEvent);
     await expect(within(dialog).getByRole('textbox', { name: 'Search by name, address or city' })).toHaveFocus();
   },
 };
 
-/** One group: “Portfolio” above its name. Click the name or the chevron to change scope. */
+/** One group: its name over “Group”. */
 export const Group: Story = {
   args: { value: { level: 'group', id: 'west' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Portfolio West Region. Change Scope' })).toHaveTextContent('West RegionGroup');
+  },
 };
 
-/** One property: its crumb, on the highest surface with the building's photo, after its portfolio's. The close button goes back to the portfolio. */
+/** One property: a back button to the portfolio it was chosen through, then its photo, name and address. */
 export const Property: Story = {
   args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' }, onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Back to West Region' }));
     await expect(args.onChange).toHaveBeenCalledWith({ level: 'group', id: 'west' });
-    await expect(canvas.getByRole('button', { name: /^Portfolio West Region/ })).toHaveAttribute('aria-current', 'location');
-  },
-};
-
-/** At group scope the close button goes back to all properties; at all properties there's none. */
-export const UpToAllProperties: Story = {
-  name: 'Up to all properties',
-  args: { value: { level: 'group', id: 'west' }, onChange: fn() },
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Back to all properties' }));
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'portfolio' });
     await expect(canvas.queryByRole('button', { name: /^Back to/ })).toBeNull();
   },
 };
 
-/** A property reached without a group (a deep link, a recent scope) sits under All properties, never a guessed group. */
+/** A property reached without a group (a deep link, a recent scope) goes back to All properties, never a guessed group. */
 export const PropertyWithoutGroup: Story = {
   name: 'Property without a group',
   args: { value: { level: 'property', id: 'harbor-point' } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: /^Portfolio All properties/ })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Back to all properties' })).toBeVisible();
   },
 };
 
-/** The property's chevron opens on its portfolio's properties, to move to a neighbouring property. */
-export const ChangeProperty: Story = {
-  args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' }, onChange: fn() },
+/** Choosing a group sets the scope and keeps the dialog open, so the criteria narrow within it. A group with sub-groups opens them in a second column. */
+export const ChooseGroup: Story = {
+  name: 'Choose a group',
+  args: { onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Property' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(within(dialog).getByRole('list', { name: 'West Region' })).getByRole('button', { name: /Highpoint 2/ }));
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Group/ }));
+    const list = await screen.findByRole('list', { name: 'Groups' });
+    await userEvent.hover(within(list).getByRole('button', { name: /^East Region/ }));
+    const subs = await screen.findByRole('list', { name: 'East Region' });
+    await userEvent.click(within(subs).getByRole('button', { name: /^East Offices/ }));
+    await expect(args.onChange).toHaveBeenCalledWith({ level: 'group', id: 'east-offices' });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'View 3 Properties' })).toBeVisible());
+  },
+};
+
+/** A row opens its property as the scope, through the group the scope is in, and closes the dialog. */
+export const ChooseProperty: Story = {
+  name: 'Choose a property',
+  args: { value: { level: 'group', id: 'west' }, onChange: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('row', { name: /Highpoint 2/ }));
     await expect(args.onChange).toHaveBeenCalledWith({ level: 'property', id: 'highpoint-2', groupId: 'west' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },
 };
 
-/** At property scope, the group's crumb is a way up: its name sets the group as the scope. */
-export const UpToGroup: Story = {
-  name: 'Up to the group',
-  args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' }, onChange: fn() },
+/** The properties as cards, each its square photo over its name, place and area; List goes back to the table. */
+export const Cards: Story = {
+  args: { groups: filterGroups, properties: filterProperties, onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^Portfolio West Region/ }));
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'group', id: 'west' });
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cards' }));
+    const cards = within(dialog).getByRole('list', { name: '6 properties' });
+    await expect(within(cards).getAllByRole('listitem')).toHaveLength(6);
+    await userEvent.click(within(cards).getByRole('button', { name: /Harbor Tower/ }));
+    await expect(args.onChange).toHaveBeenCalledWith({ level: 'property', id: 'harbor-tower' });
   },
 };
 
-/** Browse, then choose: a portfolio's chevron lists its properties without changing scope; a property is chosen at once. */
-export const Browse: Story = {
-  args: { onChange: fn() },
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Browse East Region' }));
-    await expect(args.onChange).not.toHaveBeenCalled();
-    await userEvent.click(within(within(dialog).getByRole('list', { name: 'East Region' })).getByRole('button', { name: /350 Park Avenue/ }));
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'property', id: '350-park', groupId: 'east' });
-  },
-};
-
-/** A whole portfolio in one click: a portfolio row's name selects it, as a crumb's name does. */
-export const ChoosePortfolio: Story = {
-  name: 'Choose a portfolio',
-  args: { onChange: fn() },
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(within(dialog).getByRole('list', { name: 'Portfolios' })).getByRole('button', { name: /^Fund II/ }));
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'group', id: 'fund-2' });
-  },
-};
-
-/** Search by name, address or city. A property in two groups is one result per group, each with its path. */
+/** Search by name, address or city, within the group the scope is in. */
 export const Search: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Harbor');
-    await expect(within(dialog).getByRole('status')).toHaveTextContent('2 results');
-    const results = within(dialog).getByRole('list', { name: 'Results' });
-    await expect(within(results).getByRole('button', { name: /West Region/ })).toBeInTheDocument();
-    await expect(within(results).getByRole('button', { name: /Fund II/ })).toBeInTheDocument();
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Search/ }), 'Highpoint');
+    await expect(within(dialog).getByRole('status')).toHaveTextContent('Narrowed to 2 of 8 properties');
   },
 };
 
-/** No match says so in words, and offers nothing to choose until the search changes. */
+/** No match in a group says so, and offers the whole portfolio when the property is there. */
+export const FoundElsewhere: Story = {
+  name: 'Found elsewhere',
+  args: { value: { level: 'group', id: 'west' }, onChange: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Search/ }), 'Lebanon');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Search All Properties' }));
+    await expect(args.onChange).toHaveBeenCalledWith({ level: 'portfolio' });
+    await expect(await within(dialog).findByRole('row', { name: /Lebanon Distribution Center/ })).toBeInTheDocument();
+  },
+};
+
+/** No match anywhere says so in words. */
 export const NoResults: Story = {
   name: 'No results',
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.type(within(dialog).getByRole('textbox'), 'Boston');
-    await expect(within(dialog).getByRole('status')).toHaveTextContent('No group or property matches “Boston”.');
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Search/ }), 'Boston');
+    await expect(within(dialog).getByText('No property matches “Boston”.')).toBeInTheDocument();
   },
 };
 
-/** Recent scopes, newest first, above the columns: one click back to where the user just was. */
+/** Recent scopes, newest first: one click back to where the user just was. */
 export const Recent: Story = {
   args: {
     value: { level: 'group', id: 'west' },
     recent: [{ level: 'property', id: 'harbor-point', groupId: 'fund-2' }, { level: 'group', id: 'east' }],
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
+    const dialog = await openScope(canvas, userEvent);
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Harbor Point' })).toBeVisible());
   },
 };
@@ -264,19 +257,17 @@ export const SingleProperty: Story = {
   },
 };
 
-/** The S key, pressed on its own outside a text field, opens Change Scope at the scope's level; `shortcut` changes the key or turns it off. */
+/** The S key, pressed on its own outside a text field, opens Properties Scope; `shortcut` changes the key or turns it off. */
 export const Shortcut: Story = {
   args: { value: { level: 'group', id: 'west' } },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ userEvent }) => {
     await userEvent.keyboard('s');
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await waitFor(() => expect(within(dialog).getByRole('list', { name: 'Portfolios' })).toBeVisible());
+    const dialog = await screen.findByRole('dialog', { name: 'Properties Scope' });
     // Inside the dialog's search field the key types, and doesn't open a second dialog.
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search by name, address or city' }), 's');
     await expect(screen.getAllByRole('dialog')).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await expect(canvas.getByRole('button', { name: /^Portfolio West Region/ })).toBeVisible();
   },
 };
 
@@ -317,39 +308,33 @@ export const LockedWithMenu: Story = {
   },
 };
 
-/** `total` on a group the user can open only part of: its row, the Properties column's header and search read “2 of 9 properties”. The row still chooses the group, narrowed to their properties. */
+/** `total` on a group the user can open only part of: its row in the Group list reads “2 of 9 properties”. The row still chooses the group, narrowed to their properties. */
 export const PartlyAccessibleGroup: Story = {
   name: 'Partly accessible group',
   args: { groups: partGroups, properties: partProperties },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    const portfolios = within(dialog).getByRole('list', { name: 'Portfolios' });
-    await expect(within(portfolios).getByRole('button', { name: /^Canal District/ })).toHaveTextContent('2 of 9 properties');
-    await expect(within(portfolios).getByRole('button', { name: /^Ridgeline/ })).toHaveTextContent('1 property');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Browse Canal District' }));
-    // The dialog may still be fading in.
-    await waitFor(() => expect(within(dialog).getByText('Canal District · 2 of 9 properties')).toBeVisible());
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Group/ }));
+    const list = await screen.findByRole('list', { name: 'Groups' });
+    await expect(within(list).getByRole('button', { name: /^Canal District/ })).toHaveTextContent('2 of 9 properties');
+    await expect(within(list).getByRole('button', { name: /^Ridgeline/ })).toHaveTextContent('1 property');
   },
 };
 
-/** `inactive` on a sold or inactive property: an outlined Inactive chip after its name in the Properties column and in search. It is listed and chosen like any other, never greyed. */
+/** `inactive` on a sold or inactive property: an outlined Inactive chip after its name. It is listed and chosen like any other, never greyed. */
 export const InactiveProperty: Story = {
   name: 'Inactive property',
   args: { groups: partGroups, properties: partProperties, onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Browse Canal District' }));
-    const row = within(within(dialog).getByRole('list', { name: 'Canal District' })).getByRole('button', { name: /Foundry Lofts/ });
+    const dialog = await openScope(canvas, userEvent);
+    const row = within(dialog).getByRole('row', { name: /Foundry Lofts/ });
     await expect(row).toHaveTextContent('Inactive');
-    await expect(row).toBeEnabled();
     await userEvent.click(row);
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'property', id: 'foundry-lofts', groupId: 'canal' });
+    await expect(args.onChange).toHaveBeenCalledWith({ level: 'property', id: 'foundry-lofts' });
   },
 };
 
-/** `trigger="button"` for a form that asks for properties: one outlined button across the form's width, as tall as the text field beside it. It opens Change Scope. */
+/** `trigger="button"` for a form that asks for properties: one outlined button across the form's width, as tall as the text field beside it. It opens the same dialog. */
 export const FormButton: Story = {
   name: 'Form button',
   args: { trigger: 'button', value: { level: 'group', id: 'east' }, shortcut: false },
@@ -366,121 +351,60 @@ export const FormButton: Story = {
     const button = canvas.getByRole('button', { name: 'Portfolio East Region. Change Scope' });
     await expect(button.getBoundingClientRect().height).toBe(canvas.getByRole('textbox', { name: 'Report Name' }).closest('.MuiInputBase-root')!.getBoundingClientRect().height);
     await userEvent.click(button);
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(within(dialog).getByRole('list', { name: 'Portfolios' })).getByRole('button', { name: /^Fund II/ }));
-    await expect(await canvas.findByRole('button', { name: 'Portfolio Fund II. Change Scope' })).toBeVisible();
+    await expect(await screen.findByRole('dialog', { name: 'Properties Scope' })).toBeInTheDocument();
   },
 };
 
-/** `onFilterChange` adds a Filter button beside the search: a table of properties, narrowed by location, type and area or picked by hand. Choosing Done goes back to browsing with the filter on. */
+/** The filter narrows the scope above a property: the criteria and picks keep some of its properties, and the footer's button counts them. */
 export const Filter: Story = {
   render: () => <FilterableScopePicker />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    let dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Filter' }));
-    dialog = await screen.findByRole('dialog', { name: 'Filter Properties' });
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Select Properties' }));
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Harbor Tower' }));
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Elm Plaza' }));
-    await waitFor(() => expect(within(dialog).getByText('2 picked')).toBeVisible());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Filter · 2' })).toBeVisible());
-    await expect(within(dialog).getByRole('status')).toHaveTextContent('Filtered to 2 of 6 properties');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'View 2 Properties' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const scope = canvas.getByRole('button', { name: /Change Scope$/ });
+    await waitFor(() => expect(scope).toHaveFocus());
+    await expect(canvas.getByRole('region', { name: 'Property Filters' })).toHaveTextContent('2 of 6');
+    // The button clips its focus ripple, but axe reads the whole circle as covering the row below it.
+    scope.blur();
+    await waitFor(() => expect(scope.querySelector('.MuiTouchRipple-child')).toBeNull());
   },
 };
 
-/** A filter narrows what the navigator shows and never sets the scope: a portfolio with none of its properties stays listed, disabled, and counts read “2 of 4 properties”. */
-export const Filtered: Story = {
-  render: () => <FilterableScopePicker initialFilter={{ ...emptyFilter, types: ['Office'] }} />,
+/** `filterBar` puts an active filter in a row under the header: the count, one chip per kind (never per value), each removed alone, and Clear all. */
+export const FilterRow: Story = {
+  name: 'Filter row',
+  render: () => <FilterableScopePicker initialFilter={{ ...emptyFilter, states: ['TX'], types: ['Office', 'Industrial'], managers: ['Crestline'] }} />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    const column = within(dialog).getByRole('list', { name: 'Portfolios' });
-    await expect(within(column).getByRole('button', { name: /^South Region/ })).toHaveTextContent('2 of 4 properties');
-    await expect(within(column).getByRole('button', { name: /^North Region/ })).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Clear Filter' }));
-    await waitFor(() => expect(within(column).getByRole('button', { name: /^North Region/ })).not.toHaveAttribute('aria-disabled'));
+    const row = await canvas.findByRole('region', { name: 'Property Filters' });
+    await expect(row).toHaveTextContent('2 of 6');
+    await userEvent.click(within(row).getByLabelText('Remove Management: Crestline'));
+    await expect(row).toHaveTextContent('3 of 6');
+    await userEvent.click(within(row).getByRole('button', { name: 'Clear all' }));
+    await waitFor(() => expect(canvas.queryByRole('region', { name: 'Property Filters' })).toBeNull());
   },
 };
 
-/** A filter saves as a portfolio of the user's own, under a suggested name that says what its properties share. The dialog then browses it. */
-export const SaveAsPortfolio: Story = {
-  name: 'Save as portfolio',
-  render: () => <FilterableScopePicker initialFilter={{ ...emptyFilter, cities: ['Austin, TX'] }} />,
+/** Without `filterBar`, the filter is one chip after the button; its name counts what it keeps, and its delete clears it. */
+export const FilterChip: Story = {
+  name: 'Filter chip',
+  render: () => <FilterableScopePicker row={false} initialFilter={{ ...emptyFilter, types: ['Office'] }} />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save as Portfolio' }));
-    const naming = await screen.findByRole('dialog', { name: 'Save as Portfolio' });
-    const name = within(naming).getByRole('textbox', { name: 'Name' });
-    await expect(name).toHaveValue('Office properties in Austin, TX');
-    await waitFor(() => expect(name).toHaveFocus());
-    await userEvent.click(within(naming).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save as Portfolio' })).toBeNull());
-    const saved = await within(dialog).findByRole('list', { name: 'Office properties in Austin, TX' });
-    await waitFor(() => expect(saved).toBeVisible());
+    await expect(canvas.getByRole('button', { name: 'Filtered to Office, 2 of 6 properties. Edit Filters' })).toBeVisible();
+    await userEvent.click(canvas.getByLabelText('Clear Filters'));
+    await waitFor(() => expect(canvas.queryByText(/2 of 6/)).toBeNull());
   },
 };
 
-/** Your Portfolios lead the Portfolios column and choose like a group, in the same crumb; More Actions has Edit Properties, Rename and Delete. */
-export const SavedPortfolios: Story = {
-  name: 'Saved portfolios',
-  args: { onChange: fn() },
-  render: (args) => <FilterableScopePicker initialPortfolios={[savedPortfolio]} onChange={args.onChange} />,
-  play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await waitFor(() => expect(within(dialog).getByText('Your Portfolios')).toBeVisible());
-    await expect(within(dialog).getByText('Company Portfolios')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'More Actions for Austin offices' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
-    const naming = await screen.findByRole('dialog', { name: 'Rename Portfolio' });
-    await userEvent.click(within(naming).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rename Portfolio' })).toBeNull());
-    await userEvent.click(await within(dialog).findByRole('button', { name: /^Austin offices/ }));
-    await expect(args.onChange).toHaveBeenCalledWith({ level: 'saved', id: 'saved-1' });
-    await expect(await canvas.findByRole('button', { name: /^Portfolio Austin offices/ })).toBeVisible();
-  },
-};
-
-/** Delete asks first, and says what stays. */
-export const DeletePortfolio: Story = {
-  name: 'Delete a portfolio',
-  render: () => <FilterableScopePicker initialPortfolios={[savedPortfolio]} />,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Change Portfolio' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'More Actions for Austin offices' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Delete Austin offices?' });
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(within(dialog).queryByText('Your Portfolios')).toBeNull());
-  },
-};
-
-/** On phones the scope is one button, for AppShell's header, naming the current level. It opens Change Scope at that level; the dialog fills the screen and shows one column at a time. */
+/** On phones the button fills the header; the dialog fills the screen under the current scope and a row that goes up a level. */
 export const Phone: Story = {
-  globals: { viewport: { value: 'phone', isRotated: false } },
-  args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' } },
-  play: async ({ canvas, userEvent }) => {
-    await expect(canvas.queryByRole('navigation', { name: 'Scope' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Property Highpoint 1, in West Region. Change Scope' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    await waitFor(() => expect(within(dialog).getByRole('list', { name: 'West Region' })).toBeVisible());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Back to Portfolios' }));
-    await waitFor(() => expect(within(dialog).getByRole('list', { name: 'Portfolios' })).toBeVisible());
-  },
-};
-
-/** On phones a compact header in the dialog names the current scope, and its Back row goes up a level, as the desktop crumb's close button does. */
-export const PhoneBack: Story = {
-  name: 'Phone back row',
   globals: { viewport: { value: 'phone', isRotated: false } },
   args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' }, onChange: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /Change Scope$/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
+    const dialog = await openScope(canvas, userEvent);
     const current = within(dialog).getByRole('list', { name: 'Current Scope' });
     await waitFor(() => expect(within(current).getByText('Property in West Region')).toBeVisible());
     await userEvent.click(within(current).getByRole('button', { name: 'Back to West Region' }));
@@ -488,30 +412,16 @@ export const PhoneBack: Story = {
   },
 };
 
-/** A narrow header: the names truncate with an ellipsis, the portfolio's first, never below about six characters. The tooltip then leads with the full name. */
-export const Narrow: Story = {
-  args: {
-    value: { level: 'property', id: 'lebanon-dc', groupId: 'east' },
-  },
-  render: function Render(args) {
-    const [value, setValue] = useState<Scope>(args.value);
-    return (
-      <Box sx={{ width: 340 }}>
-        <ScopePicker {...args} value={value} onChange={setValue} />
-      </Box>
-    );
-  },
-  play: async ({ canvas, userEvent }) => {
-    const name = canvas.getByText('Lebanon Distribution Center');
-    await waitFor(() => expect(name.scrollWidth).toBeGreaterThan(name.clientWidth));
-    await userEvent.hover(canvas.getByRole('button', { name: /^Property Lebanon/ }));
-    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Lebanon Distribution Center. Change Property');
-  },
+/** On phones the filter's chips scroll sideways in their row. */
+export const PhoneFilterRow: Story = {
+  name: 'Phone filter row',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: () => <FilterableScopePicker initialFilter={{ ...emptyFilter, states: ['TX'], types: ['Office', 'Industrial'], managers: ['Crestline'] }} />,
 };
 
-/** Where the header's start is narrower than two crumbs need (372px), the scope is one button that opens Change Scope; a cut-off name shows in full in its tooltip. */
+/** A narrow header: the name truncates with an ellipsis, and its tooltip shows it in full. */
 export const NarrowHeader: Story = {
-  args: { value: { level: 'property', id: 'lebanon-dc', groupId: 'east' }, onChange: fn() },
+  args: { value: { level: 'property', id: 'lebanon-dc', groupId: 'east' } },
   render: function Render(args) {
     const [value, setValue] = useState<Scope>(args.value);
     return (
@@ -521,17 +431,10 @@ export const NarrowHeader: Story = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.queryByRole('navigation', { name: 'Scope' })).toBeNull();
-    const button = canvas.getByRole('button', { name: 'Property Lebanon Distribution Center, in East Region. Change Scope' });
     const name = canvas.getByText('Lebanon Distribution Center');
     await waitFor(() => expect(name.scrollWidth).toBeGreaterThan(name.clientWidth));
-    await userEvent.hover(button);
+    await userEvent.hover(canvas.getByRole('button', { name: 'Property Lebanon Distribution Center, in East Region. Change Scope' }));
     await expect(await screen.findByRole('tooltip')).toHaveTextContent('Property Lebanon Distribution Center');
-    await userEvent.click(button);
-    const dialog = await screen.findByRole('dialog', { name: 'Change Scope' });
-    // The dialog's first row goes up a level, as the crumbs' close button would.
-    // Waits for the dialog's enter transition, as the other dialog stories do.
-    await waitFor(() => expect(within(within(dialog).getByRole('list', { name: 'Current Scope' })).getByRole('button', { name: 'Back to East Region' })).toBeVisible());
   },
 };
 

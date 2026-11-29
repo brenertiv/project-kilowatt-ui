@@ -45,7 +45,7 @@ function Row({ kind, count }: { kind: CardKind; count: number }) {
   const grid = useCardGrid();
   const spans = grid.spans(kind, count);
   return (
-    <Grid container spacing={2} aria-label={`${count} ${kind} cards`} role="list">
+    <Grid container spacing={1} aria-label={`${count} ${kind} cards`} role="list">
       {spans.map((span, i) => (
         <Grid key={i} size={span} role="listitem" data-span={span}>
           {kind === 'chart' ? <ChartCard title={titles[i % titles.length]} /> : <FigureCard title={titles[i % titles.length]} value={(i + 1) * 1240} unit={units[i % units.length]} />}
@@ -137,7 +137,7 @@ export const MainAndSide: Story = {
   render: function Render() {
     const grid = useCardGrid();
     return (
-      <Grid container spacing={2}>
+      <Grid container spacing={1}>
         <Grid size={grid.main}>
           <ChartCard title="Energy Use by Property" />
         </Grid>

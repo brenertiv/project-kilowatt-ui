@@ -60,3 +60,18 @@ export function clickPlot(figure: HTMLElement, across: number, down = 0.5) {
 export function hasPlot(figure: HTMLElement): boolean {
   return (xyChartIn(figure)?.plotContainer.width() ?? 0) > 0;
 }
+
+/**
+ * Rests the pointer on a place in the plot, given as fractions from its left and top edges, so the chart's cursor follows it.
+ *
+ * @param figure - The chart's `figure`.
+ * @param across - How far across the plot, `0` (left) to `1` (right).
+ * @param down - How far down the plot, `0` (top) to `1` (bottom). Default `0.5`.
+ */
+export function hoverPlot(figure: HTMLElement, across: number, down = 0.5) {
+  const chart = xyChartIn(figure);
+  const plot = chart?.plotContainer;
+  const cursor = chart?.get('cursor');
+  if (!plot || !cursor || !plot.width()) throw new Error('The chart has no plot or cursor yet.');
+  cursor.handleMove(plot.toGlobal({ x: plot.width() * across, y: plot.height() * down }));
+}

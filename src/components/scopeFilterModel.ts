@@ -1,6 +1,6 @@
 /**
- * The Change scope dialog's filter, as pure functions: which properties a filter keeps, and the name it suggests
- * when the result is saved as a portfolio. `ScopePicker` draws it.
+ * The Properties Scope dialog's filter, as pure functions: which properties a filter keeps, and the filter in words.
+ * `ScopePicker` draws it.
  */
 import type { ScopeProperty } from './ScopePicker';
 
@@ -15,6 +15,8 @@ export type ScopeFilter = {
   cities: string[];
   /** Property types (`Office`). */
   types: string[];
+  /** Management companies, as properties carry them. Optional so a filter stored before it still reads. */
+  managers?: string[];
   /** Floor area bounds in ft², either left open. */
   minArea?: number;
   maxArea?: number;
@@ -22,10 +24,10 @@ export type ScopeFilter = {
   selected: string[];
 };
 
-export const emptyFilter: ScopeFilter = { states: [], cities: [], types: [], selected: [] };
+export const emptyFilter: ScopeFilter = { states: [], cities: [], types: [], managers: [], selected: [] };
 
 export const hasCriteria = (filter: ScopeFilter) =>
-  filter.states.length > 0 || filter.cities.length > 0 || filter.types.length > 0 || filter.minArea !== undefined || filter.maxArea !== undefined;
+  filter.states.length > 0 || filter.cities.length > 0 || filter.types.length > 0 || (filter.managers?.length ?? 0) > 0 || filter.minArea !== undefined || filter.maxArea !== undefined;
 
 /** Whether the filter narrows anything: criteria set or properties picked. */
 export const isFilterActive = (filter: ScopeFilter) => hasCriteria(filter) || filter.selected.length > 0;
@@ -38,7 +40,8 @@ const inArea = (property: ScopeProperty, filter: Pick<ScopeFilter, 'minArea' | '
 export function matchesCriteria(property: ScopeProperty, filter: ScopeFilter) {
   const located = filter.states.length + filter.cities.length === 0 || (property.state !== undefined && filter.states.includes(property.state)) || (property.city !== undefined && filter.cities.includes(property.city));
   const typed = filter.types.length === 0 || (property.type !== undefined && filter.types.includes(property.type));
-  return located && typed && inArea(property, filter);
+  const managed = !filter.managers?.length || (property.managementCompany !== undefined && filter.managers.includes(property.managementCompany));
+  return located && typed && managed && inArea(property, filter);
 }
 
 /** The filter's set: the picked properties when there are any, else every property the criteria keep, in portfolio order. */
@@ -54,42 +57,48 @@ const number = (value: number) => new Intl.NumberFormat().format(value);
 /** An area with its unit, a non-breaking space between them (Rules › Content and layout). */
 export const formatArea = (value: number) => `${number(value)} ft²`;
 
-const distinct = (values: (string | undefined)[]) => [...new Set(values.filter((value): value is string => value !== undefined))];
-const joinTwo = (values: string[]) => values.join(' and ');
+/**
+ * What a filter holds, in words, for the chip after the scope button: each
+ * criterion's values (one value by name, more as a count: "3 states"), an area bound, and properties picked by hand.
+ */
+export function describeFilter(filter: ScopeFilter): string[] {
+  const parts: string[] = [];
+  const named = (values: string[], plural: string) => {
+    if (values.length === 1) parts.push(values[0]);
+    else if (values.length > 1) parts.push(`${number(values.length)} ${plural}`);
+  };
+  if (filter.selected.length > 0) parts.push(`${number(filter.selected.length)} picked`);
+  named(filter.states, 'states');
+  named(filter.cities, 'cities');
+  named(filter.types, 'types');
+  named(filter.managers ?? [], 'management companies');
+  const { minArea, maxArea } = filter;
+  if (minArea !== undefined && maxArea !== undefined) parts.push(`${number(minArea)}–${formatArea(maxArea)}`);
+  else if (minArea !== undefined) parts.push(`at least ${formatArea(minArea)}`);
+  else if (maxArea !== undefined) parts.push(`up to ${formatArea(maxArea)}`);
+  return parts;
+}
+
+/** One removable chip in the filter row: a filter kind, what it holds, and the filter without it. */
+export type FilterChip = { key: string; label: string; clear: ScopeFilter };
 
 /**
- * The name Save as portfolio suggests, built from what the saved properties share, not from the criteria, since
- * properties picked by hand can sit outside them. Up to three parts, each only where it narrows the portfolio:
- * their type ("Office properties", "Office and retail properties"), their place ("in Austin, TX", "in TX and OH") and,
- * when an area bound is set and every one meets it, their area ("at least 50,000 ft²"; the bounds include their value). With nothing distinctive it names
- * the first property and a count ("Harbor Tower and 4 others"). A name already taken gets a number ("… 2").
+ * The filter as one chip per kind, never one per value, in the order the filter view
+ * lists them: "State: TX", "Type: 2", "Area: at least 50,000 ft²", and the properties picked by hand as "Picked: 5".
+ * Each chip's `clear` is the filter with that kind emptied, so its delete removes that kind alone.
  */
-export function suggestName(set: ScopeProperty[], filter: ScopeFilter, all: ScopeProperty[], taken: string[]) {
-  if (set.length === 0) return '';
-  const parts: string[] = [];
-
-  const types = distinct(set.map((property) => property.type));
-  const typeNarrows = types.length <= 2 && set.every((property) => property.type !== undefined) && distinct(all.map((property) => property.type)).length > types.length;
-  const typePart = typeNarrows ? `${joinTwo(types.map((type, i) => (i === 0 ? type : type.toLowerCase())))} properties` : undefined;
-
-  const cities = distinct(set.map((property) => property.city));
-  const states = distinct(set.map((property) => property.state));
-  const allCities = distinct(all.map((property) => property.city));
-  const allStates = distinct(all.map((property) => property.state));
-  if (cities.length === 1 && allCities.length > 1 && set.every((property) => property.city !== undefined)) parts.push(`in ${cities[0]}`);
-  else if (states.length <= 2 && allStates.length > states.length && set.every((property) => property.state !== undefined)) parts.push(`in ${joinTwo(states)}`);
-
-  const { minArea, maxArea } = filter;
-  if ((minArea !== undefined || maxArea !== undefined) && set.every((property) => inArea(property, filter))) {
-    parts.push(minArea !== undefined && maxArea !== undefined ? `${number(minArea)}–${formatArea(maxArea)}` : minArea !== undefined ? `at least ${formatArea(minArea)}` : `up to ${formatArea(maxArea!)}`);
-  }
-
-  let name: string;
-  if (typePart || parts.length > 0) name = [typePart ?? 'Properties', ...parts].join(' ');
-  else if (set.length === 1) name = set[0].name;
-  else name = `${set[0].name} and ${number(set.length - 1)} ${set.length === 2 ? 'other' : 'others'}`;
-
-  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
-  if (!used.has(name.toLowerCase())) return name;
-  for (let n = 2; ; n++) if (!used.has(`${name} ${n}`.toLowerCase())) return `${name} ${n}`;
+export function filterChips(filter: ScopeFilter): FilterChip[] {
+  const chips: FilterChip[] = [];
+  const kind = (key: string, label: string, values: string[], clear: Partial<ScopeFilter>) => {
+    if (values.length === 0) return;
+    chips.push({ key, label: `${label}: ${values.length === 1 ? values[0] : number(values.length)}`, clear: { ...filter, ...clear } });
+  };
+  kind('states', 'State', filter.states, { states: [] });
+  kind('cities', 'City', filter.cities, { cities: [] });
+  kind('types', 'Type', filter.types, { types: [] });
+  kind('managers', 'Management', filter.managers ?? [], { managers: [] });
+  const area = describeFilter({ ...emptyFilter, minArea: filter.minArea, maxArea: filter.maxArea })[0];
+  if (area) chips.push({ key: 'area', label: `Area: ${area}`, clear: { ...filter, minArea: undefined, maxArea: undefined } });
+  if (filter.selected.length > 0) chips.push({ key: 'selected', label: `Picked: ${number(filter.selected.length)}`, clear: { ...filter, selected: [] } });
+  return chips;
 }

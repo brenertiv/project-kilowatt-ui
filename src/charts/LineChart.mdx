@@ -59,7 +59,7 @@ import { scoreBands } from 'src/charts/meanings';
 // A target or benchmark: a dashed line labeled with its name and full value.
 <LineChart data={readings} series={series} unit="kWh" references={[{ value: 1100, label: 'Daily target' }]} summary="…" />
 
-// A stretch of time: a band in action.hover, named inside at the top right.
+// A named stretch of time: a band behind the gridlines, named inside at the top right.
 <LineChart data={readings} series={series} unit="kWh" ranges={[{ from: Date.UTC(2026, 8, 14), to: Date.UTC(2026, 8, 18), label: 'High night load' }]} summary="…" />
 
 // Measured, then projected: one line, dashed from the first projected month.
@@ -85,14 +85,16 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - **Aligned with content.** A chart under a `CardContent` (a headline number): its default 16px inset lines it up with the content above.
 - **Two units.** A measure on the left axis and what it's read against on the right (`right`, `rightUnit`), each axis labeled with its unit. Draw the context line `neutral`.
 - **Target.** A goal or benchmark the line is read against: `references`, a dashed line in `text.secondary` labeled with its name and full value inside the plot. Set `labelBelow` on a reference whose label would cover the data just above its line.
-- **Time ranges.** A stretch of time the line is read in, such as the window a finding is about: `ranges`, a band in `action.hover` behind the lines (Rules → Charts), named inside at the top right in `text.secondary`. A name wider than its band runs left over the plot.
+- **Time ranges.** A stretch of time the line is read in, such as the window a finding is about: `ranges`, a named span behind the gridlines (`action.selected` in light, `background.level1` in dark; Rules → Charts), named inside at the top right in `text.secondary`. A name wider than its band runs left over the plot.
 - **Projected.** One line measured up to a date and projected after it: `projectedFrom` continues the line dashed in its own hue, and the tooltip says "projected". For a stretch that's provisional rather than projected, set `projectedNote` to what the tooltip should say instead.
 - **Still being billed.** On a chart by month (`interval="month"`), `stillBilling` names the trailing months with bills for fewer than nine in ten of the properties in scope (`isStillBilling` from `src/charts/stillBilling` holds the rule), each by its timestamp with its count: `{ month: Date.UTC(2026, 9, 1), billed: 9, properties: 18 }`. Every line that isn't `neutral` runs dashed in its own hue from the last month billed in full, a marker on such a month is hollow, its tooltip adds "Still being billed: 9 of 18 properties", and the same line sits under the chart, naming each month when there are several. Leave a month out once it passes nine in ten, and it draws solid.
 - **Missing period.** A period with no value breaks the line, never a zero and never a line across it. With `onMissingClick`, a click on that period's place in the plot calls the handler with its row (the row is in `data` with its date and no series field), and the pointer is a hand there, so a page can open what explains the gap. Keep the handler stable (`useCallback`), since the chart is rebuilt when it changes; with several lines, a period counts as missing only when none of them has a value in it.
+- **Open a period.** With `onPeriodClick`, a click anywhere on a period's place in the plot hands its row back, whether or not it has a value, and the pointer is a hand over the plot, so a page can open the period (a month's details). It covers the periods `onMissingClick` would, so give one or the other.
+- **Follow the pointer.** `onHover` is called with the row of the period under the pointer as it moves, and with none when it leaves, so a page can show that period's figures beside the chart.
 - **Score bands.** A score colored by status, band by band (`bands`, usually `scoreBands`), with the band named in the tooltip; `markers: 'last'` marks the latest reading. A chart colored by status has no other colored line. Set `max={100}` for a score or a percentage, so the axis always runs to the ceiling.
 - **Pathways.** Scenarios years ahead against a pathway (`interval="year"`): each scenario in a series color, the pathway `neutral`. Keep to one neutral line, so the legend tells every line apart. Rows can also be a `quarter` apart.
 
-`dashed` marks a variant of another line, such as the previous period; it keeps the hue rather than taking a new color. `markers: 'all'` marks every point of sparse data, where each point is a reading.
+`dashed` marks a variant of another line, such as the previous period; it keeps the hue rather than taking a new color. `markers: 'all'` marks every point of sparse data, where each point is a reading: a monthly line of usage or its cost always takes it, so every month with a value shows.
 
 ## Do and don't
 
@@ -102,6 +104,8 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - Don't leave the summary generic ("Energy use chart"); it's what screen readers say for the whole chart.
 - Do draw the context line `neutral` when one line is the point.
 - Don't give a baseline its own series color; two colored lines read as equals.
+- Do give `onPeriodClick`, `onMissingClick` and what `onHover` shows a second way through that isn't the pointer: a control, or the same periods in a table.
+- Don't make a click or a hover on the canvas the only way to a period; a keyboard can't reach it.
 - Do give a line a `slot` when it stands for a product meaning, so electricity is the same color on every chart.
 - Don't set a color in chart code or add a palette color for a meaning; map the meaning to a slot.
 - Do use `rightUnit` for a second unit, and draw the line that's context `neutral`.

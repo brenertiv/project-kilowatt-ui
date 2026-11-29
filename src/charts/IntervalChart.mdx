@@ -62,6 +62,7 @@ Over the plot, swipe up or down with two fingers on a trackpad (or pinch, or tur
 - **Average.** A rate (demand in kW) averaged over each group. Zoomed out, a year reads as a weekday-and-weekend comb on a seasonal curve; zoomed in, a week shows its daily profile.
 - **Peak.** `aggregate="high"`: each group's highest reading, so the peaks that set demand charges survive zooming out. The tooltip says "daily peak".
 - **Target.** `target`: a dashed reference line, with the readings past it highlighted, after amCharts' [horizontal target demo](https://www.amcharts.com/demos/line-chart-with-horizontal-target/). The line is `chart.neutral` where it's within the target and takes its hue, filled to the target, where it's past it (Rules → Charts → Highlight, don't rainbow), and the tooltip says "over target". Pair a limit with `aggregate="high"`, so zooming out keeps every day that went over; an average can hide them.
+- **Highlights.** `highlights`: stretches of unusual readings, each shaded behind the line in `warning` from its `start` to its `end` (exclusive), with its `label` as the tooltip. A highlight is status, so it takes an intent; name the stretches in `summary` too.
 - **Total.** `aggregate="sum"`: an amount (energy in kWh) added up over each group, so a point is the hour's, day's, week's or month's total, and the axis rescales as you zoom. The tooltip says "daily total".
 
 Lines take `chart.series` in order, or a `slot`, or `neutral`, like a line chart's; the scrollbar previews the first line. Compare at most a few lines: dense readings overlap quickly.
@@ -76,6 +77,8 @@ Lines take `chart.series` in order, or a `slot`, or `neutral`, like a line chart
 - Don't leave the summary generic ("Demand chart"); it's what screen readers say for the whole chart.
 - Do pair a demand limit with `aggregate="high"`, so the days over it still show when the chart groups by day or week.
 - Don't give a chart with a `target` a second colored line; highlight one line against its target.
+- Do say each highlight in `summary` and, where there are several, in a list beside the chart.
+- Don't leave the shading to say it alone; its tooltip is pointer only.
 - Do use a line chart when every point fits; zooming is only worth it when it doesn't.
 - Don't make a chart taller than it needs to be; over the plot the wheel zooms the chart, so a tall one leaves less of the page to scroll from.
 

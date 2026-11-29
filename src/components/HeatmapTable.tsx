@@ -38,6 +38,10 @@ export type HeatmapTableCell = {
   value?: number;
   /** The cell's full statement, for its tooltip: `350 Park Avenue, Jan 2026: 41,200 kWh, +12.3% on Jan 2025`. Default: the row, the column and the formatted value, or "No data". */
   detail?: string;
+  /** What the cell opens when it's activated (a month's details): its value becomes a button, underlined as a figure that opens its explanation is (`SourceFigure`). Default none. */
+  onOpen?: () => void;
+  /** What opening the cell does, starting with a verb, in the button's accessible name and the tooltip: `View March 2026 details`. Default: "Open". */
+  openLabel?: string;
 };
 
 export type HeatmapTableProps = {
@@ -249,9 +253,35 @@ export function HeatmapTable({
                   const detail =
                     cell?.detail ?? `${row.label}, ${column}: ${value === undefined ? missing : write(value)}`;
                   return (
-                    <Tooltip key={column} title={detail}>
+                    <Tooltip key={column} title={cell?.onOpen && cell.openLabel ? `${cell.openLabel}. ${detail}` : detail}>
                       <TableCell align="right" sx={{ px: 1, ...(value === undefined ? {} : overlay(value)) }}>
-                        {value === undefined ? dash : write(value)}
+                        {cell?.onOpen ? (
+                          <Link
+                            component="button"
+                            type="button"
+                            color="inherit"
+                            onClick={cell.onOpen}
+                            aria-label={`${cell.openLabel ?? 'Open'}: ${detail}`}
+                            // The padding makes a 24px hit area, the smallest (Rules → Accessibility), and the margin takes it back from the row.
+                            sx={{
+                              font: 'inherit',
+                              py: 0.25,
+                              my: -0.25,
+                              minWidth: (theme) => theme.spacing(3),
+                              textAlign: 'inherit',
+                              textDecorationLine: 'underline',
+                              textDecorationColor: (theme) => (theme.vars ?? theme).palette.border.level2,
+                              textDecorationThickness: '1px',
+                              textUnderlineOffset: '0.18em',
+                            }}
+                          >
+                            {value === undefined ? dash : write(value)}
+                          </Link>
+                        ) : value === undefined ? (
+                          dash
+                        ) : (
+                          write(value)
+                        )}
                       </TableCell>
                     </Tooltip>
                   );

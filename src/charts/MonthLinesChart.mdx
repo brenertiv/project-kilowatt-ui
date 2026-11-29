@@ -46,6 +46,7 @@ Pass twelve rows, January first, with a field per year; leave a field out of a m
 - **Several years**: the lines take the series colors in order, with a legend under the plot.
 - **One year**: one line in the first series color, no legend.
 - **Missing month**: a month with no data has no dot and breaks its year's line. With `onMissingClick`, a click on the place of a month that no year has a value for calls the handler with its row (`{ month: 'Mar' }`), and the pointer is a hand there, so a page can open what explains the gap. Keep the handler stable (`useCallback`).
+- **Open a month**: with `onPeriodClick`, a click anywhere on a month's place in the plot calls the handler with its row, whether or not it has a value, and the pointer is a hand over the plot, so a page can open the month. It covers the months `onMissingClick` would, so give one or the other.
 - **Still being billed**: `stillBilling` names the newest year's trailing months with bills for fewer than nine in ten of the properties in scope (`isStillBilling` from `src/charts/stillBilling` holds the rule), each with its count: `{ month: 'Oct', billed: 11, properties: 18 }`. The last line runs dashed into such a month in its own hue, the month's dot is hollow, its tooltip adds "Still being billed: 11 of 18 properties", and the same line sits under the chart. Leave a month out once it passes nine in ten, and it draws solid.
 
 <Canvas of={MonthLinesChartStories.OneYear} />
@@ -58,7 +59,7 @@ Pass twelve rows, January first, with a field per year; leave a field out of a m
 - Don't leave a month still being billed solid, or mark it with a ≈ sign or a lighter color; a partial month then reads as a drop.
 - Do leave a month out where there's no data.
 - Don't fill a missing month with 0; the line breaks there instead.
-- Do give `onMissingClick` a second way through that isn't the pointer, such as the same months in a table.
+- Do give `onPeriodClick` and `onMissingClick` a second way through that isn't the pointer, such as the same months in a table.
 - Do keep to six years at most.
 - Don't add a seventh color; past six years, show a table.
 

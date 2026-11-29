@@ -242,15 +242,17 @@ export function MonthBars({
 export type MonthBarsLegendProps = {
   /** Drops the row's padding, for a toolbar or a caption beside a grid. Default `false`: 16px of padding, for the row under a table. */
   inline?: boolean;
+  /** The states the key names, for a page that draws only some of them; they keep the legend's own order. Default: all eight. */
+  states?: MonthState[];
 };
 
 /**
- * The key for `MonthBars`: every state's drawing, named, for the row under a table of month bars or beside a grid of them.
+ * The key for `MonthBars`: every state's drawing, or the `states` given, named, for the row under a table of month bars or beside a grid of them.
  *
  * @summary The legend for MonthBars: each state's drawing with its name.
  * @import import { MonthBarsLegend } from 'src/components/MonthBars';
  */
-export function MonthBarsLegend({ inline = false }: MonthBarsLegendProps) {
+export function MonthBarsLegend({ inline = false, states }: MonthBarsLegendProps) {
   return (
     <Box
       component="ul"
@@ -265,7 +267,7 @@ export function MonthBarsLegend({ inline = false }: MonthBarsLegendProps) {
         p: inline ? 0 : 2,
       }}
     >
-      {stateLabels.map(([state, label]) => (
+      {stateLabels.filter(([state]) => !states || states.includes(state)).map(([state, label]) => (
         <Box component="li" key={state} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
           <Box
             aria-hidden

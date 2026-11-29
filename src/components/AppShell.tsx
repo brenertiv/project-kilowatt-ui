@@ -41,7 +41,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useColorScheme, useTheme } from '@mui/material/styles';
-import { useContentWidth } from './contentWidth';
+import { useContentUp, useContentWidth } from './contentWidth';
 import { PageScrollProvider, useElementHeight } from './pageScroll';
 import { Icon, type IconName } from '../icons';
 
@@ -89,12 +89,14 @@ export type AppShellItemAction = {
 export type AppShellPanelGroup = {
   /** Identifies the part. */
   id: string;
-  /** The part's name, in Title Case, on a button that collapses and expands its rows: "Reports". */
-  label: string;
+  /** The part's name, in Title Case, on a button that collapses and expands its rows: "Reports". Default none: its rows have no label and always show, set off from the part before by the panel's `dividers`. */
+  label?: string;
   /** The part's pages, in order. A part with none keeps its label, so its `add` button stays. */
   items: AppShellPanelItem[];
   /** A plus at the label's end for adding to the part, named by `label` ("New Report"): shown on hover, on focus, and always on a touch screen. Left out of the phone menu, so put the same action in the page too. Default none: no button. */
   add?: { label: string; onClick: () => void };
+  /** Whether a labelled part starts closed, until the person opens it. Default `false`. */
+  startCollapsed?: boolean;
 };
 
 /** A section's panel: its pages, with search. */
@@ -103,6 +105,10 @@ export type AppShellPanel = {
   items: AppShellPanelItem[];
   /** Labelled parts of the list after `items`, in order, each label a button that collapses its rows; what is collapsed lasts while the panel is mounted. For a section that sorts its pages by kind, as Home sorts workspaces by type. Default none: one list. */
   groups?: AppShellPanelGroup[];
+  /** Pages above the list that the `filter` never narrows and no part holds, such as All. Default none. */
+  topItems?: AppShellPanelItem[];
+  /** Draws a divider across the panel between parts without a label. It is the only line a panel draws. Default `false`. */
+  dividers?: boolean;
   /** Controls under the panel's header, such as a New button. Left out of the phone menu, so put the same action in the page too. */
   actions?: ReactNode;
   /** Content under the list, such as the company name. */
@@ -196,6 +202,8 @@ export type AppShellProps = {
   headerStart?: ReactNode;
   /** Header content at the end: actions such as Ask Enertiv. On phones there's room for an icon button, not a labelled one. */
   headerEnd?: ReactNode;
+  /** A row under the header, the full width of the page column and pinned with it, such as the scope filter's chips. Default none. */
+  headerBelow?: ReactNode;
   /** A side column at the end, such as the assistant. Shown while `asideOpen`; on phones (below `md`) it opens as a bottom sheet. */
   aside?: ReactNode;
   /** Whether `aside` is shown. Default `false`. */
@@ -218,11 +226,13 @@ export type AppShellProps = {
    * A record of one object, such as `RecordDrawer`, floating over the page inside the frame at the right, as the
    * undocked section panel floats at the left: elevation 2, 8px in from the frame's right, top and bottom edges, the
    * theme radius, above the aside whether docked or floating, with the page live beneath and no scrim. On phones it
-   * fills the window less 8px on every side. Default none: nothing while no record is open.
+   * is a full-screen sheet. Default none: nothing while no record is open.
    */
   detail?: ReactNode;
   /** The accessible name of `detail`, such as the object's name. Default `'Record'`. */
   detailLabel?: string;
+  /** Draws an outline (`border.level2`) round `detail` on wide screens, where its content doesn't show its edge over the page. Default `false`. */
+  detailOutlined?: boolean;
   /** Leaves the header out on wide screens, for a page with no scope and no page-wide actions. Phones keep theirs, which holds the menu button. Default `false`. */
   hideHeader?: boolean;
   /** Whether the page is still loading. A panel docking from the floating panel keeps its overlay up until this is `false`, so the page behind it never shows mid-load. Default `false`. */
@@ -514,9 +524,23 @@ function SectionPanel({ section, page, width, toggle, onChoose }: SectionPanelPr
       )}
       {/* MUI's dense list: tighter rows for a desktop sidebar, with body2 text. */}
       <List dense sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1, py: 0 }}>
+        {panel.topItems?.map(row)}
         {items.map(row)}
         {groups.map((group, index) => {
-          const open = !collapsed[group.id];
+          const first = index === 0 && items.length === 0 && !panel.topItems?.length;
+          if (!group.label) {
+            return (
+              <li key={group.id}>
+                {/* The line takes back the list's 8px inset, and the row above it ends in 4px. */}
+                {panel.dividers && !first && <Divider component="div" aria-hidden sx={{ mx: -1, mt: 0.5, mb: 1 }} />}
+                <List dense disablePadding>
+                  {group.items.map(row)}
+                </List>
+              </li>
+            );
+          }
+          // A part the person hasn't toggled keeps its starting state.
+          const open = !(collapsed[group.id] ?? group.startCollapsed ?? false);
           return (
             // A part of the list: its label, a button across the row that collapses its rows, with a chevron after its
             // words; the plus lies over the button's end as a button of its own.
@@ -526,7 +550,7 @@ function SectionPanel({ section, page, width, toggle, onChoose }: SectionPanelPr
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  mt: index > 0 || items.length > 0 ? 1 : 0,
+                  mt: first ? 0 : 1,
                   // The plus hides until the label's row is hovered or holds focus, as a row's More Actions button does,
                   // and always shows on a touch screen.
                   '& .group-add': { opacity: 0 },
@@ -748,7 +772,7 @@ function ColorSchemeControl() {
 }
 
 /** Every page in a panel: its own, then each part's. */
-const panelItems = (panel: AppShellPanel) => [...panel.items, ...(panel.groups ?? []).flatMap((group) => group.items)];
+const panelItems = (panel: AppShellPanel) => [...(panel.topItems ?? []), ...panel.items, ...(panel.groups ?? []).flatMap((group) => group.items)];
 
 const hasPanel = (section?: AppShellSection): section is AppShellSection & { panel: AppShellPanel } =>
   Boolean(section?.panel);
@@ -987,6 +1011,41 @@ function CompanyMenu({ anchorEl, open, company, companies, placement, onClose, o
   );
 }
 
+/**
+ * The app-wide search as a field in the header, between the scope and the page controls. It opens the Search dialog the
+ * rail's button opens, so it is read-only, as a filter's field is. It gives way to the scope and the page controls on a
+ * page narrower than `md`; the rail's button is always there.
+ */
+function HeaderSearch({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  const fits = useContentUp('md');
+  if (!fits) return null;
+  return (
+    <TextField
+      placeholder="Search"
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      slotProps={{
+        input: {
+          readOnly: true,
+          endAdornment: (
+            <InputAdornment position="end">
+              <Icon name="search" />
+            </InputAdornment>
+          ),
+          sx: { cursor: 'pointer' },
+        },
+        htmlInput: { role: 'combobox', 'aria-label': 'Search', 'aria-haspopup': 'dialog', 'aria-expanded': open, sx: { cursor: 'pointer' } },
+      }}
+      sx={{ alignSelf: 'center', flexShrink: 0, width: (theme) => theme.spacing(36) }}
+    />
+  );
+}
+
 type PhoneShellProps = Pick<
   AppShellProps,
   | 'company'
@@ -995,6 +1054,7 @@ type PhoneShellProps = Pick<
   | 'page'
   | 'headerStart'
   | 'headerEnd'
+  | 'headerBelow'
   | 'aside'
   | 'asideOpen'
   | 'asideLabel'
@@ -1022,6 +1082,7 @@ function PhoneShell({
   page,
   headerStart,
   headerEnd,
+  headerBelow,
   aside,
   asideOpen,
   asideLabel,
@@ -1185,18 +1246,24 @@ function PhoneShell({
   const pagesView = hasPanel(levelSection) && (
     <>
       <List sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1, py: 0 }}>
+        {levelSection.panel.topItems?.map(menuRow)}
         {levelSection.panel.items.map(menuRow)}
         {/* A part's label, without its plus or its collapse; a part with nothing in it is left out, since it would be a bare label. */}
         {(levelSection.panel.groups ?? [])
           .filter((group) => group.items.length > 0)
-          .map((group) => (
+          .map((group, index) => (
             <li key={group.id}>
+              {levelSection.panel.dividers && !group.label && (index > 0 || levelSection.panel.items.length > 0 || Boolean(levelSection.panel.topItems?.length)) && (
+                <Divider component="div" aria-hidden sx={{ mx: -1, mt: 0.5, mb: 1 }} />
+              )}
               <List
                 disablePadding
                 subheader={
-                  <ListSubheader component="div" disableSticky sx={{ bgcolor: 'transparent' }}>
-                    {group.label}
-                  </ListSubheader>
+                  group.label ? (
+                    <ListSubheader component="div" disableSticky sx={{ bgcolor: 'transparent' }}>
+                      {group.label}
+                    </ListSubheader>
+                  ) : undefined
                 }
               >
                 {group.items.map(menuRow)}
@@ -1230,6 +1297,7 @@ function PhoneShell({
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', ml: 0.5, '& > *': { flex: 1, minWidth: 0 } }}>{headerStart}</Box>
           <Box sx={{ display: 'flex', mr: -1 }}>{headerEnd}</Box>
         </Toolbar>
+        {headerBelow}
       </AppBar>
       <Box
         ref={measureContent}
@@ -1306,12 +1374,13 @@ function PhoneShell({
         </AsideSheet>
       )}
       {detail && (
-        // The record on a phone: the same floating Paper, 8px in from the window's edges, over the page and the aside's sheet.
+        // The record on a phone: a full-screen sheet over the page and the aside's sheet, with nothing rounded at the screen's edges.
         <Paper
           component="aside"
           elevation={2}
+          square
           aria-label={detailLabel}
-          sx={{ position: 'fixed', inset: (t) => t.spacing(1), zIndex: 'modal', display: 'flex', borderRadius: 1, overflow: 'hidden' }}
+          sx={{ position: 'fixed', inset: 0, zIndex: 'modal', display: 'flex', overflow: 'hidden', pb: 'env(safe-area-inset-bottom)' }}
         >
           {detail}
         </Paper>
@@ -1509,6 +1578,7 @@ export function AppShell({
   page,
   headerStart,
   headerEnd,
+  headerBelow,
   aside,
   asideOpen = false,
   asideLabel = 'Side Panel',
@@ -1532,6 +1602,7 @@ export function AppShell({
   searchLabel = onSearch ? 'Search Pages and Files' : 'Search Pages',
   detail,
   detailLabel = 'Record',
+  detailOutlined = false,
   children,
 }: AppShellProps) {
   const theme = useTheme();
@@ -1916,6 +1987,7 @@ export function AppShell({
           page,
           headerStart,
           headerEnd,
+          headerBelow,
           aside,
           asideOpen,
           asideLabel,
@@ -2017,22 +2089,24 @@ export function AppShell({
           {!hideHeader && (
             // No line under the header: it sits on the frame's surface, and the page's own content starts below it.
             <AppBar position="static" color="transparent" elevation={0}>
-              {/* The page's 24px gutter on the sides, and 8px above the scope: a 64px header. */}
+              {/* The page's 16px gutter on the sides, and 8px above the scope. */}
               <Toolbar
                 disableGutters
-                sx={{ gap: 1, px: 3, pt: 1, pb: 0.5, minHeight: { md: 0 }, alignItems: 'stretch' }}
+                sx={{ gap: 1, px: 2, pt: 1, pb: 0.5, minHeight: { md: 0 }, alignItems: 'stretch' }}
               >
-                {/* Dock Navigation lives in the panel and Search in the rail, so the header's room goes to the scope. Its
-                    width is measured and handed down, so the scope takes one button where its crumbs don't fit. The scope
-                    overhangs the gutter by its crumb's 8px padding and the 4px inset of the lead icon in its slot, 12px in
-                    all, so the icon's glyph box sits on the page title's edge. */}
-                <Box ref={measureHeaderStart} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', ml: -1.5 }}>
+                {/* Dock Navigation lives in the panel, so the header's room goes to the scope. Its width is measured and
+                    handed down, so the scope can fit itself to it. The scope overhangs the gutter to 8px from the frame,
+                    the header's top gap, so its space to the frame is the same on every side and its 8px corners are
+                    concentric with the frame's 16px. */}
+                <Box ref={measureHeaderStart} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', ml: -1 }}>
                   {provideHeaderStart(headerStart)}
                 </Box>
-                {/* The page controls overhang the gutter as far as the scope does, so the header's buttons sit 12px from
+                {provideContent(<HeaderSearch open={searchOpen} onOpen={showSearch} />)}
+                {/* The page controls overhang the gutter as far as the scope does, so the header's buttons sit 8px from
                     the frame on both sides. */}
-                <Box sx={{ display: 'flex', mr: -1.5 }}>{headerEnd}</Box>
+                <Box sx={{ display: 'flex', mr: -1 }}>{headerEnd}</Box>
               </Toolbar>
+              {headerBelow}
             </AppBar>
           )}
           <Box
@@ -2040,9 +2114,9 @@ export function AppShell({
             component="main"
             id="main"
             tabIndex={-1}
-            sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 3, outline: 'none' }}
+            sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2, outline: 'none' }}
           >
-            {provideContent(<PageScrollProvider value={{ root: contentElement, top: theme.spacing(-3), edge: 0, inset: 3 }}>{children}</PageScrollProvider>)}
+            {provideContent(<PageScrollProvider value={{ root: contentElement, top: theme.spacing(-2), edge: 0, inset: 2 }}>{children}</PageScrollProvider>)}
           </Box>
         </Stack>
         {asideBesidePage && (
@@ -2161,6 +2235,7 @@ export function AppShell({
             display: 'flex',
             borderRadius: 1,
             overflow: 'hidden',
+            ...(detailOutlined && { border: 1, borderColor: 'border.level2' }),
           }}
         >
           {detail}

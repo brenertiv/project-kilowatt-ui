@@ -8,7 +8,7 @@ import * as RecordDrawerStories from './RecordDrawer.stories';
 
 # RecordDrawer
 
-`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. It's the object's name with its kind, a Record tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Tabs`, `Table`, `TextField`, `Button`, `Dialog`, `Link` and `Switch` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
+`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. It's the object's name with its kind, a Record tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Tabs`, `Accordion`, `Table`, `TextField`, `Button`, `Dialog`, `Link` and `Switch` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
 
 <Canvas of={RecordDrawerStories.Fields} />
 
@@ -56,9 +56,12 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - **Images under a value** (`media`): the property's photos or a logo, each with its `alt`, 128px wide at 4:3 under the value.
 - **The weekly hours** (`input: { kind: 'hours' }`): a building's standing week as a row per day, each a switch for open or closed with its opening and closing times. The value is `WeeklyHours`, a day's hours or `null` for closed under each of `mon` to `sun`; `display` is the app's own text for the week.
 - **Exceptions to the weekly hours** (`input: { kind: 'exceptions' }`): the one-off exceptions to a building's standing hours (a holiday, a closure) as rows of a date, a reason and the hours that day or closed, with Add Exception and a Remove on each. The value is `HoursException[]`.
+- **Accordions** (`record.accordions`): each group is an accordion instead of a plain section, the first open, for a record with many groups. A group being edited stays open.
 - **A deep link** (`initialEdit`): a group's id opens it ready to edit, once per record, for a link that goes straight to a value to fix.
 
 <Canvas of={RecordDrawerStories.ConfirmAValue} />
+
+<Canvas of={RecordDrawerStories.Accordions} />
 
 ## States
 
@@ -76,6 +79,8 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - Don't show a value without its source; a person deciding whether to trust it needs both.
 - Do edit one group at a time, with its own Save and Cancel.
 - Don't turn the whole record into one form; a save would reach more than the person meant to change.
+- Do fold a record of many groups into `accordions`.
+- Don't fold a short record; a section at a glance beats one behind a click.
 - Do warn before replacing a surveyed value, and say what the survey recorded.
 - Don't warn on every edit; keep the dialog for values an edit overwrites.
 - Do keep the header to one `action`, and give the object's main action to `mainAction` when the header's is the way to its page.
@@ -97,7 +102,6 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - `small-size`: the fields, buttons, chips and the weekly hours' and exceptions' switches stay at `small`, the default.
 - `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the warning dialogs take their surface from their elevation.
-- `segmented-tabs`: the Record and Activity tabs sit in a recessed track, the open one on a raised segment.
 - `tabular-numerals`: values use tabular figures.
 
 Theme-wide departures (the surface levels, the intents, the theme radius) apply too; see Foundations → MUI departures.
@@ -107,6 +111,7 @@ Theme-wide departures (the surface levels, the intents, the theme radius) apply 
 - Opening the drawer moves focus to the object's name (an `h2`), so the page's focus doesn't stay behind it; Escape closes it, after asking about unsaved changes.
 - The tabs are MUI's `Tabs`, each controlling its `tabpanel`.
 - Each group is a `section` named by its heading; its fields are a table whose first cell is the row header.
+- With `accordions`, each group's summary is a button in an `h3` with `aria-expanded`, and its details are a region named by it.
 - A value's links are link buttons named by what they open; following one asks about unsaved changes first, as Close does.
 - Each day's switch in the weekly hours is named for its day ("Monday open"), and the week is a `fieldset` named by the field's label.
 - Each exception's open switch is named for its date ("Open on 2026-11-26"), and its Remove names the date too.

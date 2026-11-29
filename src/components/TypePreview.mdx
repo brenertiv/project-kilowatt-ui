@@ -3,12 +3,12 @@ import * as TypePreviewStories from './TypePreview.stories';
 
 <Meta
   of={TypePreviewStories}
-  summary="Kilowatt's TypePreview, one quiet motif per workspace type on a tint of the type's color, for the picture at the top of a workspace or template card."
+  summary="Kilowatt's TypePreview, a document on thin grid lines that shows what a workspace's type holds, for the picture at the top of a workspace or template card."
 />
 
 # TypePreview
 
-`TypePreview` draws the picture at the top of a workspace or template card: one quiet motif per type on a tint of the type's color. A dashboard is columns, a report a heading over lines of text, a plan a falling path, and a blank template a plus. It says which type the card is and nothing about its contents, which the title carries, so a gallery's titles lead and its pictures sort it by type at a glance. It's Kilowatt's own component, an SVG in MUI's `Box` (`@mui/material`, Material UI v9; MUI documents its props). The color is the type's `chart.series` slot, the one its `TypeChip` takes (`workspaceTypeSlots`: Dashboard, Report and Plan take slots 0 to 2); the shapes are that color at MUI's `action.disabledOpacity` and the tint is the color at `action.selectedOpacity`, so it follows the color scheme as the page does. 3:1, edge to edge at the top of a card.
+`TypePreview` draws the picture at the top of a workspace or template card: a document on thin grid lines, rising from the picture's foot with its corner folded. It holds a title and what its type holds: columns for a dashboard, lines of text for a report, a timeline for a plan, a plus for a blank template. Everything is drawn in the theme's surface, border and text colors, the same for every type, so a gallery's titles lead; the card's `TypeChip` carries the type's color. It's Kilowatt's own component, an SVG in MUI's `Box` (`@mui/material`, Material UI v9; MUI documents its props). 3:1, edge to edge at the top of a card.
 
 <Canvas of={TypePreviewStories.Gallery} />
 
@@ -35,13 +35,13 @@ import { TypePreview } from 'src/components/TypePreview';
 </Card>;
 ```
 
-`type` is `dashboard`, `report` or `plan`. The component looks the color up itself, so a card never passes one.
+`type` is `dashboard`, `report` or `plan`. Put the type's `TypeChip` on the card where its color should show.
 
 ## Variants
 
-- **Dashboard** (`type="dashboard"`): columns.
-- **Report** (`type="report"`): a heading over lines of text.
-- **Plan** (`type="plan"`): a falling path with a point at each step.
+- **Dashboard** (`type="dashboard"`): a document of columns.
+- **Report** (`type="report"`): a document of lines of text.
+- **Plan** (`type="plan"`): a document with a timeline.
 
 <Canvas of={TypePreviewStories.Report} />
 
@@ -49,35 +49,34 @@ import { TypePreview } from 'src/components/TypePreview';
 
 ## States
 
-- **Blank** (`blank`): a plus in place of the motif, for a template that starts empty. The tint still says which type it starts.
+- **Blank** (`blank`): a plus in place of what the document holds, for a template that starts empty.
 
 <Canvas of={TypePreviewStories.Blank} />
 
 ## Do and don't
 
 - Do name the card in text under the picture, with the type's name where the gallery mixes types.
-- Don't rely on the picture or its color to say the type; the color rides on the motif, and the words carry the meaning.
+- Don't rely on the picture to say the type; the words carry the meaning.
 - Do keep the picture the same 3:1 shape on every card in a gallery.
 - Don't mix `TypePreview` and `SchematicPreview` cards in one gallery; pick the one the gallery needs.
-- Do let the component choose the color from the type.
-- Don't tint a card's picture with a palette color of your own; a type's color is its series slot.
+- Do put the type's `TypeChip` on the card where its color helps.
+- Don't tint a card's picture with a type's color; the picture is neutral, and the color is on the chip alone.
 
 ## MUI departures
 
 None of Kilowatt's departures change `Box`.
 
-Theme-wide departures (the chart palette's series colors) apply too; see Foundations → MUI departures.
+Theme-wide departures (the surface and border levels, the text colors) apply too; see Foundations → MUI departures.
 
 ## Accessibility
 
 - The picture is decorative (`aria-hidden`): the card's name carries its meaning.
-- The type is never told by color alone: each type has its own motif, and the card names the type in text where it matters.
-- It reads the color scheme on screen (`useResolvedScheme`), so the color is the scheme's own.
+- Each type's document differs by shape, and the card names the type in text where it matters.
 
 ## Related
 
 - `SchematicPreview` for a page's layout in miniature.
-- `TypeChip` for a type's icon in the same color.
+- `TypeChip` for a type's icon in its color.
 - `Card` and `CardActionArea` for the card it sits in.
 
 <Stories includePrimary={false} />

@@ -17,7 +17,7 @@ A Pareto chart shows which few items make up most of a total: annual savings per
 - Use a Pareto chart to show which few items make up most of a total: savings by opportunity, cost by property, alerts by cause.
 - For a ranking where the share of the total doesn't matter, use a horizontal column chart.
 - For what moved a total from one value to another, use a waterfall chart.
-- For more than about fifteen items, group the smallest into one, or use a table.
+- For more than about fifteen items, group the smallest into one and set `otherLast`, or use a table.
 
 ## Usage
 
@@ -49,6 +49,8 @@ Props, with their defaults:
 - `summary`: one sentence, the figure's accessible name.
 - `cumulativeName`: what the line is. Default `'Cumulative share'`.
 - `threshold`: the share marked by a reference line, in percent, or `null`. Default `80`.
+- `otherLast`: whether the last row is the group of the smallest items, which stays last after the sorted ones. Default `false`.
+- `onCategoryClick`: called with an item's row when its column is clicked. Pointer only. Default none.
 - `height`: the plot's height in pixels. Default `260`.
 - `inset`: the padding at the sides and bottom, `2` (16px), `1` (8px) or `0`. Default `2`.
 
@@ -56,6 +58,8 @@ Props, with their defaults:
 
 - **Savings by opportunity.** Annual savings per opportunity, largest first, with the cumulative share and the 80% threshold: the items left of where the line crosses it are the few that matter most.
 - **Without a threshold.** `threshold={null}` drops the reference line, for a total with no cut-off worth marking.
+- **Other last.** With `otherLast`, the last row (the smallest items grouped into Other) ends the chart whatever its size, so it never sorts in front of an item it's made of.
+- **Open an item.** With `onCategoryClick`, a click on a column hands its row back, so a page can narrow a list to it.
 
 ## Do and don't
 
@@ -63,6 +67,8 @@ Props, with their defaults:
 - Don't put the unit in the card header or a subtitle; it sits with the numbers, on the axis and in the tooltips.
 - Do keep the item names short, since each truncates to its column's width.
 - Don't pass long descriptions as names; the tooltip names each item in full, and a table can say more.
+- Do give `onCategoryClick` a second way through that isn't the pointer, such as the same items in a table or a filter.
+- Don't make the column the only way to an item; a keyboard can't reach the canvas.
 - Do keep to one unit for the columns.
 - Don't mix amounts in different units; the cumulative share only means something for one total.
 
@@ -94,7 +100,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - `legend-layout`: the legend sits below the plot and names the columns and the line, each with its unit.
 - `reference-lines`: the threshold is a dashed `text.secondary` line on the share axis, labeled at the plot's left edge.
 - `point-markers`: every item on the cumulative line is marked with a hollow dot, since each is one item's share.
-- `pareto-cumulative`: the items are sorted largest first, and the cumulative share is a `chart.neutral` line on a 0–100% right axis.
+- `pareto-cumulative`: the items are sorted largest first (a grouped Other last, with `otherLast`), and the cumulative share is a `chart.neutral` line on a 0–100% right axis.
 
 ## Accessibility
 

@@ -43,6 +43,8 @@ export type IntervalChartProps = {
   intervalMinutes?: number;
   /** The plot's height in pixels, without the scrollbar. Default `240`. */
   height?: number;
+  /** Stretches of unusual readings to call out: each shaded behind the line in `warning` from `start` to `end` (UTC timestamps, `end` exclusive), with `label` as its tooltip. Say them in `summary` too, so the shading never stands alone. Keep it stable, like `data`. Default none. */
+  highlights?: { start: number; end: number; label: string }[];
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`): `2` (16px) to line up with `CardContent` and the card's title, `1` (8px) for a tighter fit, `0` to run edge to edge. Default `2`. */
   inset?: ChartInset;
 };
@@ -72,6 +74,10 @@ const pastFillOpacity = 0.2;
 const periods: Partial<Record<am5.time.TimeUnit, string>> = { hour: 'hourly', day: 'daily', week: 'weekly', month: 'monthly' };
 const aggregates: Record<IntervalAggregate, string> = { average: 'average', sum: 'total', high: 'peak' };
 
+/** How strongly a highlight tints the card with `warning`: enough to find in both schemes, faint enough that the line and its gridlines read over it. */
+const highlightOpacity = 0.18;
+const noHighlights: NonNullable<IntervalChartProps['highlights']> = [];
+
 /**
  * A line chart of meter readings at a fine interval (15-minute demand over a year), in Kilowatt's chart
  * theme (Rules → Charts): a reference implementation that Enertiv's app rebuilds. Tens of thousands of
@@ -99,6 +105,7 @@ export function IntervalChart({
   intervalMinutes = 15,
   height = 240,
   inset = 2,
+  highlights = noHighlights,
 }: IntervalChartProps) {
   const [zoomed, setZoomed] = useState(false);
   const xAxisRef = useRef<am5xy.DateAxis<am5xy.AxisRenderer>>(undefined);
@@ -137,6 +144,16 @@ export function IntervalChart({
       axisUnit(root, chart, yAxis, unit);
       if (target && series.filter(({ neutral }) => !neutral).length > 1) {
         console.warn('An IntervalChart with a target has more than one colored line; highlight one line against its target (Rules → Charts).');
+      }
+
+      // Each highlight is a band of `warning` behind the line, across the plot's height, with no gridline or label of its own.
+      for (const { start, end, label } of highlights) {
+        const item = xAxis.makeDataItem({ value: start, endValue: end });
+        xAxis.createAxisRange(item);
+        item.get('axisFill')?.setAll({ visible: true, fill: colors.status.warning, fillOpacity: highlightOpacity, tooltipText: label, tooltip: am5.Tooltip.new(root, {}) });
+        item.get('grid')?.set('forceHidden', true);
+        item.get('label')?.set('forceHidden', true);
+        item.get('tick')?.set('forceHidden', true);
       }
 
       const strokes = seriesColors(series, colors);
@@ -240,7 +257,7 @@ export function IntervalChart({
       for (const line of lines) line.data.setAll(data);
       preview.data.setAll(data);
     },
-    [data, series, unit, aggregate, target, dateField, intervalMinutes],
+    [data, series, unit, aggregate, target, dateField, intervalMinutes, highlights],
   );
   const ref = useChart(build);
 

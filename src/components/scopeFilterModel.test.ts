@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopeProperty } from './ScopePicker';
-import { emptyFilter, filterSet, isFilterActive, matchesCriteria, suggestName } from './scopeFilterModel';
+import { describeFilter, emptyFilter, filterChips, filterSet, formatArea, isFilterActive, matchesCriteria } from './scopeFilterModel';
 
 const all: ScopeProperty[] = [
-  { id: 'a', name: 'Harbor Tower', city: 'Austin, TX', state: 'TX', type: 'Office', area: 120_000 },
-  { id: 'b', name: 'Elm Plaza', city: 'Austin, TX', state: 'TX', type: 'Office', area: 40_000 },
+  { id: 'a', name: 'Harbor Tower', city: 'Austin, TX', state: 'TX', type: 'Office', area: 120_000, managementCompany: 'Crestline' },
+  { id: 'b', name: 'Elm Plaza', city: 'Austin, TX', state: 'TX', type: 'Office', area: 40_000, managementCompany: 'Oakmont' },
   { id: 'c', name: 'Dallas Yard', city: 'Dallas, TX', state: 'TX', type: 'Industrial', area: 300_000 },
   { id: 'd', name: 'Lake Works', city: 'Columbus, OH', state: 'OH', type: 'Retail', area: 60_000 },
   { id: 'e', name: 'Pine Court', city: 'Denver, CO', state: 'CO', type: 'Industrial' },
   { id: 'f', name: 'Bay Point', city: 'Miami, FL', state: 'FL', type: 'Retail', area: 50_000 },
 ];
-const pick = (...ids: string[]) => all.filter((p) => ids.includes(p.id));
 
 describe('the scope filter', () => {
   it('matches a location by state or city, and never matches a missing area against a bound', () => {
@@ -25,24 +24,30 @@ describe('the scope filter', () => {
   });
 });
 
-describe('the suggested portfolio name', () => {
-  it('names what the saved properties share: type, then place, then a set area bound', () => {
-    expect(suggestName(pick('a', 'b'), emptyFilter, all, [])).toBe('Office properties in Austin, TX');
-    expect(suggestName(pick('a', 'c'), { ...emptyFilter, minArea: 100_000 }, all, [])).toBe('Office and industrial properties in TX at least 100,000 ft²');
-    expect(suggestName(pick('c', 'd'), emptyFilter, all, [])).toBe('Industrial and retail properties in TX and OH');
-    expect(suggestName(pick('a', 'd', 'f'), { ...emptyFilter, maxArea: 150_000 }, all, [])).toBe('Office and retail properties up to 150,000 ft²');
+describe('the management company criterion and the filter in words', () => {
+  it('keeps only properties managed by a chosen company, and never one with none on record', () => {
+    expect(filterSet(all, { ...emptyFilter, managers: ['Crestline'] }).map((p) => p.id)).toEqual(['a']);
+    expect(isFilterActive({ ...emptyFilter, managers: ['Oakmont'] })).toBe(true);
   });
-  it('leaves out a part that doesn’t narrow, or an area bound a saved property misses', () => {
-    const offices = all.map((p) => ({ ...p, type: 'Office' }));
-    expect(suggestName(offices.slice(0, 2), emptyFilter, offices, [])).toBe('Properties in Austin, TX');
-    expect(suggestName(pick('a', 'b'), { ...emptyFilter, minArea: 100_000 }, all, [])).toBe('Office properties in Austin, TX');
+  it('still reads a filter stored before the criterion existed', () => {
+    const old = { ...emptyFilter, managers: undefined };
+    expect(filterSet(all, { ...old, states: ['TX'] }).map((p) => p.id)).toEqual(['a', 'b', 'c']);
   });
-  it('falls back to the first property and a count', () => {
-    expect(suggestName(pick('a', 'c', 'd', 'e'), emptyFilter, all, [])).toBe('Harbor Tower and 3 others');
-    const two = [all[0], { ...all[3], type: 'Office' }];
-    expect(suggestName(two, emptyFilter, two, [])).toBe('Harbor Tower and 1 other');
+  it('names one value, counts several, and words an area bound', () => {
+    expect(describeFilter({ ...emptyFilter, states: ['TX'], types: ['Office', 'Retail'], managers: ['Crestline'], minArea: 50_000 })).toEqual(['TX', '2 types', 'Crestline', `at least ${formatArea(50_000)}`]);
+    expect(describeFilter({ ...emptyFilter, selected: ['a', 'b'] })).toEqual(['2 picked']);
   });
-  it('numbers a name that’s taken', () => {
-    expect(suggestName(pick('a', 'b'), emptyFilter, all, ['Office properties in Austin, TX', 'office properties in austin, tx 2'])).toBe('Office properties in Austin, TX 3');
+});
+
+describe('the filter row’s chips', () => {
+  const filter = { ...emptyFilter, states: ['TX'], types: ['Office', 'Retail'], minArea: 50_000, selected: ['a'] };
+  it('gives one chip per kind, naming one value and counting several', () => {
+    expect(filterChips(filter).map((c) => c.label)).toEqual(['State: TX', 'Type: 2', `Area: at least ${formatArea(50_000)}`, 'Picked: 1']);
+  });
+  it('clears only its own kind', () => {
+    const [state, , area] = filterChips(filter);
+    expect(state.clear).toEqual({ ...filter, states: [] });
+    expect(area.clear).toEqual({ ...filter, minArea: undefined, maxArea: undefined });
+    expect(filterChips(emptyFilter)).toEqual([]);
   });
 });

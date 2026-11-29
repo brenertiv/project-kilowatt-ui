@@ -3,22 +3,21 @@ import * as PageHeaderStories from './PageHeader.stories';
 
 <Meta
   of={PageHeaderStories}
-  summary="Kilowatt's PageHeader, a page's title that shrinks on scroll: the full title scrolls away, and a one-line condensed title pins at the top of the page with the page's filters under it."
+  summary="Kilowatt's PageHeader, a page's title, period, tabs and filters: the full title scrolls away, and a one-line condensed title and period pin at the top of the page with the tabs and filters under them."
 />
 
 # PageHeader
 
-`PageHeader` is a page's title, set to shrink as the page scrolls. The full header scrolls away with the page, and as it goes a one-line condensed title pins at the top of the page, with the page's own controls at its right and the page's `FilterBar` under it. A `summary` sits on the title's line, a report's `description` under it, and at property scope a `property` bar and a `byline` under the header; all scroll away with it. It's Kilowatt's own component, composed from MUI's `Typography`, `Fade` and `Card` (`@mui/material`, Material UI v9; MUI documents their props) and `usePinned` from `src/components/pageScroll`.
+`PageHeader` is a page's title and, at its right, the page's own controls and its period, over the page's tabs and filters. As the page scrolls the title scrolls away, and a one-line condensed title pins at the top of the page with the same controls and period at its right and the tabs and filters under it, so all of them stay in reach. A `summary` sits on the title's line, a report's `description` under it, and a `byline` under the header; they scroll away with it. It's Kilowatt's own component, composed from MUI's `Typography` and `Fade` (`@mui/material`, Material UI v9; MUI documents their props), `PeriodPicker` and `usePinned` from `src/components/pageScroll`.
 
-<Canvas of={PageHeaderStories.WithFilters} />
+<Canvas of={PageHeaderStories.WithPeriodTabsAndFilters} />
 
 ## When to use
 
-- Use it at the top of a page that scrolls and has filters or controls people need as they read.
+- Use it at the top of a page that scrolls and has a period, tabs, filters or controls people need as they read.
 - Use it inside `AppShell`, which says what scrolls the page: `main` from `md`, the window on phones.
-- Use `property` on a page at property scope (a property's dashboard or data sources), so the page names the building it's about under the title, and in the condensed line once pinned.
+- Use `property` on a page at property scope, so the condensed line names the building once the header has scrolled away. The scope button in the app's header names it all along, so nothing does under the title.
 - Use `description` and `byline` on a report or dashboard: the description is the text the report is made of, and the byline says who made it and when.
-- Provide `PageHeaderSection` once, round a section's pages, so each page says which section it's in over its title.
 - For a short page that never scrolls, a plain `h1` in `Typography` is enough.
 - For a card's title, use `CardHeader`.
 
@@ -27,38 +26,30 @@ import * as PageHeaderStories from './PageHeader.stories';
 ```tsx
 import { FilterBar } from 'src/components/FilterBar';
 import { PageHeader } from 'src/components/PageHeader';
+import { TabStrip } from 'src/components/TabStrip';
 
 <PageHeader
-  title="Energy and Emissions Summary"
-  actions={<Button variant="outlined">Share</Button>}
-  filters={<FilterBar filters={filters} period={period} view={view} />}
+  title="Usage and Cost"
+  period={{ presets, value: period, onChange: setPeriod, firstMonth: '2024-01', lastMonth: '2026-09' }}
+  tabs={<TabStrip label="Usage and Cost" tabs={tabs} current={tab} onChoose={setTab} />}
+  filters={<FilterBar items={items} />}
 />
-<Grid container spacing={2}>…</Grid>
+<Grid container spacing={1}>…</Grid>
 ```
 
-A report sets its title in the brand serif with `titleVariant="brand"`; every other page keeps the default, `h3`.
+`period` takes `PeriodPicker`'s props; the header sizes it and sets it `prominent`. A report sets its title with `titleVariant="h1"`; every other page keeps the default, `h3`.
 
 ```tsx
 <PageHeader
   title="Energy and Emissions Summary"
-  property={{ name: 'Highpoint 1', details: '1600 Wynkoop Street, Denver, CO', photo: highpoint1 }}
+  property={{ name: 'Highpoint 1' }}
   summary={<Chip label="AI Summary" onClick={openSummary} />}
 />
 ```
 
-`property` draws one outlined bar under the title with the building's photo (or the building icon without one), its name and, quieter, its address, and the condensed line reads "Title — Property · address". `summary` is a node on the title's line, after it. `description` sits under the title in `body1` and `text.secondary`. `byline` sits under the header, 12px below the title.
+`summary` is a node on the title's line, after it. `description` sits under the title in `body1` and `text.secondary`. `byline` sits under the header, 12px below the title.
 
-Put it first in the page, directly in `main`, with the content after it. The condensed line reads the title; `actions` shows in both places, so keep them to a few controls.
-
-```tsx
-import { PageHeader, PageHeaderSection } from 'src/components/PageHeader';
-
-<PageHeaderSection value="Data Sources">
-  <PageHeader title="Utility Accounts" />
-</PageHeaderSection>
-```
-
-`PageHeaderSection` is a context holding the current section's name. Under it the name is drawn over the title in `overline` and `text.secondary`, and the condensed line reads "Data Sources / Utility Accounts". A header whose title is the section's own name shows no overline, and a header with no provider shows none either.
+Put it first in the page, directly in `main`, with the content after it. The condensed line reads the title; `actions` and `period` show in both places, so keep the actions to a few.
 
 ### Building your own
 
@@ -66,51 +57,44 @@ import { PageHeader, PageHeaderSection } from 'src/components/PageHeader';
 
 ## States
 
-- **At rest:** the title in `h3`, as the page's `h1`, with `actions` at its right. The filters sit under it.
-- **At property scope:** the property bar under the title, and the condensed line naming the property after the title.
-- **With a summary, description or byline:** the summary on the title's line, the description under it, the byline under the header; none of them pins.
-- **In a section:** under a `PageHeaderSection`, the section's name over the title in `overline` and `text.secondary`; none where the title is the section's name.
-- **A report:** the title in `brand`, the serif (`brand-type`), at `h1`'s size and `h2`'s below `sm`, a step under the style's own size so a long report title stays on two lines. The condensed line is unchanged.
-- **Pinned:** the title has gone, and the condensed line sits at the top in `overline`, as "Section / Page" under a `PageHeaderSection` (the section and the slash in `text.secondary`, the page in the text color, only the page truncating with `TruncatedText`) and the title alone without one, with `actions` at its right and the filters under it. The band takes the frame's surface and a `divider` under it, so the page passes behind it. It fades in with MUI's `Fade`.
+- **At rest:** the title in `h3`, as the page's `h1`, with `actions` and the period centered at its right. The tabs, on a divider, and then the filters sit under it.
+- **At property scope:** the title alone; the condensed line names the property after it.
+- **With a summary, description or byline:** the summary on the title's line, the description under it, the byline under the header; none of them pins. Beside a description, the controls align to the top.
+- **A report:** the title in `h1`, at `h2`'s size below `sm`, so a long report title stays on two lines. The condensed line is unchanged.
+- **Pinned:** the title has gone, and the condensed line sits at the top in `h6`: the title, then at property scope the property's name in `text.tertiary`, which gives way first (`TruncatedText`), with `actions` and the period at its right and the tabs and filters under it. The band takes the frame's surface and a `divider` under it, so the page passes behind it. It fades in with MUI's `Fade` and goes at once, so it never draws over the title it stood in for.
 - **Phones:** the window scrolls, and the band pins under AppShell's sticky header.
 
 ## Do and don't
 
-- Do let a page's title stand alone, with nothing under it (Rules → Content and layout); the property bar and a report's description are the two things that may sit there.
+- Do let a page's title stand alone, with nothing under it (Rules → Content and layout); a report's description is the one thing that may sit there.
 - Don't describe a dashboard or a plan under its title; put the explanation in the content it explains, and keep `description` for a report.
-- Do name the property under the title at property scope, through `property`, so the page says which building it's about.
-- Don't name the property in the title itself; the condensed line joins them once pinned.
-- Do set a report's title in the brand serif (`titleVariant="brand"`), so every report reads as a document.
-- Don't set the serif on a page that isn't a report; pages, dashboards and plans keep `h3`.
-- Do provide the section's name once, through `PageHeaderSection`, where the app knows the current section.
-- Don't write the section into a page's title; the overline and the pinned line carry it.
-- Do pass the page's `FilterBar` as `filters`, so it pins with the title.
+- Do name the property through `property` at property scope, so the pinned line says which building it's about.
+- Don't name the property or the section in the title itself; the app's header and the panel already say where the page is.
+- Do set a report's title in `h1` (`titleVariant="h1"`), so a report reads as a document.
+- Don't set the serif (`brand`) on a title; it's the first login's alone (`brand-type`).
+- Do put the page's period in `period`, beside the title, where it reads as the page's own.
+- Don't put the page's period among its filters, or on each tab; the header holds one for the page.
+- Do pass the page's tabs as `tabs` and its `FilterBar` as `filters`, so they pin with the title.
 - Don't put a second sticky row under the header; everything that pins shares one band.
 - Do put `PageHeader` directly in `main`, so the band can reach across its padding.
 - Don't wrap it in a `Card` or a box with its own overflow; a sticky band stops at its nearest scrolling ancestor.
 
 ## MUI departures
 
-- `card-radius`: the property bar is an outlined `Card`, so it rounds at 16px, concentric with the 8px photo inside it.
-- `card-min-height`: the property bar opts out of the 160px card floor (`minHeight: 0`). It is a bar, one row of content with no header, so it is as tall as its row.
-- `paper-surface-levels`: the property bar sits on `background.level3`, a step above the page.
-
-None of Kilowatt's departures change `Typography` or `Fade` directly.
+None of Kilowatt's departures change `Typography` or `Fade` directly. The period's field is `PeriodPicker`'s, and its page lists its own; it is in `body1`, the exception to `control-text`.
 
 Theme-wide departures (the palette, the type scale) apply too; see Foundations → MUI departures. Under reduced motion the fade finishes at once (`reduced-motion`).
 
 ## Accessibility
 
 - The title is the page's `h1`. The condensed line is a paragraph, not a second heading.
-- The section's name over the title is a paragraph before the `h1`; in the condensed line the slash is hidden from assistive technology (`aria-hidden`).
-- The property's photo is decorative (`alt=""`), since its name is beside it; the bar is a paragraph naming the property and its address.
-- While it's hidden, the line's `actions` are hidden with it (MUI's `Fade` sets `visibility: hidden`), so the keyboard meets one set of controls at a time.
+- While it's hidden, the line's `actions` and period are hidden with it (MUI's `Fade` sets `visibility: hidden`), so the keyboard meets one set of controls at a time.
 - The line's title truncates with `TruncatedText`, which shows the full title in a tooltip while it's cut off.
 - The band takes pointer events only once it's pinned, so until then clicks reach the header under it.
 
 ## Related
 
-- `FilterBar` for the page's filters.
+- `PeriodPicker` for the period, `TabStrip` for the tabs and `FilterBar` for the filters.
 - `AppShell`, which says what scrolls the page.
 - `TruncatedText` for the condensed line.
 

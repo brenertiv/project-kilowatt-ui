@@ -1,0 +1,98 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as FilterControlsStories from './FilterControls.stories';
+
+<Meta
+  of={FilterControlsStories}
+  summary="Kilowatt's filter controls, one for each kind of filter in a FilterBar: a checklist, segmented buttons, a radio list, toggles and a menu, with builders that make the bar's items."
+/>
+
+# FilterControls
+
+`ChecklistFilter`, `SegmentFilter`, `RadioListFilter` and `TogglesFilter` are what a `FilterBar` filter opens, one control for each kind of filter. They're Kilowatt's own, composed from MUI's `Checkbox`, `ToggleButtonGroup`, `RadioGroup`, `FormControlLabel` and `TextField` (`@mui/material`, Material UI v9; MUI documents their props). `src/components/filterItems` builds the bar's items with them.
+
+<Canvas of={FilterControlsStories.ChecklistStory} />
+
+## When to use
+
+- Use a **checklist** (`listItem`) to pick several, the default.
+- Use **segments** (`segmentItem`) for two to six exclusive choices, or the steps of a threshold (Any, 6, 12, 24 months).
+- Use a **radio list** (`radioItem`) for one choice from a list too long for segments, or one in groups.
+- Use a **menu** (`menuItem`) for one choice from a short, plain list, with a detail such as a unit beside each option.
+- Use a **toggle** (`toggleItem`) for one yes or no, and **toggles** (`togglesItem`) for several under one name.
+- For a setting outside a page's filters, use MUI's `Select`, `RadioGroup`, `Switch` or `ToggleButtonGroup` directly.
+
+## Usage
+
+```tsx
+import { FilterBar } from 'src/components/FilterBar';
+import { listItem, segmentItem, toggleItem } from 'src/components/filterItems';
+import { countBy, withCounts } from 'src/components/filterModel';
+
+const options = withCounts(types, countBy(rows, (row) => row.type));
+
+<FilterBar
+  items={[
+    listItem({ id: 'type', label: 'Property Type', options, value: type, onChange: setType, allLabel: 'All Types' }),
+    segmentItem({ id: 'life', label: 'End of Life Within', options: steps, value: within, fallback: 'any', onChange: setWithin }),
+    toggleItem({ id: 'late', label: 'Late Only', checked: late, onChange: setLate }),
+  ]}
+/>
+```
+
+Each builder gives the bar the filter's value on the row, whether it's set away from its default (`fallback`), and what Clear does. A control can also be used alone.
+
+Count an option's rows over the rows in scope, before the page's other filters, so a count says what the filter alone would keep.
+
+## Variants
+
+- **Checklist:** a checkbox per option, with its icon and count. Past eight options it has a search, and it scrolls past about eight rows. `groups` lists named sets first, each ticking its options together.
+- **Segments:** one always chosen; the first is usually Any. Each may show its count under its name.
+- **Radio list:** under a heading wherever an option's `group` changes; scrolls past about eight.
+- **Menu:** a select on the row and in the Filters field, each option with a `detail` at its right.
+- **Toggle:** a toggle button on the row and a switch in the Filters field.
+- **Toggles:** a checkbox for each yes or no. Each is its own setting with its own default, so nothing ticked doesn't mean all.
+
+## States
+
+- **All:** in a checklist nothing chosen is every option, and nothing is ticked; `allLabel` says so (“All Types”). Choosing every option is the same as choosing none, so it comes back as none.
+- **Chosen:** the checklist says “2 of 6 chosen”, with Clear. On the row it reads one name, two names, or the first and how many more (“Office +2”).
+- **Empty option:** an option with no rows is disabled, not hidden, unless it's chosen, so it can be unchosen.
+- **No match:** a search that keeps no option says so.
+- **Can't apply:** `disabled` on a toggle or a radio option that has no meaning for what's shown.
+
+## Do and don't
+
+- Do choose the control by what the filter is, so the same kind of filter works the same way on every page.
+- Don't tick every option to mean all; nothing chosen is all.
+- Do show each option's count where the page has the rows.
+- Don't hide an option with no rows; it's disabled, so the list stays the same as the data changes.
+- Do say what nothing chosen means in `allLabel`.
+- Don't use a checklist for exclusive choices; use segments, a radio list or a menu.
+
+## MUI departures
+
+- `button-text-case`: segments show their names as written.
+- `button-text-weight`: segments are at the regular weight.
+- `link-underline`: Clear isn't underlined.
+- `control-outlines`: the search field and the segments are outlined in the control color.
+- `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
+- `small-size`: every control is at the default small size.
+- `control-text`: option, segment and field text is 14px, instead of MUI's 13px for toggle buttons and 16px for fields and labels; fields are 16px on a touch screen so iOS doesn't zoom on focus.
+- `selected-fills-icons`: a chosen segment or menu option fills its icons.
+- `toggle-button-text`: segments not chosen are in `text.secondary`.
+
+Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- Each control is a `group` or `radiogroup` named by `label`; give the filter's own name.
+- A whole option row is its checkbox's label, and its count is part of the checkbox's name.
+- The search has its own name (“Search Cities”), and its no-match line is a status region.
+- MUI's `ToggleButton` sets `aria-pressed`, and `RadioGroup` moves by arrow keys.
+
+## Related
+
+- `FilterBar`, which the controls sit in.
+- `Checkbox`, `RadioGroup`, `ToggleButton`, `Select` and `Switch`, which they're made of.
+
+<Stories includePrimary={false} />

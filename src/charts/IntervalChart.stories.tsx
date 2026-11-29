@@ -87,3 +87,21 @@ export const Total: Story = {
     summary: `The building used ${MWh.format(energy / 1000)} MWh over the year, most of it on summer weekdays.`,
   },
 };
+
+const unusual = [
+  { start: Date.UTC(2026, 1, 9), end: Date.UTC(2026, 1, 23), label: 'Unusual: demand stayed up overnight' },
+  { start: Date.UTC(2026, 6, 6), end: Date.UTC(2026, 6, 20), label: 'Unusual: higher than the same weeks before' },
+];
+
+/** Stretches of unusual readings called out: `highlights` shades each behind the line in `warning`, with its label as the tooltip, and the summary names them. */
+export const Highlights: Story = {
+  parameters: { card: { title: 'Demand' } },
+  args: {
+    highlights: unusual,
+    summary: `A year of 15-minute demand, with two unusual stretches: ${unusual.map(({ start, end }) => `${longDay.format(start)} to ${longDay.format(end - 86400000)}`).join(' and ')}.`,
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /two unusual stretches/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};

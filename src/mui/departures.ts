@@ -196,13 +196,14 @@ export const chartSteps: Record<
  * The basemap's own colors, per scheme (Rules → Maps), each a step of the surface ramp with no hue
  * of its own. `land` is a step past the page (slate 400 in light, where the page is 300; navy 950,
  * the page's own step, in dark, where cards are 700), so the map reads as a recessed plane in its
- * card; `water` a step past the land; `road` and `boundary`, for the road casings and boundaries
+ * card; `water` further past the land; `road` and `boundary`, for the road casings and boundaries
  * CARTO draws when zoomed out, reach past the water so a zoomed-out map shows structure, not labels
- * alone. Light water stops at slate 500: past it, map labels (text.secondary) drop below 4.5:1 on
- * water (src/maps/departures.test.ts).
+ * alone. Light water is slate 700, so a coast shows when zoomed out (slate 500 was 1.04:1 against the
+ * land): map labels (text.secondary) measure 4.87:1 on it and the first series color 3.04:1, and slate
+ * 800 fails both (src/maps/departures.test.ts). Buildings (border.level2) are the same step in light.
  */
 export const mapSteps: Record<ColorScheme, { land: string; water: string; road: string; boundary: string }> = {
-  light: { land: slate[400], water: slate[500], road: slate[800], boundary: slate[800] },
+  light: { land: slate[400], water: slate[700], road: slate[800], boundary: slate[800] },
   dark: { land: navy[950], water: navy[600], road: navy[500], boundary: navy[300] },
 };
 
@@ -245,6 +246,19 @@ function chartPalette(scheme: ColorScheme) {
 
 /** Selectable MUI controls whose selected state fills their icons. Each gets `Mui-selected` when selected. */
 const selectableControls = ['ToggleButton', 'Tab', 'ListItemButton', 'MenuItem', 'BottomNavigationAction'] as const;
+
+/**
+ * A Popper modifier for `tooltip-boundary`: hides a tooltip while its anchor can't be seen, under a sticky header,
+ * scrolled out of its container or off screen.
+ */
+function hideWhenAnchorCovered({ state }: { state: { elements: { reference: unknown; popper: HTMLElement } } }) {
+  const { reference, popper } = state.elements;
+  if (!(reference instanceof Element)) return;
+  const box = reference.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  const seen = hit !== null && (reference.contains(hit) || hit.contains(reference) || popper.contains(hit));
+  popper.style.visibility = seen ? '' : 'hidden';
+}
 
 export const departures: Departure[] = [
   {
@@ -384,7 +398,7 @@ export const departures: Departure[] = [
     area: 'Components',
     components: ['Card'],
     title: 'Cards are at least 160px tall',
-    why: "MUI's `Card` is as tall as its content, so a row of cards steps up and down with what each holds, and a card with one figure is a title with a number pressed under it. Kilowatt gives every card a floor of 20 spacing units (160px): room for a header, a headline figure in `h2` and 16px around each, so single-figure cards in a grid hold one height with their figures along the bottom (Card → Metric), and a card with more in it grows past the floor as before. It's set in spacing units, so a change to the spacing scale moves it. The floor is for cards in a grid. Two cards were never meant to hold a figure and opt out with `minHeight: 0`: a card that is a bar (one row of content, no header, such as `PageHeader`'s property bar), and a folding card while it is folded to its header. Nothing else opts out.",
+    why: "MUI's `Card` is as tall as its content, so a row of cards steps up and down with what each holds, and a card with one figure is a title with a number pressed under it. Kilowatt gives every card a floor of 20 spacing units (160px): room for a header, a headline figure in `h2` and 16px around each, so single-figure cards in a grid hold one height with their figures along the bottom (Card → Metric), and a card with more in it grows past the floor as before. It's set in spacing units, so a change to the spacing scale moves it. The floor is for cards in a grid. Three opt out with `minHeight: 0`: a card that is a bar (one row of content, no header), a folding card while it is folded to its header, and a `CompactFigureCard`, a page's headline figure in the row over the chart, map or treemap it sums up, where the row is meant to take the least height it can and its cards match each other. Nothing else opts out.",
     options: () => ({ components: { MuiCard: { styleOverrides: { root: { minHeight: 'calc(20 * var(--mui-spacing))' } } } } }),
   },
   {
@@ -665,7 +679,7 @@ export const departures: Departure[] = [
       'Menu', 'MenuItem', 'OutlinedInput', 'Radio', 'Select', 'Switch', 'TextField', 'ToggleButton', 'ToggleButtonGroup',
     ],
     title: 'One text size for controls, fields and menus',
-    why: "At the small size MUI sets button, toggle button and chip text at 13px, tabs and pagination at 14px, and field text, field labels and control labels in `body1`, 16px, so a row of controls reads in three sizes, and the menus they open (menu items, a select's options, an autocomplete's options) are `body1` too. Kilowatt sets all of it at 14px, `body2`'s size, the size tabs and pagination already have. Fields go back to 16px on a touch screen (`pointer: coarse`), so Safari on iOS doesn't zoom the page when one is focused. Fields keep their height at either size: their line is 23px, MUI's 1.4375em of 16px, set in rem so it no longer follows the text. Small buttons and toggle buttons take a 24px line instead of MUI's 1.75, so they stay on whole pixels: a small button is 32px, as tall as a tab, and a toggle button 40px, as tall as a field.",
+    why: "At the small size MUI sets button, toggle button and chip text at 13px, tabs and pagination at 14px, and field text, field labels and control labels in `body1`, 16px, so a row of controls reads in three sizes, and the menus they open (menu items, a select's options, an autocomplete's options) are `body1` too. Kilowatt sets all of it at 14px, `body2`'s size, the size tabs and pagination already have. Fields go back to 16px on a touch screen (`pointer: coarse`), so Safari on iOS doesn't zoom the page when one is focused. Fields keep their height at either size: their line is 23px, MUI's 1.4375em of 16px, set in rem so it no longer follows the text. Small buttons and toggle buttons take a 24px line instead of MUI's 1.75, so they stay on whole pixels: a small button is 32px, as tall as a tab, and a toggle button 40px, as tall as a field. One field is the exception: the page's own period in its header (`PeriodPicker`'s `prominent`) is in `body1`, so it stands apart from the filters.",
     options: () => {
       const text = '0.875rem';
       const touch = { '@media (pointer: coarse)': { fontSize: '1rem' } };
@@ -712,7 +726,7 @@ export const departures: Departure[] = [
     id: 'map-palette',
     area: 'Palette',
     title: 'Map colors',
-    why: "MUI's palette has nothing for a basemap. A map's buildings, road fills and labels take the surface, border and text roles every component uses. Four roles are the map's own, each a step of the surface ramp with no hue that data could be confused with: `map.land`, a step past the page, so the map sits apart from every app surface; `map.water`, a step past the land; and `map.road` and `map.boundary`, for the road casings and boundaries CARTO draws at low zoom, which reach past the water so a zoomed-out map shows structure, not labels alone. Data on a map takes the chart roles.",
+    why: "MUI's palette has nothing for a basemap. A map's buildings, road fills and labels take the surface, border and text roles every component uses. Four roles are the map's own, each a step of the surface ramp with no hue that data could be confused with: `map.land`, a step past the page, so the map sits apart from every app surface; `map.water`, further past the land, so a coast shows when zoomed out (slate 700 in light, the darkest step where labels stay at 4.5:1 and the first series color at 3:1, and the step buildings take); and `map.road` and `map.boundary`, for the road casings and boundaries CARTO draws at low zoom, which reach past the water so a zoomed-out map shows structure, not labels alone. Data on a map takes the chart roles.",
     options: (scheme) => ({ palette: { map: mapSteps[scheme] } }),
   },
   {
@@ -838,52 +852,43 @@ export const departures: Departure[] = [
     }),
   },
   {
-    id: 'segmented-tabs',
-    components: ['Tabs', 'Tab'],
+    id: 'tooltip-boundary',
+    components: ['Tooltip'],
     area: 'Components',
-    title: 'Tabs sit in a track, the selected one on a raised segment',
-    why: "MUI marks the selected tab with a 2px primary line under it, on a strip with no edge of its own, which reads as part of the surface below and needs a divider to hold it. Kilowatt draws tabs as a segmented control: the tabs sit in a track of `background.level1`, the recessed surface a step below the frame, and the selected one sits on a segment of `background.level5`, the highest surface, edged in `border.level1`, so the track reads as sunk and the segment as raised in both schemes (a tint such as `action.hover` lightens in dark, which would sink the segment instead). The segment is MUI's own indicator, filled out to the tab's size, so it still slides between tabs (stilled under reduced motion). The segment takes the theme radius and sits 4px inside the track, which rounds at one and a half times it, the segment's radius plus the gap (Rules → Concentric corners). Tabs have no `size` prop, so the segments are drawn at the small size the controls take (`small-size`): 32px tall with 12px across, close to a small button, which makes the track 40px, as tall as the small fields (an icon above its label makes a taller tab). The track hugs its tabs, except `variant=\"fullWidth\"`, which spans its container. The selected label is `text.primary` instead of `primary`, since the segment, not the color, marks it; the others stay `text.secondary`.",
+    title: 'Tooltips stay inside the scrolling area of their anchor, and hide when it is covered',
+    why: "MUI portals a tooltip to the document body and keeps it inside the viewport only, so a tooltip on something near the edge of the page's scrolling area (the app shell's `main`) spills over the navigation rail or the docked panels. Kilowatt keeps every tooltip inside its anchor's clipping parents (Popper's `altBoundary`, for both `preventOverflow` and `flip`), 8px in from their edge, so it shifts or flips to stay within the content it describes: the page, or a scrolling row such as a `ScrollRow` when its anchor is in one. It also hides while its anchor can't be seen, under a sticky header such as a page's filters, scrolled out of its container or off screen, and shows again when the anchor does: a tooltip is portaled, so no z-index can put it under the header. A tooltip that sets its own `slotProps.popper.modifiers` replaces this default.",
     options: () => ({
       components: {
-        MuiTabs: {
-          styleOverrides: {
-            root: {
-              // A stacking context, so the segment (z-index -1) paints above the track and below the labels.
-              isolation: 'isolate',
-              width: 'fit-content',
-              maxWidth: '100%',
-              // MUI's 48px minimum would hold the track above its 32px tabs.
-              minHeight: 0,
-              padding: 'calc(0.5 * var(--mui-spacing))',
-              borderRadius: 'calc(1.5 * var(--mui-shape-borderRadius))',
-              backgroundColor: 'var(--mui-palette-background-level1)',
-              '&:has(.MuiTab-fullWidth)': { width: '100%' },
-            },
-            // MUI sets the indicator's start and size inline (left and width across, top and height down);
-            // the other axis fills the tab.
-            indicator: {
-              zIndex: -1,
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-              width: 'auto',
-              height: 'auto',
-              borderRadius: 'var(--mui-shape-borderRadius)',
-              backgroundColor: 'var(--mui-palette-background-level5)',
-              border: '1px solid var(--mui-palette-border-level1)',
+        MuiTooltip: {
+          defaultProps: {
+            slotProps: {
+              popper: {
+                modifiers: [
+                  { name: 'preventOverflow', options: { altBoundary: true, padding: 8 } },
+                  { name: 'flip', options: { altBoundary: true, padding: 8 } },
+                  { name: 'hideWhenAnchorCovered', enabled: true, phase: 'afterWrite', fn: hideWhenAnchorCovered },
+                ],
+              },
             },
           },
         },
-        MuiTab: {
+      },
+    }),
+  },
+  {
+    id: 'avatar-contrast',
+    components: ['Avatar'],
+    area: 'Components',
+    title: 'Initials on an avatar read as text',
+    why: "MUI sets an avatar's initials in `background.default`, a pale surface here, on grey 400, which reads 1.7:1 on Kilowatt's surfaces. Kilowatt gives an avatar with no image `background.level0`, the step that stands apart from a card's `level3` in both schemes, under `text.primary`. One neutral color for everyone: a color per person would be a color with no meaning (Rules → Charts, Meaning is an assignment).",
+    options: () => ({
+      components: {
+        MuiAvatar: {
           styleOverrides: {
-            // Small, as the controls are: a 32px segment, so the track is 40px.
-            root: {
-              minHeight: 'calc(4 * var(--mui-spacing))',
-              padding: 'calc(0.5 * var(--mui-spacing)) calc(1.5 * var(--mui-spacing))',
-              '&.MuiTab-textColorPrimary.Mui-selected': { color: 'var(--mui-palette-text-primary)' },
+            colorDefault: {
+              backgroundColor: 'var(--mui-palette-background-level0)',
+              color: 'var(--mui-palette-text-primary)',
             },
-            labelIcon: { minHeight: 'calc(4 * var(--mui-spacing))', paddingTop: 'calc(0.5 * var(--mui-spacing))', paddingBottom: 'calc(0.5 * var(--mui-spacing))' },
           },
         },
       },
@@ -918,8 +923,8 @@ export const departures: Departure[] = [
   {
     id: 'brand-type',
     area: 'Typography',
-    title: 'A serif for branded moments',
-    why: "MUI's type scale is one family. Kilowatt adds one variant to it, `brand`: Besley, a Clarendon-style serif from Google Fonts, at regular (400, like every style, `regular-weight`), 40px with a line height of 1.2, and 32px below `sm`, where 40px would break a short heading over four lines. It's for branded moments only: a first login's and the upgrade pages' headings, and every report's title, which `PageHeader` sets in it at `h1`'s size (`titleVariant=\"brand\"`). A screen asks for `variant=\"brand\"` and sets the element with `component`; no component takes it by default. Everything else stays Roboto.",
+    title: 'A serif for the first login',
+    why: "MUI's type scale is one family. Kilowatt adds one variant to it, `brand`: Besley, a Clarendon-style serif from Google Fonts, at regular (400, like every style, `regular-weight`), 40px with a line height of 1.2, and 32px below `sm`, where 40px would break a short heading over four lines. It's for the first login's headings alone: no page, report or upgrade page sets it. A screen asks for `variant=\"brand\"` and sets the element with `component`; no component takes it by default. Everything else stays Roboto.",
     options: () => ({
       typography: {
         brand: { fontFamily: '"Besley", serif', fontWeight: 400, fontSize: '2rem', lineHeight: 1.2, '@media (min-width:600px)': { fontSize: '2.5rem' } },

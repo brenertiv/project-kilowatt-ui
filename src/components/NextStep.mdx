@@ -8,13 +8,14 @@ import * as NextStepStories from './NextStep.stories';
 
 # NextStep
 
-`NextStep` is a page's note bar: one bar under the page header that tells the person where things stand, in a few words that name the problem. The bar is the page's width and at least 48px tall, on `background.paper` with a `border.level0` edge and the theme radius. A mark leads it (`icon`, the app's assistant mark), the note follows in `subtitle2` and `secondary.main`, and a label ends it: **Explain**, with the `chat` icon, which hands the whole note to the app's assistant. The mark, the note and the label are one MUI `ButtonBase` (`@mui/material`, Material UI v9) with the hover tint, and a Dismiss `IconButton` sits beside it. A page with nothing to do says so in the same bar (“Nothing to do here: …”), with no label, and that bar is not a button. It's Kilowatt's own component, built on MUI's `ButtonBase`, `IconButton`, `Tooltip` and `Typography`, whose props are MUI's: see the [ButtonBase API](https://mui.com/material-ui/api/button-base/) and [IconButton API](https://mui.com/material-ui/api/icon-button/). `CardNextStep`, from the same file, is a step on a clickable Overview card: a plain caption line under the card's figure, because the whole card is the control.
+`NextStep` is a page's note bar: one bar under the page header that tells the person where things stand, in a few words that name the problem. The bar is the page's width and at least 48px tall, on `background.paper` with a `border.level0` edge and the theme radius. The agent's mark leads it (`icon`, `AgentIcon` by default), the note follows in `subtitle2` and `secondary.main`, and a label ends it: **Explain**, with the `chat` icon, which hands the whole note to the app's assistant. The mark, the note and the label are one MUI `ButtonBase` (`@mui/material`, Material UI v9) with the hover tint, and a Dismiss `IconButton` sits beside it. A page with nothing to do says so in the same bar (“Nothing to do here: …”), with no label, and that bar is not a button. It's Kilowatt's own component, built on MUI's `ButtonBase`, `IconButton`, `Tooltip` and `Typography`, whose props are MUI's: see the [ButtonBase API](https://mui.com/material-ui/api/button-base/) and [IconButton API](https://mui.com/material-ui/api/icon-button/). `CardNextStep`, from the same file, is a step on a clickable Overview card: a plain caption line under the card's figure, because the whole card is the control.
 
 <Canvas of={NextStepStories.WithAction} />
 
 ## When to use
 
-- Use `NextStep` under a page header, as the one bar between the title and the page's content, when the page has a note for the person: a problem, or that there is nothing to do.
+- Where the app's header shows the page's note, hand it over with `PageNote` in place of a `NextStep`: a header button that opens over the row, so the page keeps the space. A page has one or the other.
+- Use `NextStep` under a page header, where the note should stay in view, as the one bar between the title and the page's content, when the page has a note for the person: a problem, or that there is nothing to do.
 - It is the one thing that sits under a page title. The rules (Rules → Content and layout) keep a line of description out from under a title; this bar is not a description of the page but a note about its state. Don't let it carry what the page is for; that goes in the title.
 - The bar doesn't offer the page's own step. Put the step itself (a button that names the contacts, an upload) in the page's content or in `PageHeader`'s `actions`.
 - Use `CardNextStep` for a step on an Overview card that opens its page: a caption under the figure, so a count isn't left on its own. The card's `CardActionArea` is the one control; opening the card leads to where the step is taken.
@@ -37,24 +38,23 @@ Then, on a page:
 ```tsx
 <PageHeader title="Properties" />
 <NextStep
-  icon={assistantMark}
   state="3 of 12 properties have no named contact. Reports for them go to the account owner."
   action={{ label: 'Name the Contacts', onClick: openContacts }}
 />
 ```
 
-The bar shows the note in a few words: `summary`, or `shortNote(state)`, which keeps the first sentence and drops what follows a comma, a semicolon, a bracket or a colon (a label of one or two words before a colon stays). Here it reads “3 of 12 properties have no named contact”, and Explain hands on both sentences. `action` is the step the page has; the bar never draws or calls it, and reads it only to tell a note with something to do, which has Explain, from one without. `icon` is a slot: Kilowatt holds no assistant mark, so the app passes its own, 24px and decorative.
+The bar shows the note in a few words: `summary`, or `shortNote(state)`, which keeps the first sentence and drops what follows a comma, a semicolon, a bracket or a colon (a label of one or two words before a colon stays). Here it reads “3 of 12 properties have no named contact”, and Explain hands on both sentences. `action` is the step the page has; the bar never draws or calls it, and reads it only to tell a note with something to do, which has Explain, from one without. `icon` is a slot with a default, the agent's mark (`AgentIcon`) at 24px; a mark of your own is decorative too.
 
 A page with nothing to do:
 
 ```tsx
-<NextStep icon={assistantMark} state="Nothing to do here: every property has a named contact." />
+<NextStep state="Nothing to do here: every property has a named contact." />
 ```
 
 A bar with its own label and action, in place of Explain:
 
 ```tsx
-<NextStep icon={assistantMark} state="Six things need a decision this week." ask={{ label: 'Help Me Prioritize', onClick: openAssistant }} />
+<NextStep state="Six things need a decision this week." ask={{ label: 'Help Me Prioritize', onClick: openAssistant }} />
 ```
 
 On a clickable Overview card, under the figure:
@@ -90,7 +90,7 @@ import { CardNextStep } from 'src/components/NextStep';
 - Don't open a dialog from Explain; it hands the note to the app's assistant.
 - Do put the page's own step in the page's content or in `PageHeader`'s `actions`.
 - Don't add a second button to the bar; it has its one label and Dismiss.
-- Do pass the app's assistant mark as `icon`, the same mark on every page.
+- Do leave `icon` off, so the agent's mark is the same on every page.
 - Don't use the mark to carry a status or a severity; the note's words do that.
 - Do use `CardNextStep` on a card whose whole surface is a `CardActionArea`.
 - Don't put a `NextStep` or any button inside a clickable card; a button can hold no other control, so the step is plain text there.
@@ -103,6 +103,7 @@ import { CardNextStep } from 'src/components/NextStep';
 - `icon-button-radius`: Dismiss takes the theme radius (8px) instead of MUI's circle.
 - `icons`: the `chat` and `close` icons are Material Symbols through `Icon`, not `@mui/icons-material`.
 - `small-size`: Dismiss stays at `IconButton`'s small size, the default.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 The label is set in the `button` type style, so it is shown as written, in Title Case. Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
 
@@ -117,6 +118,7 @@ The label is set in the `button` type style, so it is shown as written, in Title
 
 ## Related
 
+- `PageNote` for the same note in the app's header, and `AgentIcon`, the mark.
 - `PageHeader`, which the line sits under.
 - `Card` → Clickable for a card whose whole surface is a control.
 - `SourceFigure` for the figure `CardNextStep` sits under (`PlainFigure`).

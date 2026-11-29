@@ -65,6 +65,8 @@ import { TruncatedText } from 'src/components/TruncatedText';
 - **Units sit in the header.** “Energy (kWh)” in the header and bare numbers in the cells, unless the units differ by row.
 - **A missing value shows the missing mark.** A cell with no value shows `DataMark` (`src/components/DataMark`): a dash with a marker, and the state and reason in its tooltip and accessible name. Never a bare dash, never a blank cell and never 0. It sorts as zero, so it comes first ascending and last descending, and it keeps its mark wherever it lands. A missing fact that was never recorded (a property with no floor area on record) says so in words instead, “Not recorded” in `text.secondary`, as `ScopePicker`'s filter table does.
 - **An estimated value is marked est.** A value its source estimated (a utility's estimated read, a bill marked estimated) is the value as its source reported it, followed by the word **est.** in `text.secondary`: “1,240 est.”. The marker is a word, not an icon or a color, so it reads without a tooltip and in an export. It carries a `Tooltip` saying “Estimated by {source}” (never “estimated” alone, and never Enertiv), on hover and on keyboard focus, and where the cell's number opens its provenance, the marker opens it too. A total never takes one mark for the estimates inside it; it says what it includes instead.
+- **Two lines a cell, at most.** A cell's text wraps to two lines and is then cut off, with the full text in a tooltip: `TruncatedText` with `lines={2}`. A second line is a fact about the first (an address under a name), never a third.
+- **No caption.** The table's title names it, and no sentence under the title or over the rows says what it counts or where it came from: that goes in the explanation of the figure it qualifies, or in the export's note. A count of filtered rows is a state, not a caption, and stays.
 - **Headers are sentence case**, and name what's in the column. Set each in `HeaderLabel`, so it stays on one line, truncated with a tooltip, and its column is at least its longest word.
 
 ## Variants
@@ -131,6 +133,8 @@ import { TruncatedText } from 'src/components/TruncatedText';
 - Don't center numbers or mix decimal places in a column; align them right with one number of decimals.
 - Do set headers in `HeaderLabel`, so the header row stays one line.
 - Don't let a long header wrap or set a column's width to fit it; `HeaderLabel` truncates it, with the full text in a tooltip.
+- Do keep a cell to two lines, with `TruncatedText` and `lines={2}`.
+- Don't put a caption or a paragraph over or under a table; put what it says in a figure's explanation or the export's note.
 - Do page rows you already hold with `usePagedRows`, and a cursor-paged list with Load More.
 - Don't mix the two in one table, or show a pager at ten rows or fewer.
 - Do show `DataMark` for a missing value, and sort it as zero with its mark kept.

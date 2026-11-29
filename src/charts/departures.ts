@@ -38,7 +38,9 @@ export type ChartName =
   | 'MekkoChart'
   | 'ParetoChart'
   | 'BubbleChart'
-  | 'StripPlot';
+  | 'StripPlot'
+  | 'FunnelChart'
+  | 'MirrorChart';
 
 /** What a theme entry's `apply` works with, for one chart root and color scheme. */
 export type ChartThemeContext = {
@@ -129,12 +131,14 @@ const all: ChartName[] = [
   'ParetoChart',
   'BubbleChart',
   'StripPlot',
+  'FunnelChart',
+  'MirrorChart',
 ];
 const xy: ChartName[] = ['LineChart', 'MonthLinesChart', 'ColumnChart', 'IntervalChart', 'ComboChart'];
 /** XY charts with a vertical value axis: a waterfall, a Mekko, a Pareto and a bubble chart, beside the time and column charts. */
 const vertical: ChartName[] = [...xy, 'WaterfallChart', 'MekkoChart', 'ParetoChart', 'BubbleChart'];
-/** XY charts whose rows run down the left: bars, dumbbells, bullets and strips. */
-const rowed: ChartName[] = ['DumbbellChart', 'BulletChart', 'StripPlot'];
+/** XY charts whose rows run down the left: bars, dumbbells, bullets, strips and mirrors. */
+const rowed: ChartName[] = ['DumbbellChart', 'BulletChart', 'StripPlot', 'MirrorChart'];
 /** Charts with an amCharts legend. */
 const legended: ChartName[] = [...xy, 'RadarChart', 'MekkoChart', 'ParetoChart'];
 /** Charts off the XY grid that still draw gridlines, write axis numbers or carry a legend. */
@@ -486,7 +490,7 @@ export const chartDepartures: ChartDeparture[] = [
     id: 'point-markers',
     kind: 'convention',
     title: 'Markers only where they say something',
-    why: "amCharts draws no markers until a bullet is added, and charts then tend to mark every point. Kilowatt draws none by default; `markers: 'last'` marks the latest reading, and `'all'` marks every point of sparse data, where each point is a reading, as `MonthLinesChart` marks every month so a lone month with data still shows. A marker is a 4px dot in the line's color (or its band's) ringed in the card surface, so it stays legible where lines cross.",
+    why: "amCharts draws no markers until a bullet is added, and charts then tend to mark every point. Kilowatt draws none by default; `markers: 'last'` marks the latest reading, and `'all'` marks every point of sparse data, where each point is a reading, as `MonthLinesChart` marks every month so a lone month with data still shows. A monthly line of usage or its cost is one such: every month with a value is marked. A marker is a 4px dot in the line's color (or its band's) ringed in the card surface, so it stays legible where lines cross.",
     charts: ['LineChart', 'MonthLinesChart', 'Sparkline', 'RadarChart', 'ComboChart', 'ParetoChart'],
     convention: {
       amchartsDefault: 'No bullets; when added, usually on every point',
@@ -742,5 +746,31 @@ export const chartDepartures: ChartDeparture[] = [
       where: "Every chart of many items' values by group",
     },
     check: /locationY/,
+  },
+  {
+    id: 'funnel-steps',
+    kind: 'convention',
+    title: 'A funnel is one color, with its steps as text',
+    why: "amCharts' funnel takes a color per slice from its color set and labels the slices on the canvas, in a column beside a vertical funnel. The steps are one thing narrowing, not categories, so Kilowatt draws every slice in the first series color with a faint band of it between slices, runs the funnel left to right so it reads as a sequence in a wide card, and writes each step's count, its share of the first and its name under its slice as page text, in order for screen readers.",
+    charts: ['FunnelChart'],
+    convention: {
+      amchartsDefault: 'A vertical funnel, a `ColorSet` color per slice, labels and ticks on the canvas',
+      kilowatt: "`orientation: 'horizontal'`, `colors.series[0]` for every slice, no canvas labels or ticks; an ordered list under the canvas with each count, share and name",
+      where: 'Every funnel, used only where a spec names one',
+    },
+    check: /FunnelSeries\.new/,
+  },
+  {
+    id: 'mirrored-sides',
+    kind: 'convention',
+    title: 'A mirror has one scale and no minus signs',
+    why: "amCharts' stacked bar chart with negative values draws one side to the left of 0 by making its values negative, and names each side with a label inside the plot that can sit over the bars. The sign is only how it's drawn, so Kilowatt leaves it off the axis, the labels and the tooltips; gives both sides one scale to the same end, so 0 is the middle and lengths compare across it; names each side over its half of the plot with a dot in its color, in place of a legend; and writes No data beside 0 where a side has no value, so a gap never reads as zero.",
+    charts: ['MirrorChart'],
+    convention: {
+      amchartsDefault: 'Negative values with a number format that drops the sign, side names as labels inside the plot, cursor zoom',
+      kilowatt: '`left` and `right` as positive numbers in the first two `chart.series` colors, one symmetric value axis with no signs, `leftName` and `rightName` over their halves, compact values at the bars\' outer ends, no zoom',
+      where: 'Every chart of one measure in two parts either side of 0',
+    },
+    check: /strictMinMax: true/,
   },
 ];
