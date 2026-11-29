@@ -662,10 +662,10 @@ export const departures: Departure[] = [
     area: 'Typography',
     components: [
       'Autocomplete', 'Button', 'ButtonGroup', 'Checkbox', 'Chip', 'FormControl', 'FormControlLabel', 'InputBase', 'InputLabel',
-      'OutlinedInput', 'Radio', 'Select', 'Switch', 'TextField', 'ToggleButton', 'ToggleButtonGroup',
+      'Menu', 'MenuItem', 'OutlinedInput', 'Radio', 'Select', 'Switch', 'TextField', 'ToggleButton', 'ToggleButtonGroup',
     ],
-    title: 'One text size for controls and fields',
-    why: "At the small size MUI sets button, toggle button and chip text at 13px, tabs and pagination at 14px, and field text, field labels and control labels in `body1`, 16px, so a row of controls reads in three sizes. Kilowatt sets all of it at 14px, `body2`'s size, the size tabs and pagination already have. Fields go back to 16px on a touch screen (`pointer: coarse`), so Safari on iOS doesn't zoom the page when one is focused. Fields keep their height at either size: their line is 23px, MUI's 1.4375em of 16px, set in rem so it no longer follows the text. Small buttons and toggle buttons take a 24px line instead of MUI's 1.75, so they stay on whole pixels: a small button is 32px, as tall as a tab, and a toggle button 40px, as tall as a field.",
+    title: 'One text size for controls, fields and menus',
+    why: "At the small size MUI sets button, toggle button and chip text at 13px, tabs and pagination at 14px, and field text, field labels and control labels in `body1`, 16px, so a row of controls reads in three sizes, and the menus they open (menu items, a select's options, an autocomplete's options) are `body1` too. Kilowatt sets all of it at 14px, `body2`'s size, the size tabs and pagination already have. Fields go back to 16px on a touch screen (`pointer: coarse`), so Safari on iOS doesn't zoom the page when one is focused. Fields keep their height at either size: their line is 23px, MUI's 1.4375em of 16px, set in rem so it no longer follows the text. Small buttons and toggle buttons take a 24px line instead of MUI's 1.75, so they stay on whole pixels: a small button is 32px, as tall as a tab, and a toggle button 40px, as tall as a field.",
     options: () => {
       const text = '0.875rem';
       const touch = { '@media (pointer: coarse)': { fontSize: '1rem' } };
@@ -678,6 +678,8 @@ export const departures: Departure[] = [
           MuiInputBase: { styleOverrides: { root: { fontSize: text, lineHeight: '1.4375rem', ...touch }, input: { height: '1.4375rem' } } },
           MuiInputLabel: { styleOverrides: { root: { fontSize: text, lineHeight: '1.4375rem', ...touch } } },
           MuiSelect: { styleOverrides: { select: { minHeight: '1.4375rem' } } },
+          MuiMenuItem: { styleOverrides: { root: { fontSize: text, '& .MuiListItemText-primary': { fontSize: text } } } },
+          MuiAutocomplete: { styleOverrides: { paper: { fontSize: text } } },
         },
       };
     },
