@@ -165,6 +165,7 @@ Test the phone layout on a real iPhone (with Safari's toolbar at the bottom and 
 - `paper-surface-levels`: the drawers, the floating panel, the menus and the header take their surface from their elevation: the floating panel and the record in `detail` are on level3, the company menu on the menu surface (level4), the phone menu on level5, and the header is transparent, on the frame's level2 (on phones, set to level2 so the page scrolls under it). The docked panel and the aside, docked or floating, sit on level1, a step darker than the frame; on the floating aside that's set over `elevation={0}`, with the divider and a shadow in both schemes, the docked column's surface lifted off the page. In the dark scheme the menus, the phone menu, the bottom sheet and the search dialog sit on level2 with the divider as their edge, the frame's own surface.
 - `soft-shadow`: not used by the shell; its floating layers keep `theme.shadows`. A composer in the aside takes a raised surface framed in the `divider`, with no shadow.
 - `selected-fills-icons`: the current section and page show their icons filled.
+- `image-aspect-ratios`: a section's initials avatar and the company logo's tile are 1:1; the logo sits whole in its tile (`contain`) rather than cropped.
 - `icon-button-radius`: the rail's and header's icon buttons round at the theme radius.
 - `icons`: every icon is a Material Symbol through `Icon`.
 - `small-size`: icon buttons (the rows' More Actions included), toggle buttons, the search fields and the inline filter stay at `small`, the default.
