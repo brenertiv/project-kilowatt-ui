@@ -18,11 +18,11 @@ function storySources(): string[] {
 const importPattern =
   /^\s*(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm;
 
-/** Bare package specifiers imported at runtime: no relative or `src/` paths, no type-only imports, no CSS. */
+/** Bare package specifiers imported at runtime: no relative or `src/` paths, no type-only imports, no CSS, no Vite asset queries (`?worker&url`), which aren't pre-bundled. */
 function packageImports(source: string): string[] {
   return [...source.matchAll(importPattern)]
     .map((match) => match[1] ?? match[2])
-    .filter((specifier) => !/^(\.|src\/)/.test(specifier) && !specifier.endsWith('.css'));
+    .filter((specifier) => !/^(\.|src\/)/.test(specifier) && !/\.css$|\?/.test(specifier));
 }
 
 describe('storyDeps', () => {

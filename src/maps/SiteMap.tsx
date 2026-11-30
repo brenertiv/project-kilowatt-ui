@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl, { type LngLatBoundsLike } from 'maplibre-gl';
+import { Map as MapLibreMap, setWorkerUrl, type LngLatBoundsLike } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { MapboxOverlay } from '@deck.gl/mapbox';
+import { MapLibreOverlay } from '@deck.gl/maplibre';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
@@ -13,6 +14,9 @@ import { visuallyHidden } from '@mui/utils';
 import { Icon } from '../icons';
 import { useResolvedScheme } from '../mui/useResolvedScheme';
 import { basemapStyle, mapColors } from './theme';
+
+// MapLibre parses tiles in a worker, and a bundler has to be told where that file is (docs/host-setup.md).
+setWorkerUrl(workerUrl);
 
 /** One site on the map: where it is, its name, and optionally a value and how it takes its color. */
 export type MapSite = {
@@ -88,8 +92,8 @@ function siteBounds(sites: MapSite[]): LngLatBoundsLike | undefined {
  */
 export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = false }: SiteMapProps) {
   const container = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<maplibregl.Map | null>(null);
-  const [overlay, setOverlay] = useState<MapboxOverlay | null>(null);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [overlay, setOverlay] = useState<MapLibreOverlay | null>(null);
   const [hover, setHover] = useState<{ site: MapSite; left: number; top: number } | null>(null);
   const scheme = useResolvedScheme();
   const bounds = useMemo(() => siteBounds(sites), [sites]);
@@ -102,14 +106,14 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
   // The map, made once. It opens on an empty style, which shows the card surface until the basemap loads.
   useEffect(() => {
     if (!container.current) return;
-    const instance = new maplibregl.Map({
+    const instance = new MapLibreMap({
       container: container.current,
       style: { version: 8, sources: {}, layers: [] },
       cooperativeGestures: true,
       attributionControl: { compact: true },
     });
-    const deck = new MapboxOverlay({ layers: [], pickingRadius });
-    instance.addControl(deck as unknown as maplibregl.IControl);
+    const deck = new MapLibreOverlay({ layers: [], pickingRadius });
+    instance.addControl(deck);
     setMap(instance);
     setOverlay(deck);
     return () => instance.remove();

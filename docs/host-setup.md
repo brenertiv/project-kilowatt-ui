@@ -75,6 +75,19 @@ const style = await basemapStyle(scheme, glyphs);
 
 Anywhere else, pass the URL as a string: `https://example.com/kilowatt/map-fonts/{fontstack}/{range}.pbf`.
 
+## Set the map worker
+
+MapLibre 6 parses tiles in a worker file it can't find inside a bundle, so an app that rebuilds the maps gives it the URL once, before the first map. With Vite, as `src/maps/SiteMap.tsx` does it:
+
+```ts
+import { setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+setWorkerUrl(workerUrl);
+```
+
+With webpack, pass `new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).toString()` instead. Use `MapLibreOverlay` from `@deck.gl/maplibre`: `@deck.gl/mapbox` doesn't support MapLibre 6. MapLibre 6 needs WebGL2 and ships only as ES modules, without a default export.
+
 ## Set the scheme before the first paint
 
 Use this only if the host renders on the server. Kilowatt switches schemes with a `dark` class on `<html>` (the `css-variables` departure), and `MuiProvider` sets that class after the client runs. A server-rendered page paints before then, so a viewer in dark sees it in light until the client takes over. A host that renders only on the client has no server HTML to paint, and doesn't need this.
