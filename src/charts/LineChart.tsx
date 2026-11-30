@@ -84,6 +84,8 @@ export type LineChartProps = {
   dateField?: string;
   /** The time between rows. Default `'day'`. */
   interval?: 'hour' | 'day' | 'month' | 'quarter' | 'year';
+  /** Draws each value flat across its whole period, with a riser to the next, instead of sloping from point to point: for a value that holds for the period rather than at a moment in it, such as a month's data coverage. A period with no value is a gap its own width. Default `false`. */
+  step?: boolean;
   /** The top of the value axis in `unit`, for a measure with a fixed ceiling: `100` for a score or a percentage. Default none: the axis fits the data. */
   max?: number;
   /** The plot's height in pixels. Default `240`. */
@@ -119,6 +121,7 @@ function quietRange(item: am5.DataItem<am5xy.IAxisDataItem>) {
  * fixed `slot`; `neutral` lines (a baseline, the previous period) take `chart.neutral`. The
  * chart sits in a `figure` named by `summary`. Put it in a `Card` under a `CardHeader`.
  * Two units at most: lines marked `right` plot on a second value axis in `rightUnit`.
+ * A value that holds for its whole period is drawn flat across it with `step`.
  * Targets are dashed `references`; stretches of time are named `ranges`; a forecast continues its line
  * dashed from `projectedFrom`; a trailing month still being billed is dashed and counted through `stillBilling`;
  * a score takes the intents band by band through `bands`. With `onMissingClick`, a period with no value
@@ -138,6 +141,7 @@ export function LineChart({
   summary,
   dateField = 'date',
   interval = 'day',
+  step = false,
   max,
   height = 240,
   inset = 2,
@@ -153,7 +157,8 @@ export function LineChart({
         am5xy.DateAxis.new(root, {
           // A quarter is three months to amCharts.
           baseInterval: interval === 'quarter' ? { timeUnit: 'month', count: 3 } : { timeUnit: interval, count: 1 },
-          renderer: am5xy.AxisRendererX.new(root, { minGridDistance: 60 }),
+          // A step spans its period, so a label sits under the middle of its own period, not on its edge (amCharts centers labels there with the minor grid on).
+          renderer: am5xy.AxisRendererX.new(root, { minGridDistance: 60, minorGridEnabled: step }),
         }),
       );
       // A label at the plot's left edge would sit half outside the chart, so none is drawn there.
@@ -197,10 +202,18 @@ export function LineChart({
       const billing = new Map(stillBilling.map((month) => [Number(month.month), month]));
       const billingFrom = billing.size ? Math.min(...billing.keys()) : undefined;
       const strokes = seriesColors(series, colors);
+      const Line = step ? am5xy.StepLineSeries : am5xy.LineSeries;
+      // The dashed stretch of a line from a row's date through the last row. Points sit mid-interval on a date axis, so a
+      // line's stretch starts half an interval early, at the last solid point; a step starts with its own period. It ends
+      // past the last row: amCharts' month is a nominal 30 days, and a step fills all 31.
+      const dashedFrom = (date: number) => {
+        const period = xAxis.baseDuration();
+        return xAxis.makeDataItem({ value: step ? date : date - period / 2, endValue: last + period * (step ? 2 : 1) });
+      };
       const lines = series.map(({ field, name, dashed, right, neutral, projectedFrom, projectedNote = 'projected', markers, bands = [] }, i) => {
         const lineUnit = right && rightUnit ? rightUnit : unit;
         const line = chart.series.push(
-          am5xy.LineSeries.new(root, {
+          Line.new(root, {
             // With two units, the legend names each line's unit, so a line isn't tied to its axis by color alone.
             name: rightUnit ? `${name} (${lineUnit})` : name,
             xAxis,
@@ -230,10 +243,8 @@ export function LineChart({
         }
 
         // A projection continues the line dashed in its own hue, from the last measured point through the last row.
-        // Points sit mid-interval on a date axis, so the range starts half an interval early and ends one late.
         if (projectedFrom !== undefined) {
-          const step = xAxis.baseDuration();
-          const item = xAxis.makeDataItem({ value: projectedFrom - step / 2, endValue: last + step });
+          const item = dashedFrom(projectedFrom);
           const range = line.createAxisRange(item) as am5xy.ILineSeriesAxisRange;
           range.strokes?.template.setAll({ stroke: strokes[i], strokeWidth: 2, strokeDasharray: dash });
           quietRange(item);
@@ -243,8 +254,7 @@ export function LineChart({
         // neutral line (a baseline, the previous period) isn't this period's billing, so it stays as it is.
         const billed = neutral ? undefined : billingFrom;
         if (billed !== undefined) {
-          const step = xAxis.baseDuration();
-          const item = xAxis.makeDataItem({ value: billed - step / 2, endValue: last + step });
+          const item = dashedFrom(billed);
           const range = line.createAxisRange(item) as am5xy.ILineSeriesAxisRange;
           range.strokes?.template.setAll({ stroke: strokes[i], strokeWidth: 2, strokeDasharray: stillBillingDash });
           quietRange(item);
@@ -300,7 +310,7 @@ export function LineChart({
         missingPeriodClicks(chart, rowAt, series.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, max, onMissingClick, onPeriodClick, onHover],
+    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, step, max, onMissingClick, onPeriodClick, onHover],
   );
   const ref = useChart(build);
   const caption = stillBillingCaption(stillBilling, (month) => monthName.format(Number(month)));

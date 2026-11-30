@@ -15,6 +15,7 @@ A line chart shows how values change over time. `LineChart` is Kilowatt's refere
 ## When to use
 
 - Use a line chart for a measure over time: daily energy use, demand through a day, monthly cost.
+- Use its `step` variant for a value that holds for a whole period rather than at a moment in it, such as a month's data coverage.
 - For values across categories that aren't time (buildings, utilities), use a column chart.
 - For parts of one whole, with six parts or fewer, use a donut chart.
 - For more than six lines, group the smallest into "Other", split the chart, or show a table.
@@ -65,6 +66,9 @@ import { scoreBands } from 'src/charts/meanings';
 // Measured, then projected: one line, dashed from the first projected month.
 <LineChart data={emissions} series={[{ field: 'emissions', name: 'Emissions', projectedFrom: Date.UTC(2026, 10, 1) }]} unit="tCO₂e" interval="month" summary="…" />
 
+// One value for each whole month: flat across the month, with a riser to the next.
+<LineChart data={coverage} series={[{ field: 'coverage', name: 'Data coverage' }]} unit="%" interval="month" step max={100} summary="…" />
+
 // By month, with the trailing month still being billed: dashed, with its count in the tooltip and under the chart.
 <LineChart data={cost} series={[{ field: 'cost', name: 'Utility cost', markers: 'all' }]} unit="USD" interval="month" stillBilling={[{ month: Date.UTC(2026, 9, 1), billed: 9, properties: 18 }]} summary="…" />
 
@@ -88,6 +92,7 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - **Time ranges.** A stretch of time the line is read in, such as the window a finding is about: `ranges`, a named span behind the gridlines (`action.selected` in light, `background.level1` in dark; Rules → Charts), named inside at the top right in `text.secondary`. A name wider than its band runs left over the plot.
 - **Projected.** One line measured up to a date and projected after it: `projectedFrom` continues the line dashed in its own hue, and the tooltip says "projected". For a stretch that's provisional rather than projected, set `projectedNote` to what the tooltip should say instead.
 - **Still being billed.** On a chart by month (`interval="month"`), `stillBilling` names the trailing months with bills for fewer than nine in ten of the properties in scope (`isStillBilling` from `src/charts/stillBilling` holds the rule), each by its timestamp with its count: `{ month: Date.UTC(2026, 9, 1), billed: 9, properties: 18 }`. Every line that isn't `neutral` runs dashed in its own hue from the last month billed in full, a marker on such a month is hollow, its tooltip adds "Still being billed: 9 of 18 properties", and the same line sits under the chart, naming each month when there are several. Leave a month out once it passes nine in ten, and it draws solid.
+- **Monthly coverage.** One value for each whole period: `step` (amCharts' `StepLineSeries`) draws it flat from the period's first day to its last, with a riser to the next, so one coverage percentage reads as the whole month's and no slope suggests values between months. A month with no value is a gap its own width, and a lone month with data still shows, so it needs no `markers`. The date axis centers each label under its own period. Set `max={100}`. Dashes from `projectedFrom` and `stillBilling` start with their period.
 - **Missing period.** A period with no value breaks the line, never a zero and never a line across it. With `onMissingClick`, a click on that period's place in the plot calls the handler with its row (the row is in `data` with its date and no series field), and the pointer is a hand there, so a page can open what explains the gap. Keep the handler stable (`useCallback`), since the chart is rebuilt when it changes; with several lines, a period counts as missing only when none of them has a value in it.
 - **Open a period.** With `onPeriodClick`, a click anywhere on a period's place in the plot hands its row back, whether or not it has a value, and the pointer is a hand over the plot, so a page can open the period (a month's details). It covers the periods `onMissingClick` would, so give one or the other.
 - **Follow the pointer.** `onHover` is called with the row of the period under the pointer as it moves, and with none when it leaves, so a page can show that period's figures beside the chart.
@@ -116,6 +121,8 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - Don't mark a month still being billed with `projectedFrom`, a ≈ sign or a lighter color; it isn't a projection, and it says how many properties are billed.
 - Do read a score against `scoreBands`, so every score chart bands alike.
 - Don't color a score by status and add another colored line; color a chart by series or by status.
+- Do use `step` where each value is one figure for its whole period, such as monthly coverage.
+- Don't use `step` for a reading that changes through the period (demand, temperature), or in place of columns for amounts (a month's kWh or cost).
 - Do group or switch to a table past six lines.
 - Don't show more than six colored lines; the hues stop being told apart.
 - Do give `onMissingClick` a second way through that isn't the pointer, such as the same periods in a table.

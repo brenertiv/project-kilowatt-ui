@@ -259,6 +259,32 @@ export const StillBeingBilled: Story = {
   },
 };
 
+/** Synthetic data coverage by month, November 2025 to October 2026, in percent. */
+const monthlyCoverage = [72, 72, 81, 64.5, 64.5, 88, 93.4, 93.4, 100, 100, 96.8, 91].map((coverage, i) => ({ date: Date.UTC(2025, 10 + i, 1), coverage }));
+const coverageSeries = [{ field: 'coverage', name: 'Data coverage' }];
+
+/**
+ * One coverage percentage for each whole month: `step` draws it flat from the month's first day to its last, with a
+ * riser to the next, so nothing reads as a value between months.
+ */
+export const MonthlyCoverage: Story = {
+  name: 'Monthly coverage',
+  parameters: { card: { title: 'Data Coverage' } },
+  args: {
+    unit: '%',
+    data: monthlyCoverage,
+    series: coverageSeries,
+    interval: 'month',
+    step: true,
+    max: 100,
+    summary: 'Data coverage by month, November 2025 to October 2026: lowest at 64.5% in February and March 2026, 100% in July and August, and 91% in October.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /Data coverage by month/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
 /** Water use by month, synthetic, with no reading for March 2026: the row is there with its date and no value. */
 const waterByMonth: Record<string, number>[] = [3120, 2980, undefined, 3340, 3610, 3890].map((water, i) => ({
   date: Date.UTC(2026, i, 1),
