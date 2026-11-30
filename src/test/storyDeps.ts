@@ -30,7 +30,7 @@ export const storyDeps = [
   '@amcharts/amcharts5/themes/Animated',
   '@amcharts/amcharts5/xy',
   '@deck.gl/layers',
-  '@deck.gl/mapbox',
+  '@deck.gl/maplibre',
   '@mui/material/Accordion',
   '@mui/material/AccordionDetails',
   '@mui/material/AccordionSummary',
