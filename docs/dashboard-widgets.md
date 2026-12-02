@@ -76,7 +76,7 @@ The other 35 widgets are KPI tiles, label–value lists, tables and maps: phase 
 - **Say when a month is still being billed.** A trailing month with bills for fewer than nine in ten of the properties in scope is still being billed (`isStillBilling` from `src/charts/stillBilling`; Rules → Charts): hand it to the chart as `stillBilling` with its count, so it's dashed and says "Still being billed: 9 of 18 properties", and a smaller month doesn't read as a drop. Once it passes nine in ten it's a complete month.
 - **Running totals become yearly amounts.** The Carbon Planner reports savings and avoided CO₂ as running totals (`cumulative_cost_savings`, `cumulative_co2_reduction`). A year's amount is the total's change from the year before; never subtract a running total from a yearly figure.
 - **Compare like with like.** Scale a partial month by its `coverage` before comparing it, and leave out buildings with gaps from a total over time, saying under the chart which ones.
-- **Meanings by API name.** Look up colors with the API's name for the thing (`Natural Gas`, `Requires Attention`), then show it in sentence case. A translated label never reaches a lookup.
+- **Meanings by API name.** Look up colors with the API's name for the thing (`Natural Gas`, `Requires Attention`), then show it in Title Case. A translated label never reaches a lookup.
 - **One state per card.** Combine every request a card makes into one `AsyncContent` state, so a card doesn't show half its data.
 - **Name the chart.** Every chart's `summary` states its numbers: the latest value, the change, what stands out.
 
