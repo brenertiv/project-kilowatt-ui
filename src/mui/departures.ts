@@ -538,7 +538,7 @@ export const departures: Departure[] = [
     area: 'Typography',
     components: ['Button', 'ToggleButton', 'Tab', 'Fab', 'BottomNavigationAction'],
     title: 'Button labels in Title Case',
-    why: "MUI uppercases every label set in the `button` type style. Kilowatt shows labels as written, and writes them in Title Case. CSS can't do Title Case (`capitalize` also capitalizes minor words such as \"and\"), so it's a writing convention: what's in the code is what people and screen readers get, and it carries through translation. Rules → Content and layout carries the same case to every name, not only buttons.",
+    why: "MUI uppercases every label set in the `button` type style. Kilowatt shows labels as written, and writes them in Title Case. CSS can't do Title Case (`capitalize` also capitalizes minor words such as \"and\"), so it's a writing convention: what's in the code is what people and screen readers get, and it carries through translation. Rules → Content and layout carries the same case to every control and headline, not only buttons.",
     options: () => ({ typography: { button: { textTransform: 'none' } } }),
     convention: {
       muiDefault: 'Labels uppercased by `typography.button.textTransform`',

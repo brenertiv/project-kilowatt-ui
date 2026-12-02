@@ -37,7 +37,7 @@ const segments = statusCounts.map(({ status, count }) => ({
 </CardContent>
 ```
 
-The bar and its legend order the parts by color, lightest at the left to darkest at the right across all of them, and the reverse in dark (Rules → Charts → A stack runs dark to light), so the order on screen isn't the order of `segments` and can differ between light and dark. A `negative` part comes last, after its positive, in both schemes. Parts of one color keep the order they're passed in, and screen readers hear the legend in that order. Look meanings up by the API's name (`workOrderStatusIntents['In Progress']`), then show the name in sentence case.
+The bar and its legend order the parts by color, lightest at the left to darkest at the right across all of them, and the reverse in dark (Rules → Charts → A stack runs dark to light), so the order on screen isn't the order of `segments` and can differ between light and dark. A `negative` part comes last, after its positive, in both schemes. Parts of one color keep the order they're passed in, and screen readers hear the legend in that order. Look meanings up by the API's name (`workOrderStatusIntents['In Progress']`), then show the name in Title Case.
 
 ## Variants
 
