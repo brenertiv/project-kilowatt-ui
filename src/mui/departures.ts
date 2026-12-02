@@ -472,9 +472,21 @@ export const departures: Departure[] = [
     id: 'data-grid-row-border',
     area: 'Components',
     components: ['DataGrid'],
-    title: 'Data Grid rows divide with `divider`',
-    why: "MUI X draws the Data Grid's lines in the table cell's border color, MUI's mix of `divider` toward white in light and black in dark, which nearly disappears on Kilowatt's surfaces (`table-cell-border`). Kilowatt uses `divider` itself, so a grid's rows match a table's and the card frame around them.",
-    options: () => ({ components: { MuiDataGrid: { styleOverrides: { root: { '--DataGrid-rowBorderColor': 'var(--mui-palette-divider)' } } } } }),
+    title: 'Data Grid lines are `divider`',
+    why: "MUI X draws the Data Grid's lines in the table cell's border color, MUI's mix of `divider` toward white in light and black in dark, which nearly disappears on Kilowatt's surfaces (`table-cell-border`). Kilowatt uses `divider` itself for every grid line (rows, the line under the toolbar, the column separators and the line over the pager), so a grid's lines match a table's and the card frame around them; in dark, MUI X's mix is near-black against the card.",
+    options: () => ({
+      components: {
+        MuiDataGrid: {
+          styleOverrides: {
+            root: {
+              '--DataGrid-rowBorderColor': 'var(--mui-palette-divider)',
+              // The grid sets its theme variables on its own class; naming the root class again outranks it.
+              '&.MuiDataGrid-root': { '--DataGrid-t-color-border-base': 'var(--mui-palette-divider)' },
+            },
+          },
+        },
+      },
+    }),
   },
   {
     id: 'data-grid-icons',
