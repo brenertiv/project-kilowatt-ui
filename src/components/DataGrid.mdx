@@ -99,7 +99,7 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 ## MUI departures
 
 - `data-grid-surface`: the grid, its header and its pinned cells sit on `background.level3`, the card surface, instead of `background.paper`, and the grid has no border or radius of its own, so the card's frame is the only one.
-- `data-grid-row-border`: row lines use `divider` instead of MUI's mix of it with white or black, so they show on a card and match a table's.
+- `data-grid-row-border`: every grid line (rows, under the toolbar, the column separators, over the pager) uses `divider` instead of MUI's mix of it with white or black, so they show on a card, match a table's and aren't near-black in dark.
 - `data-grid-icons`: the toolbar, sort arrows, column menu, filter panel and tree toggles use Material Symbols through `Icon` instead of MUI X's SVG icons.
 - `tabular-numerals`: every cell uses tabular digits, so a column of figures lines up.
 
