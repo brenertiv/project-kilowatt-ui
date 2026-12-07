@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
 import { visuallyHidden } from '@mui/utils';
@@ -23,6 +25,8 @@ export type Segment = {
    * dark, after its positive part, which takes `slot` 0 (brand blue) or 1 (aquaverde). Default `false`.
    */
   negative?: boolean;
+  /** A part the others' question can't be asked of, drawn without a fill: hatched in `chart.neutral` as a chart's item that doesn't count is, or outlined in it. Default none. */
+  unjudged?: 'hatched' | 'outlined';
 };
 
 export type SegmentedBarProps = {
@@ -32,6 +36,20 @@ export type SegmentedBarProps = {
   unit: string;
   /** What the whole is, for screen readers and as the legend's name: `Work orders by status`. */
   label: string;
+  /** The parts stay in the order given, in both schemes: the order a list under the bar reads in. Default `false`. */
+  inOrder?: boolean;
+  /** A bar that leads a page, 24px tall, with room for longer names in its legend. Default `false`. */
+  large?: boolean;
+  /** Called with a part's label when its legend entry is clicked, to open what it counts; each entry becomes a button, disabled where it counts nothing. Default none: the legend is read-only. */
+  onSelect?: (label: string) => void;
+  /** Writes each value in the legend, such as dollars with their sign. Default a whole number. */
+  formatValue?: (value: number) => string;
+};
+
+/** An unjudged part's drawing, which takes the place of its fill. */
+const unjudgedSx = (kind: 'hatched' | 'outlined', theme: Theme) => {
+  const color = (theme.vars ?? theme).palette.chart.neutral;
+  return { bgcolor: 'background.paper', border: 1, borderColor: color, ...(kind === 'hatched' && { backgroundImage: `repeating-linear-gradient(135deg, ${color} 0 2px, transparent 2px 6px)` }) };
 };
 
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
@@ -76,6 +94,17 @@ function placed(segments: Segment[], theme: Theme) {
   return segments.map((_, i) => ({ bgcolor: colors[i], order: light[i], ...theme.applyStyles('dark', { order: dark[i] }) }));
 }
 
+/** A legend entry: a row, or with `onSelect` a button of the row. */
+function Entry({ onSelect, selectable, children }: { onSelect?: () => void; selectable: boolean; children: ReactNode }) {
+  const row = { display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0, width: '100%' } as const;
+  if (!selectable) return <Box sx={row}>{children}</Box>;
+  return (
+    <ButtonBase onClick={onSelect} disabled={!onSelect} sx={{ ...row, justifyContent: 'flex-start', textAlign: 'start', borderRadius: 1, '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}>
+      {children}
+    </ButtonBase>
+  );
+}
+
 /**
  * The parts of one whole as segments of a single bar, with a legend that names each part, its value
  * and its share. Color follows the chart rules (Rules → Charts): a product meaning takes its series
@@ -86,7 +115,8 @@ function placed(segments: Segment[], theme: Theme) {
  * @summary Parts of one whole as segments of a bar, with a legend of values and shares.
  * @import import { SegmentedBar } from 'src/components/SegmentedBar';
  */
-export function SegmentedBar({ segments, unit, label }: SegmentedBarProps) {
+export function SegmentedBar({ segments, unit, label, inOrder = false, large = false, onSelect, formatValue = whole.format }: SegmentedBarProps) {
+  const order = inOrder ? { order: 0, '&&': { order: 0 } } : undefined;
   const total = segments.reduce((sum, { value }) => sum + value, 0);
   if (segments.some(({ status }) => status && status !== 'neutral') && segments.some(({ slot }) => slot !== undefined)) {
     console.warn('A SegmentedBar mixes series slots and statuses; color a bar by series or by status, not both (Rules → Charts).');
@@ -97,36 +127,38 @@ export function SegmentedBar({ segments, unit, label }: SegmentedBarProps) {
   return (
     <Box component="figure" aria-label={label} sx={{ m: 0 }}>
       {/* The bar repeats the legend in shape, so screen readers skip it. Gaps of the surface keep neighbouring parts apart. */}
-      <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: 12, borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}>
+      <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: large ? 24 : 12, borderRadius: 0, overflow: 'hidden', bgcolor: 'action.hover' }}>
         {segments.map((segment, i) =>
           segment.value > 0 ? (
-            <Box key={segment.label} sx={(theme) => ({ flexGrow: segment.value, flexBasis: 0, minWidth: 2, ...placed(segments, theme)[i] })} />
+            <Box key={segment.label} sx={(theme) => ({ flexGrow: segment.value, flexBasis: 0, minWidth: 2, ...placed(segments, theme)[i], ...(segment.unjudged && unjudgedSx(segment.unjudged, theme)), ...order })} />
           ) : null,
         )}
       </Box>
       <Box
         component="ul"
-        sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', columnGap: 3, rowGap: 1 }}
+        sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${large ? 256 : 180}px), 1fr))`, columnGap: 3, rowGap: 1 }}
       >
         {segments.map((segment, i) => (
           <Box
             component="li"
             key={segment.label}
             // The legend reads in the bar's order, so the item takes the place; its dot takes the color.
-            sx={(theme) => ({ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0, ...placed(segments, theme)[i], bgcolor: undefined })}
+            sx={(theme) => ({ minWidth: 0, ...placed(segments, theme)[i], bgcolor: undefined, ...order })}
           >
-            <Box aria-hidden sx={(theme) => ({ flex: 'none', width: 8, height: 8, borderRadius: '50%', alignSelf: 'center', bgcolor: placed(segments, theme)[i].bgcolor })} />
-            <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>
-              {segment.label}
-            </Typography>
-            <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {whole.format(segment.value)}
-              {/* The label names what's counted; screen readers hear the unit with each value too. */}
-              <Box component="span" sx={visuallyHidden}>{` ${unit}`}</Box>
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', minWidth: '4ch', textAlign: 'right' }}>
-              {total > 0 ? percent.format(segment.value / total) : '—'}
-            </Typography>
+            <Entry onSelect={onSelect && segment.value > 0 ? () => onSelect(segment.label) : undefined} selectable={Boolean(onSelect)}>
+              <Box aria-hidden sx={(theme) => ({ flex: 'none', width: 8, height: 8, borderRadius: '50%', alignSelf: 'center', bgcolor: placed(segments, theme)[i].bgcolor, ...(segment.unjudged && unjudgedSx(segment.unjudged, theme)) })} />
+              <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                {segment.label}
+              </Typography>
+              <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                {formatValue(segment.value)}
+                {/* The label names what's counted; screen readers hear the unit with each value too. */}
+                <Box component="span" sx={visuallyHidden}>{` ${unit}`}</Box>
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', minWidth: '4ch', textAlign: 'right' }}>
+                {total > 0 ? percent.format(segment.value / total) : '—'}
+              </Typography>
+            </Entry>
           </Box>
         ))}
       </Box>

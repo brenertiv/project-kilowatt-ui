@@ -24,6 +24,8 @@ export type ComparisonRow = {
   onOpen?: () => void;
   /** What the row opens, as its tooltip and in its name; it starts with a verb: `View March details for Harbor Point`. Default `View {label} details`. */
   openLabel?: string;
+  /** With the chart's `onRowClick`, whether this row is the one chosen (a filter it sets), as its button's `aria-pressed`. Default `false`. */
+  pressed?: boolean;
 };
 
 export type ComparisonBarsProps = {
@@ -39,10 +41,25 @@ export type ComparisonBarsProps = {
   limit?: number;
   /** What a row with no figure says in its place. Default `No data`. */
   empty?: string;
+  /** Makes each row without its own `onOpen` a toggle button that hands its row back, so the page can narrow to it (a filter); the row's `pressed` says which is chosen. Default none: the rows are plain. */
+  onRowClick?: (row: ComparisonRow) => void;
 };
 
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 });
 const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+
+/** A whole row as a button, with room around it for the hover tint without moving its text. */
+const rowButtonSx = {
+  display: 'block',
+  width: (theme: Theme) => `calc(100% + ${theme.spacing(2)})`,
+  mx: -1,
+  px: 1,
+  py: 0.75,
+  my: -0.75,
+  borderRadius: 1,
+  '&:hover': { bgcolor: 'action.hover' },
+  '&[aria-pressed="true"]': { bgcolor: 'action.selected' },
+} as const;
 
 /** A row's color, read through `theme.vars` so the bars follow the active color scheme. */
 function barColor(theme: Theme, neutral?: boolean): string {
@@ -55,13 +72,21 @@ function barColor(theme: Theme, neutral?: boolean): string {
  * first (`ranked`). The period that is the point takes the first series color and its baseline `chart.neutral`
  * (Rules → Charts, Highlight, don't rainbow); ranked rows share the first series color; a row with no figure is an
  * outline. Each row is named and writes its value in full, so nothing rests on the bar alone. A row with `onOpen` is a
- * button for the whole row. Built from MUI's `Box`, `ButtonBase` and `Typography`, as `SegmentedBar` is: a bar and its
+ * button for the whole row; with `onRowClick`, every other row is a toggle button that sets a filter. Built from MUI's `Box`, `ButtonBase` and `Typography`, as `SegmentedBar` is: a bar and its
  * label need no canvas, so every row takes the keyboard.
  *
  * @summary Figures as labelled bars: one against a neutral baseline, or a total's items ranked and openable.
  * @import import { ComparisonBars } from 'src/components/ComparisonBars';
  */
-export function ComparisonBars({ rows, unit, label, ranked = false, limit = ranked ? 10 : Infinity, empty = 'No data' }: ComparisonBarsProps) {
+export function ComparisonBars({
+  rows,
+  unit,
+  label,
+  ranked = false,
+  limit = ranked ? 10 : Infinity,
+  empty = 'No data',
+  onRowClick,
+}: ComparisonBarsProps) {
   const [all, setAll] = useState(false);
   const ordered = ranked ? [...rows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.label.localeCompare(b.label)) : rows;
   const top = Math.max(0, ...rows.map((row) => row.value ?? 0));
@@ -92,14 +117,15 @@ export function ComparisonBars({ rows, unit, label, ranked = false, limit = rank
                 aria-hidden
                 sx={(theme) => ({
                   height: 8,
-                  borderRadius: 1,
+                  // Chart marks have square corners (Rules → Charts).
+                  borderRadius: 0,
                   border: 1,
                   borderColor: none ? barColor(theme, row.neutral) : 'transparent',
                   bgcolor: none ? 'transparent' : 'background.level2',
                   overflow: 'hidden',
                 })}
               >
-                {!none && <Box sx={(theme) => ({ height: '100%', width: `${width}%`, bgcolor: barColor(theme, row.neutral), borderRadius: 1 })} />}
+                {!none && <Box sx={(theme) => ({ height: '100%', width: `${width}%`, bgcolor: barColor(theme, row.neutral) })} />}
               </Box>
               {row.note && (
                 <Typography variant="caption" color="textSecondary">
@@ -115,12 +141,20 @@ export function ComparisonBars({ rows, unit, label, ranked = false, limit = rank
                   <ButtonBase
                     onClick={row.onOpen}
                     aria-label={`${row.label}: ${figure}${row.note ? `, ${row.note}` : ''}. ${openLabel}`}
-                    // Room around the row for the hover tint, without moving its text.
-                    sx={{ display: 'block', width: (theme) => `calc(100% + ${theme.spacing(2)})`, mx: -1, px: 1, py: 0.75, my: -0.75, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                    sx={rowButtonSx}
                   >
                     {body}
                   </ButtonBase>
                 </Tooltip>
+              ) : onRowClick ? (
+                <ButtonBase
+                  onClick={() => onRowClick(row)}
+                  aria-pressed={row.pressed ?? false}
+                  aria-label={`${row.label}: ${figure}${row.note ? `, ${row.note}` : ''}`}
+                  sx={rowButtonSx}
+                >
+                  {body}
+                </ButtonBase>
               ) : (
                 body
               )}

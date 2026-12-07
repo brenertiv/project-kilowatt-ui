@@ -1,6 +1,6 @@
 import CardContent from '@mui/material/CardContent';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { workOrderStatusIntents, workOrderTypeSlots } from 'src/charts/meanings';
 import { SegmentedBar } from 'src/components/SegmentedBar';
 import { workOrdersByStatus, workOrdersByType } from 'src/fixtures/charts';
@@ -27,7 +27,7 @@ const paletteColor = (name: string) => {
 /** The legend dot beside a part's name. */
 const dot = (name: HTMLElement) => name.previousElementSibling as HTMLElement;
 /** A legend item's place in the bar's order, left to right, from its name. */
-const place = (name: HTMLElement) => Number(getComputedStyle(name.parentElement as HTMLElement).order);
+const place = (name: HTMLElement) => Number(getComputedStyle(name.closest('li') as HTMLElement).order);
 
 /**
  * Kilowatt's `SegmentedBar`: the parts of one whole in a single bar, with a legend of values and shares.
@@ -38,7 +38,7 @@ const meta = {
   component: SegmentedBar,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Box', 'Typography'] },
+  parameters: { muiComponents: ['Box', 'ButtonBase', 'Typography'] },
   decorators: [
     (Story) => (
       <CardContent sx={{ pt: 0 }}>
@@ -100,5 +100,79 @@ export const PositiveAndNegativeDark: Story = {
     await expect(getComputedStyle(dot(canvas.getByText('Vacant'))).backgroundColor).toBe(paletteColor('chart-seriesShade'));
     // A pair doesn't reverse in dark: the positive part first, then its negative.
     await expect(place(canvas.getByText('Leased'))).toBeLessThan(place(canvas.getByText('Vacant')));
+  },
+};
+
+/** Properties by their energy rating, in the order a list under the bar reads in, with the unrated drawn hatched. */
+const byRating = [
+  { label: 'Above Median', value: 14, status: 'success' as const },
+  { label: 'Near Median', value: 9, status: 'warning' as const },
+  { label: 'Below Median', value: 6, status: 'error' as const },
+  { label: 'Not Rated', value: 4, unjudged: 'hatched' as const },
+];
+
+/**
+ * A part the bar's question can't be asked of: `unjudged` draws it without a fill, `hatched` in `chart.neutral`
+ * (or `outlined`), as a chart draws an item that doesn't count. It still has its value and share in the legend.
+ */
+export const Unjudged: Story = {
+  parameters: { card: { title: 'Properties by Rating' } },
+  args: { segments: byRating, unit: 'properties', label: 'Properties by rating', inOrder: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Not Rated')).toBeVisible();
+    await expect(getComputedStyle(dot(canvas.getByText('Not Rated'))).backgroundImage).toContain('repeating-linear-gradient');
+  },
+};
+
+/** `inOrder` keeps the parts in the order given, in both schemes, when a list under the bar reads in that order. */
+export const InOrder: Story = {
+  parameters: { card: { title: 'Properties by Rating' } },
+  args: { segments: byRating.slice(0, 3), unit: 'properties', label: 'Properties by rating', inOrder: true },
+  play: async ({ canvas }) => {
+    await expect(place(canvas.getByText('Above Median'))).toBe(place(canvas.getByText('Below Median')));
+    const names = canvas.getAllByRole('listitem').map((item) => item.textContent);
+    await expect(names[0]).toContain('Above Median');
+    await expect(names[2]).toContain('Below Median');
+  },
+};
+
+/** `large` for a bar that leads a page: 24px tall, with room for longer names in its legend. */
+export const Large: Story = {
+  parameters: { card: { title: 'Work Orders by Status' } },
+  args: { segments: byStatus, label: 'Work orders by status', large: true },
+};
+
+/**
+ * `onSelect` makes each legend entry a button that opens what it counts, called with the part's label; a part
+ * that counts nothing is disabled. It's the bar's keyboard way in: the segments themselves aren't controls.
+ */
+export const Selectable: Story = {
+  parameters: { card: { title: 'Open Work Orders by Type' } },
+  args: { segments: [...byType, { label: 'Installation', value: 0, slot: 4 }], label: 'Open work orders by type', onSelect: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    const [first] = byType;
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(first.label) }));
+    await expect(args.onSelect).toHaveBeenCalledWith(first.label);
+    await expect(canvas.getByRole('button', { name: /Installation/ })).toBeDisabled();
+  },
+};
+
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+/** `formatValue` writes each legend value, here dollars with their sign; the default is a whole number. */
+export const FormattedValues: Story = {
+  parameters: { card: { title: 'Estimated Savings by Status' } },
+  args: {
+    segments: [
+      { label: 'Open', value: 48200, status: 'warning' },
+      { label: 'Implemented', value: 31750, status: 'success' },
+      { label: 'Dismissed', value: 12400, status: 'neutral' },
+    ],
+    unit: 'in estimated savings',
+    label: 'Estimated savings by status',
+    formatValue: (value: number) => currency.format(value),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/\$48,200/)).toBeVisible();
   },
 };

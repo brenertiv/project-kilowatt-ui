@@ -41,6 +41,7 @@ Write `summary` as one sentence with the counts and the months that matter: it's
 
 - **In a cell** (the default): 4px bars, for a table.
 - **Stretched** (`stretch`): the strip fills its row and the bars share the width, so strips stacked in a card line up on one month axis (`CompletenessCard`).
+- **Every month of a long period** (`long`, with `stretch`): a strip wide enough to hold them draws every month however many there are, in place of the count past 24 months. Keep the bars at least 2px wide; past that, let the count stand in.
 
 <Canvas of={MonthBarsStories.Stretched} />
 
@@ -65,7 +66,7 @@ The strip as a whole has four more states:
 
 - **No source** (`overlay`): the feed applies but nothing is connected for it. Every month is drawn as a gap, with the label over the strip.
 - **Not applicable** (`placeholder`): the feed doesn't apply (a property with no gas). No bars, only the label in the strip's slot, so it never looks like a problem and the row stays in line.
-- **Long period**: past 24 months the bars are too thin to read, and the count of complete months stands in.
+- **Long period**: past 24 months the bars are too thin to read, and the count of complete months stands in, unless the strip is `long`.
 - **Not focusable** (`focusable={false}`): inside a clickable card, whose button can't hold a focusable element, the strip takes no focus; its tooltip still shows on hover, and the card's description carries the sentence.
 
 <Canvas of={MonthBarsStories.NoSource} />
@@ -89,7 +90,7 @@ The strip as a whole has four more states:
 
 - `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
-Theme-wide departures (the intents on surfaces that fill the bars, the `focus-ring` on the focusable strip, the surface levels) apply too; see Foundations → MUI departures. The bars round at a quarter of the theme radius, the size of a 4px bar's corner.
+Theme-wide departures (the intents on surfaces that fill the bars, the `focus-ring` on the focusable strip, the surface levels) apply too; see Foundations → MUI departures. The bars and the legend's drawings have square corners, as every chart mark does (Rules → Charts).
 
 ## Accessibility
 

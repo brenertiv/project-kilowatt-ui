@@ -44,7 +44,7 @@ const [period, setPeriod] = useState<Period>('ytd');
 - **Custom range:** the field shows the range's months, and the selects open on them.
 - **Choosing a range:** Apply stays disabled until both months are set; choosing a From month after the To month clears the To month, and the To select lists only months from the From month on. Cancel, Escape or a click outside closes without a change.
 - **Anchored at the right** (`anchor="right"`): the popover lines up with the field's right edge, for a field that is the last control in a bar, so it opens inward rather than past the page's edge. The default lines it up with the left edge.
-- **Prominent** (`prominent`): the page's own period, as `PageHeader` draws it. The card surface, `body1` text, the months it covers in place of its preset's name, no label over it, and the calendar at its end, so it reads apart from the filters. Its accessible name is the label and the preset's name ("Period: Year to date").
+- **Prominent** (`prominent`): the page's own period, as `PageHeader` draws it. The card surface, `body1` text, the months it covers in place of its preset's name, no label over it, and the calendar at its end, so it reads apart from the filters. Its accessible name is the label and the preset's name ("Period: Year to date"). A preset marked `named` shows its name there instead of its months, for a period whose name says more than its months ("Year to date").
 - **Phone:** below `md` the picker is a full-screen dialog titled by the field's label, with a close button.
 
 ## Do and don't
@@ -59,6 +59,8 @@ const [period, setPeriod] = useState<Period>('ytd');
 - Don't let the popover open past the page's edge; a field at a bar's right end anchors at the right.
 - Do keep the period in the page's header and let every card follow it.
 - Don't repeat the period in each card's header; the page sets it once.
+- Do mark a preset `named` where its name says more than its months (Year to date).
+- Don't name a preset whose months are the point (a calendar year); the prominent field shows its months.
 
 ## MUI departures
 

@@ -142,6 +142,14 @@ export const Prominent: Story = {
   },
 };
 
+/** A preset's `named`: the prominent field shows the preset's name, "Year to date", rather than its months, where the name says more. */
+export const ProminentNamed: Story = {
+  args: { prominent: true, presets: presets.map((preset) => (preset.id === 'ytd' ? { ...preset, named: true } : preset)) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('combobox', { name: 'Period: Year to date' })).toHaveValue('Year to date');
+  },
+};
+
 /** On phones the picker opens as a full-screen dialog, named by the field's label, with a close button. */
 export const Phone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -29,7 +30,7 @@ function AtPageWidth({ width, children }: { width: number; children: ReactNode }
   );
 }
 
-type Parts = { filters?: boolean; period?: boolean; view?: boolean; fold?: boolean; search?: boolean };
+type Parts = { filters?: boolean; period?: boolean; view?: boolean; fold?: boolean; search?: boolean; searchWidth?: number; actions?: boolean };
 
 const types = [
   { value: 'office' as const, label: 'Office', count: 9 },
@@ -43,7 +44,7 @@ const utilities = [
 ];
 
 /** A page's bar, holding its choices in state as a page would: three filters in order of importance. */
-function Bar({ filters, period, view, fold, search }: Parts) {
+function Bar({ filters, period, view, fold, search, searchWidth, actions }: Parts) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState<('office' | 'industrial' | 'retail')[]>([]);
   const [utility, setUtility] = useState<'all' | 'electricity' | 'water'>('all');
@@ -64,6 +65,17 @@ function Bar({ filters, period, view, fold, search }: Parts) {
       period={period ? { presets, value: chosen, onChange: setChosen, firstMonth: '2024-01', lastMonth: '2026-09' } : undefined}
       view={view ? { value: layout, options: views, onChange: setLayout } : undefined}
       fold={fold}
+      beforeWidth={searchWidth}
+      actions={
+        actions ? (
+          <>
+            <Button variant="outlined" startIcon={<Icon name="upload_file" />}>
+              Import CSV
+            </Button>
+            <Button variant="contained">Invite</Button>
+          </>
+        ) : undefined
+      }
       before={
         search ? (
           <TextField
@@ -236,6 +248,54 @@ export const WithSearch: Story = {
     await waitFor(() => expect(within(popover).getByRole('group', { name: 'Property Type' })).toBeVisible());
     await userEvent.click(within(popover).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull());
+  },
+};
+
+/** `beforeWidth` gives the search field a least width: the filters that fit beside it stay on the row, the rest fold. */
+export const WithSearchAndFilters: Story = {
+  name: 'With a search field and filters on the row',
+  render: () => (
+    <AtPageWidth width={1000}>
+      <Bar filters search searchWidth={240} />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('textbox', { name: 'Search' })).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: 'Utility' })).toBeVisible();
+  },
+};
+
+/**
+ * `actions`: the page's own buttons at the row's right end, after the period and before the view, which ends the row.
+ * They never fold and stand 40px tall, as the fields do; the filters fit in the width left beside them.
+ */
+export const WithActions: Story = {
+  name: 'With page actions',
+  render: () => (
+    <AtPageWidth width={1100}>
+      <Bar filters period view actions />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas }) => {
+    const invite = canvas.getByRole('button', { name: 'Invite' });
+    await expect(invite.getBoundingClientRect().height).toBe(40);
+    const view = canvas.getByRole('button', { name: 'View: Dashboard' });
+    // The view ends the row, after the page's buttons.
+    await expect(view.getBoundingClientRect().left).toBeGreaterThan(invite.getBoundingClientRect().left);
+  },
+};
+
+/** On a narrow page the filters fold and the page's buttons wrap with the view to a row of their own. */
+export const WithActionsNarrow: Story = {
+  name: 'With page actions, narrow',
+  render: () => (
+    <AtPageWidth width={343}>
+      <Bar filters view actions />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('combobox', { name: 'Filters' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Import CSV' })).toBeVisible();
   },
 };
 

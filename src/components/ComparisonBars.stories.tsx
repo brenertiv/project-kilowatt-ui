@@ -88,3 +88,29 @@ export const Ranked: Story = {
     await expect(listed[11]).toHaveTextContent('Maple Court');
   },
 };
+
+/** Synthetic properties by type, for a chart that filters the page. */
+const byType = [
+  { label: 'Office', value: 24 },
+  { label: 'Retail', value: 11 },
+  { label: 'Multifamily', value: 8 },
+];
+
+/**
+ * `onRowClick`: each row is a toggle button that hands its row back, so the page can narrow to it (a filter);
+ * the chosen row's `pressed` sets its `aria-pressed` and a selected tint.
+ */
+export const FilterRows: Story = {
+  parameters: { card: { title: 'Properties by Type' } },
+  args: {
+    unit: 'properties',
+    label: 'Properties by type',
+    rows: byType.map((row) => ({ ...row, pressed: row.label === 'Retail' })),
+    onRowClick: fn(),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole('button', { name: /^Retail/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: /^Office/ }));
+    await expect(args.onRowClick).toHaveBeenCalledWith(expect.objectContaining({ label: 'Office' }));
+  },
+};

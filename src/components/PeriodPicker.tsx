@@ -29,6 +29,8 @@ export type PeriodPreset = MonthRange & {
   /** Identifies the preset in a `Period`. */
   id: string;
   /** The period's name, shown in the list and in the field: "Year to date". Its months show under it. */
+  /** The prominent field shows the name rather than the months, for a period whose name says more than its months ("Year to date"). Default `false`. */
+  named?: boolean;
   label: string;
 };
 
@@ -117,9 +119,9 @@ export function PeriodPicker({
   const [to, setTo] = useState('');
   const months = monthsBetween(firstMonth, lastMonth);
   const preset = typeof value === 'string' ? presets.find(({ id }) => id === value) : undefined;
-  // The prominent field shows the months themselves; a preset keeps its name in the field's accessible name and in the list.
+  // The prominent field shows the months themselves, unless the preset is `named`; a preset keeps its name in the field's accessible name and in the list.
   const named = typeof value === 'string' ? (preset?.label ?? '') : rangeLabel(value);
-  const shown = prominent && preset ? rangeLabel(preset) : named;
+  const shown = prominent && preset && !preset.named ? rangeLabel(preset) : named;
 
   const open = (element: HTMLElement) => {
     setAnchor(element);
