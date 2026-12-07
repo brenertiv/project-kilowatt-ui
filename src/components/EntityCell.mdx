@@ -1,0 +1,74 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as EntityCellStories from './EntityCell.stories';
+
+<Meta
+  of={EntityCellStories}
+  summary="Kilowatt's PersonCell and PropertyCell for a person or a property in a table cell: a round or square avatar, then the name and its title or address on one line."
+/>
+
+# EntityCell
+
+`PersonCell` and `PropertyCell` draw a person or a property in a table cell: an avatar, then the name and what qualifies it on one line (`CellLine`), each part cut and faded past 28ch with its full text in MUI's `Tooltip` (`@mui/material`, Material UI v9). A person's avatar is a 32px circle of their initials (`PersonAvatar`, MUI's `Avatar`), with their title after the name; a property's is a 40px square photo, or the property icon on `background.level0` without one, with its address after the name. They're Kilowatt's own.
+
+<Canvas of={EntityCellStories.Person} />
+
+## When to use
+
+- Use `PersonCell` wherever a table names a person: a team member, an assignee, who sent or approved something.
+- Use `PropertyCell` wherever a table names a property, in the column that names the row or any other.
+- For a person or property in running text or a card, use the name as text or a link; the cell's avatar is for tables.
+- For any other long text in a cell, use `CellText`.
+
+## Usage
+
+```tsx
+import TableCell from '@mui/material/TableCell';
+import { PersonCell, PropertyCell } from 'src/components/EntityCell';
+
+<TableCell><PersonCell name="Priya Shah" title="VP Operations" /></TableCell>
+<TableCell><PropertyCell name="Highpoint 1" address="1600 Wynkoop Street, Denver, CO" photo={photo} /></TableCell>
+```
+
+Pass the name as `children` when it's a link (`<Link href=…>`), so it opens the person or the property; the row then opens the same (Table → Whole rows open).
+
+## Variants
+
+- **Person:** round, the person's initials on the theme's neutral (`avatar-contrast`), title after the name.
+- **Property:** square at the theme radius, its photo cropped 1:1 (`image-aspect-ratios`), address after the name. Leave the street out of the address where it is the name.
+
+<Canvas of={EntityCellStories.Property} />
+
+- **Linked:** the name as the caller's `Link`.
+
+<Canvas of={EntityCellStories.Linked} />
+
+## Do and don't
+
+- Do draw every person and property in a table with its cell, so a title or address sits on the name's line.
+- Don't stack a title or an address under the name; the cell holds one line.
+- Do keep avatars round for people and square for properties, so the two read apart at a glance.
+- Don't give a person a color of their own; the avatar's neutral is everyone's.
+- Do put a person's title in the cell rather than its own column.
+- Don't sort by the title in the person's cell; sort by name.
+
+## MUI departures
+
+- `avatar-contrast`: a person's initials sit on `background.level0` under `text.primary`, as text that reads.
+- `image-aspect-ratios`: a property's photo is 1:1, cropped with `objectFit: 'cover'`.
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
+
+Otherwise the cells compose MUI's `Avatar`, `Typography` and `Tooltip` as MUI documents them. Theme-wide departures apply; see Foundations → MUI departures.
+
+## Accessibility
+
+- The avatar is hidden from screen readers; the name beside it is what's read, then the title or address.
+- A cut name or detail is focusable while cut, with its full text in a tooltip on focus as well as hover.
+- The middle dot between name and detail is hidden from screen readers.
+
+## Related
+
+- `CellText` and `CellLine`, which they're built on.
+- `Avatar` and `PersonAvatar`.
+- `Table` and `DataGrid`.
+
+<Stories includePrimary={false} />

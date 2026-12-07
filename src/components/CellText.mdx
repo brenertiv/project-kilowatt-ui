@@ -1,0 +1,70 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as CellTextStories from './CellText.stories';
+
+<Meta
+  of={CellTextStories}
+  summary="Kilowatt's CellText for a table cell's text on one line: whole up to about four words, then cut and faded, with the full text in a tooltip; CellLine joins a value and its detail on one line."
+/>
+
+# CellText
+
+`CellText` keeps a table cell's text on one line. It shows whole up to `cellTextMax`, 28ch (about four words of `body2`); past that it's cut and fades out over its last characters, and only then shows the full text in MUI's `Tooltip` (`@mui/material`, Material UI v9). The fade is a mask, so it fades into whatever is under the row, its hover or its selected tint, without naming a color. `CellLine` sets a value and what qualifies it on one line: the value, then the detail in `text.secondary` after a middle dot. Both are Kilowatt's own and render MUI's `Typography` with `variant="inherit"`, so they take the cell's type.
+
+<Canvas of={CellTextStories.Cut} />
+
+## When to use
+
+- Use `CellText` for any text in a table body cell that can run long: a name, a title, an address, a finding.
+- Use `CellLine` where a cell used to stack a second line under its value (an address under a name, a type under a meter): the second value joins the first after `·`.
+- For a person or a property, use `PersonCell` or `PropertyCell`, which add the avatar.
+- For a card title or a one-line label, use `TruncatedText`, which ends on an ellipsis.
+- For a number, leave it bare in its right-aligned cell; numbers aren't cut.
+
+## Usage
+
+```tsx
+import TableCell from '@mui/material/TableCell';
+import { CellLine, CellText } from 'src/components/CellText';
+
+<TableCell><CellText>Replace the failed economizer actuator</CellText></TableCell>
+<TableCell><CellLine detail="Electricity, Tenant Submeter">Meter 4410-B</CellLine></TableCell>
+```
+
+Pass the text as a string. `CellText` measures itself as it resizes, so the tooltip and the tab stop appear only while it's cut.
+
+## States
+
+- **Fits:** plain text, with no tooltip and no tab stop.
+- **Cut:** past 28ch, or where the column is narrower, the text fades out at its end; the full text is in a tooltip on hover and keyboard focus, and the text becomes a tab stop.
+- **With detail:** short of room, the detail gives way first, and the value only once the detail is gone.
+
+## Do and don't
+
+- Do keep every body cell to one line: a second value joins the first with `CellLine`.
+- Don't stack a second line under a value or wrap a cell's text; the `table-cell-one-line` departure keeps cells on one line.
+- Do let a column widen to show its data, and let the table scroll sideways when the columns don't fit.
+- Don't set a column narrower than its data so that short values are cut; `CellText` cuts only text past about four words.
+- Do give a cut cell's text its tooltip through `CellText`.
+- Don't put a `Tooltip` around `CellText`; it brings its own, shown only when the text is cut.
+
+## MUI departures
+
+- `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
+
+Otherwise `CellText` composes MUI's `Typography` and `Tooltip` as MUI documents them. Theme-wide departures (the tooltip's surface, the type scale) apply; see Foundations → MUI departures.
+
+## Accessibility
+
+- Screen readers read the full text whether or not it's cut; the fade is only visual.
+- While the text is cut, it's focusable (`tabIndex={0}`) and its tooltip opens on focus as well as hover, so the full text doesn't depend on a mouse.
+- The middle dot in `CellLine` is hidden from screen readers; the value and its detail are read in turn.
+- Print shows the cells whole.
+
+## Related
+
+- `Table` and `DataGrid` for the tables it sits in.
+- `PersonCell` and `PropertyCell` for a person or a property in a cell.
+- `TruncatedText` for titles and labels.
+- Rules → Content and layout, Truncation.
+
+<Stories includePrimary={false} />
