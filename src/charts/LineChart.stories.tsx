@@ -167,7 +167,7 @@ export const Target: Story = {
   },
 };
 
-/** A stretch of time the line is read in, such as the window a finding is about: `ranges` draws it as a band behind the gridlines (`action.selected` in light, `background.level1` in dark), named inside at the top right. */
+/** A stretch of time with a name, such as the window a finding is about: `ranges` hatches it behind the gridlines in `bandHatch`, with no tint, named inside at the top right. */
 export const TimeRanges: Story = {
   parameters: { card: { title: 'Energy Use' } },
   args: {
@@ -361,5 +361,76 @@ export const FollowThePointer: Story = {
       hoverPlot(figure, 1.5 / 6);
       expect(args.onHover).toHaveBeenCalledWith({ date: Date.UTC(2026, 1, 1), water: 2980 });
     });
+  },
+};
+
+/** Synthetic coverage over two years, before and after metering began in May 2025. */
+const longCoverage = Array.from({ length: 24 }, (_, i) => ({ date: Date.UTC(2024, 10 + i, 1), coverage: i < 6 ? 0 : Math.min(100, 58 + i * 2.5) }));
+const coverageSpans = [
+  { from: Date.UTC(2024, 10, 1), to: Date.UTC(2025, 4, 1), label: 'Before Enertiv' },
+  { from: Date.UTC(2025, 10, 1), to: Date.UTC(2026, 10, 1), label: 'Shown', selected: true },
+];
+
+/**
+ * The months a page shows, of a longer series: a range with `selected` is a tint of the first series' color with no
+ * edges, so it reads apart from a named span's hatching (Before Enertiv) beside it.
+ */
+export const ShownMonths: Story = {
+  name: 'Shown months',
+  parameters: { card: { title: 'Data Coverage' } },
+  args: {
+    unit: '%',
+    data: longCoverage,
+    series: coverageSeries,
+    interval: 'month',
+    step: true,
+    max: 100,
+    ranges: coverageSpans,
+    summary: 'Data coverage by month over two years: none before metering began in May 2025, rising to 100% by November 2026; the last 12 months are the ones shown.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /the last 12 months are the ones shown/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
+/** Synthetic cumulative savings by month: a project's cost first, then the savings that pay it back. */
+const cumulativeSavings = [-42000, -38500, -34200, -29400, -24100, -18600, -13300, -8200, -2900, 2600, 8100, 13900].map((savings, i) => ({ date: Date.UTC(2026, i, 1), savings }));
+
+/** A running total that can turn negative, such as cumulative savings after a project's cost: `signed` lets the value axis run below 0. */
+export const Signed: Story = {
+  parameters: { card: { title: 'Cumulative Cost Savings' } },
+  args: {
+    unit: 'USD',
+    data: cumulativeSavings,
+    series: [{ field: 'savings', name: 'Cumulative savings' }],
+    interval: 'month',
+    references: [{ value: 0, label: 'Break even' }],
+    signed: true,
+    summary: 'Cumulative savings start at minus $42,000 in January 2026, the project’s cost, and pass break even in October.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /pass break even in October/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
+/**
+ * A page that draws its own legend, and a control lined up under the plot: `ownLegend={false}` leaves no room under the
+ * axis, and `onPlot` gives the plot's edges as they move, for the control to line up with.
+ */
+export const LinedUpUnderThePlot: Story = {
+  name: 'Lined up under the plot',
+  parameters: { card: { title: 'Energy Use' } },
+  args: {
+    series: highlight,
+    ownLegend: false,
+    onPlot: fn(),
+    summary: `Daily use this period against the previous 30 days, ${percent.format(Math.abs(change))} ${change < 0 ? 'lower' : 'higher'}.`,
+  },
+  play: async ({ args, canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /against the previous 30 days/ });
+    await waitFor(() => expect(args.onPlot).toHaveBeenCalled());
+    await expect(figure.querySelector('canvas')).not.toBeNull();
   },
 };

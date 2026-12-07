@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
+import { chartRadius } from '../charts/shape';
 
 /** A run of months on the timeline's axis, in months from the first; `end` is exclusive. */
 export type MonthSpan = { start: number; end: number };
@@ -120,7 +121,7 @@ function UsageColumns({ months, values, unit, heading }: { months: Date[]; value
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, mb: 0.5 }}>
                     {compact.format(value)}
                   </Typography>
-                  <Box sx={(t) => ({ width: '60%', height: top ? `${Math.max(2, (value / top) * 85)}%` : 0, bgcolor: (t.vars ?? t).palette.chart.series[0], borderRadius: 0.25 })} />
+                  <Box sx={(t) => ({ width: '60%', height: top ? `${Math.max(2, (value / top) * 85)}%` : 0, bgcolor: (t.vars ?? t).palette.chart.series[0], borderRadius: chartRadius })} />
                 </>
               )}
             </Box>
@@ -144,8 +145,8 @@ function TimelineLegend({ selectable }: { selectable: boolean }) {
   );
   return (
     <Box component="ul" aria-label="How the sources timeline reads" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2, listStyle: 'none', m: 0, p: 0 }}>
-      {item(<Box aria-hidden sx={{ width: (t) => t.spacing(2), height: (t) => t.spacing(1.5), borderRadius: 0.5, bgcolor: 'success.main' }} />, 'Data')}
-      {item(<Box aria-hidden sx={{ width: (t) => t.spacing(2), height: (t) => t.spacing(1.5), borderRadius: 0.5, border: 1, borderColor: 'warning.main', backgroundImage: gapHatch }} />, 'Gap')}
+      {item(<Box aria-hidden sx={{ width: (t) => t.spacing(2), height: (t) => t.spacing(1.5), borderRadius: chartRadius, bgcolor: 'success.main' }} />, 'Data')}
+      {item(<Box aria-hidden sx={{ width: (t) => t.spacing(2), height: (t) => t.spacing(1.5), borderRadius: chartRadius, border: 1, borderColor: 'warning.main', backgroundImage: gapHatch }} />, 'Gap')}
       {item(<Box aria-hidden sx={{ width: (t) => t.spacing(1), height: (t) => t.spacing(1), borderRadius: '50%', bgcolor: 'warning.main' }} />, 'Needs fixing')}
       {selectable && (
         <Box component="li">
@@ -183,7 +184,7 @@ function SourceRow({ source, months, lagMonths, selected, onSelect }: { source: 
             position: 'relative',
             width: '100%',
             height: t.spacing(3),
-            borderRadius: 0.5,
+            borderRadius: chartRadius,
             // A month gridline every slot of the axis, drawn as a background so hover keeps it.
             backgroundImage: `repeating-linear-gradient(to right, ${palette.border.level0} 0 1px, transparent 1px calc(100% / ${n}))`,
             '&:hover': { bgcolor: 'action.hover' },
@@ -192,7 +193,7 @@ function SourceRow({ source, months, lagMonths, selected, onSelect }: { source: 
               content: '""',
               position: 'absolute',
               inset: 0,
-              borderRadius: 0.5,
+              borderRadius: chartRadius,
               pointerEvents: 'none',
               zIndex: 2,
               boxShadow: selected ? `inset 0 0 0 2px ${palette.primary.main}` : needsFixing ? `inset 0 0 0 1px ${palette.warning.main}` : 'none',
@@ -202,13 +203,13 @@ function SourceRow({ source, months, lagMonths, selected, onSelect }: { source: 
         }}
       >
         {spans.map((span) => (
-          <Box key={`${span.start}-${span.end}`} aria-hidden sx={{ position: 'absolute', top: (t) => t.spacing(0.25), bottom: (t) => t.spacing(0.25), ...place(span, n), borderRadius: 0.5, bgcolor: 'success.main' }} />
+          <Box key={`${span.start}-${span.end}`} aria-hidden sx={{ position: 'absolute', top: (t) => t.spacing(0.25), bottom: (t) => t.spacing(0.25), ...place(span, n), borderRadius: chartRadius, bgcolor: 'success.main' }} />
         ))}
         {gaps.map((span) => (
           <Box
             key={`gap-${span.start}-${span.end}`}
             aria-hidden
-            sx={{ position: 'absolute', top: (t) => t.spacing(0.25), bottom: (t) => t.spacing(0.25), ...place(span, n), borderRadius: 0.5, border: 1, borderColor: 'warning.main', backgroundImage: gapHatch, zIndex: 1 }}
+            sx={{ position: 'absolute', top: (t) => t.spacing(0.25), bottom: (t) => t.spacing(0.25), ...place(span, n), borderRadius: chartRadius, border: 1, borderColor: 'warning.main', backgroundImage: gapHatch, zIndex: 1 }}
           />
         ))}
         <Box
@@ -223,7 +224,7 @@ function SourceRow({ source, months, lagMonths, selected, onSelect }: { source: 
             alignItems: 'center',
             gap: 0.5,
             px: 0.5,
-            borderRadius: 0.5,
+            borderRadius: chartRadius,
             bgcolor: 'background.level3',
             minWidth: 0,
             zIndex: 1,

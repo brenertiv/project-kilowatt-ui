@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
-import { Heatmap } from 'src/charts/Heatmap';
+import { expect, fn, waitFor } from 'storybook/test';
+import { Heatmap, type HeatmapCell } from 'src/charts/Heatmap';
 import { monthNames, monthlyUseGrid, monthlyVariance, varianceBuildings } from 'src/fixtures/charts';
 import { inCard } from 'src/stories/decorators';
 
@@ -8,6 +8,23 @@ const months = monthNames.slice(0, 10);
 const worst = monthlyVariance.reduce((max, cell) => ((cell.value ?? -Infinity) > (max.value ?? -Infinity) ? cell : max));
 const busiest = monthlyUseGrid.reduce((max, cell) => (cell.value > max.value ? cell : max));
 const lowest = monthlyVariance.reduce((min, cell) => ((cell.value ?? Infinity) < (min.value ?? Infinity) ? cell : min));
+
+/** A week of 15-minute demand at one synthetic site: 96 columns a day, high in working hours on weekdays. */
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const quarterHours = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+const demand: HeatmapCell[] = weekdays.flatMap((row, day) =>
+  quarterHours.map((column, i) => {
+    const working = day < 5 && i >= 28 && i < 76;
+    return { row, column, value: Math.round(working ? 180 + 40 * Math.sin((i - 28) / 15) : 60 + (i % 7) * 2) };
+  }),
+);
+
+/** A month of daily use by week, starting on a Wednesday: the days before the first and after the last have no cell. */
+const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5'];
+const daily: HeatmapCell[] = Array.from({ length: 30 }, (_, i) => {
+  const place = i + 2;
+  return { row: weeks[Math.floor(place / 7)], column: weekdays[place % 7], value: place % 7 >= 5 ? 3.1 + (i % 3) * 0.2 : 7.4 + (i % 5) * 0.3 };
+});
 
 /**
  * Kilowatt's reference heatmap: amCharts 5 through `useChart`, colored from the palette.
@@ -95,5 +112,57 @@ export const Sequential: Story = {
     unit: 'MWh',
     scale: 'sequential',
     summary: `${busiest.row} used the most energy, ${busiest.value} MWh in ${busiest.column}; every building peaked in summer.`,
+  },
+};
+
+/**
+ * Many columns, such as a week of 15-minute readings: `dense` writes only the column labels that fit and draws the cells
+ * with no gap between them, so the pattern reads as one surface.
+ */
+export const Dense: Story = {
+  parameters: { card: { title: 'Demand by Time of Day' } },
+  args: {
+    rows: weekdays,
+    columns: quarterHours,
+    cells: demand,
+    unit: 'kW',
+    scale: 'sequential',
+    dense: true,
+    summary: 'Demand runs near 200 kW from 7 a.m. to 7 p.m. on weekdays and stays near 60 kW at night and on weekends.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /Demand runs near 200 kW/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
+/**
+ * A calendar of days by week: `sparse` leaves a row and column with no cell bare, since the days before the month began
+ * are outside what the chart covers, not missing data, which would be hatched.
+ */
+export const Sparse: Story = {
+  parameters: { card: { title: 'Daily Energy Use' } },
+  args: {
+    rows: weeks,
+    columns: weekdays,
+    cells: daily,
+    unit: 'MWh',
+    scale: 'sequential',
+    sparse: true,
+    summary: 'Weekdays used 7 to 9 MWh a day and weekends about 3 MWh.',
+  },
+};
+
+/**
+ * Opening a cell: `onCellClick` is called with a cell that has a value, and those cells take a hand pointer. It is pointer
+ * only, so pair it with a control or a table row that opens the same thing.
+ */
+export const OpenACell: Story = {
+  name: 'Open a cell',
+  parameters: { card: { title: 'Daily Energy Use' } },
+  args: { ...Sparse.args, onCellClick: fn() },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /Weekdays used/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
   },
 };

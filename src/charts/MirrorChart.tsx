@@ -22,6 +22,10 @@ export type MirrorChartProps = {
   leftName: string;
   /** What the right side is, over its half of the plot and in the tooltips: `Tenant Controlled`. */
   rightName: string;
+  /** What the left side says beside 0 where a row has no value on it and the reason isn't missing data, such as a side the filters leave out (`Not in the filter`). Default `No data`. */
+  leftEmpty?: string;
+  /** What the right side says beside 0 where a row has no value on it, as `leftEmpty`. Default `No data`. */
+  rightEmpty?: string;
   /** The unit of both sides' values, at the end of the value axis and in the tooltips: `kBtu`. */
   unit: string;
   /** One sentence on what the chart shows, with the numbers that matter. It isn't shown: it's the figure's accessible name, the chart's text alternative for screen readers. */
@@ -46,7 +50,7 @@ const labelRoom = 40;
  * @summary A mirror chart: two parts of one measure as bars either side of 0, a row per category.
  * @import import { MirrorChart } from 'src/charts/MirrorChart';
  */
-export function MirrorChart({ rows, leftName, rightName, unit, summary, height, inset = 2 }: MirrorChartProps) {
+export function MirrorChart({ rows, leftName, rightName, unit, summary, leftEmpty = 'No data', rightEmpty = 'No data', height, inset = 2 }: MirrorChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
       const chart = root.container.children.push(
@@ -96,8 +100,8 @@ export function MirrorChart({ rows, leftName, rightName, unit, summary, height, 
 
       const write = (value: number) => `${root.numberFormatter.format(value, tooltipNumberFormat)} ${unit}`;
       const sides = [
-        { field: 'left', name: leftName, sign: -1, color: colors.series[0] },
-        { field: 'right', name: rightName, sign: 1, color: colors.series[1] },
+        { field: 'left', name: leftName, sign: -1, color: colors.series[0], empty: leftEmpty },
+        { field: 'right', name: rightName, sign: 1, color: colors.series[1], empty: rightEmpty },
       ] as const;
 
       // Each side's name over its half of the plot, marked by a dot in its color: the chart's legend.
@@ -122,7 +126,7 @@ export function MirrorChart({ rows, leftName, rightName, unit, summary, height, 
         );
       });
 
-      for (const { field, name, sign, color } of sides) {
+      for (const { field, name, sign, color, empty } of sides) {
         const bars = chart.series.push(
           am5xy.ColumnSeries.new(root, {
             name,
@@ -156,7 +160,7 @@ export function MirrorChart({ rows, leftName, rightName, unit, summary, height, 
         const data = rows.map((row) => {
           const value = row[field];
           return value === undefined
-            ? { category: row.category, end: 0, label: 'No data' }
+            ? { category: row.category, end: 0, label: empty }
             : {
                 category: row.category,
                 value: sign * value,
@@ -170,7 +174,7 @@ export function MirrorChart({ rows, leftName, rightName, unit, summary, height, 
       }
       yAxis.data.setAll(rows);
     },
-    [rows, leftName, rightName, unit],
+    [rows, leftName, rightName, unit, leftEmpty, rightEmpty],
   );
   const ref = useChart(build);
 

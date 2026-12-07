@@ -55,7 +55,7 @@ A target the readings are held to, such as a demand limit, takes `target`: a das
 <IntervalChart data={readings} series={series} unit="kW" aggregate="high" target={{ value: 1300, label: 'Demand limit' }} summary="…" />
 ```
 
-Over the plot, swipe up or down with two fingers on a trackpad (or pinch, or turn the mouse wheel) to zoom, and swipe sideways to pan; drag across the plot to zoom to a range. The scrollbar below the plot previews the whole period, month by month, on a faint tint (`action.hover`); drag its grips to resize the view or its middle to pan, or focus a grip and use the arrow keys. The button at the scrollbar's right shows the whole period again; it's disabled while the whole period is in view. Outside the plot, the wheel scrolls the page.
+Over the plot, swipe up or down with two fingers on a trackpad (or pinch, or turn the mouse wheel) to zoom, and swipe sideways to pan; drag across the plot to zoom to a range. The scrollbar below the plot previews the whole period, month by month (a period of 90 days or less reading by reading, since by the month it would be a point or two), on a faint tint (`action.hover`); drag its grips to resize the view or its middle to pan, or focus a grip and use the arrow keys. The button at the scrollbar's right shows the whole period again; it's disabled while the whole period is in view. Outside the plot, the wheel scrolls the page.
 
 ## Variants
 
@@ -94,6 +94,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and series take `chart.series` in order, used as they are.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-gridlines`: gridlines are full strength in `border.level2`, a step past the divider, so they read on the card.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `value-axis-labels`: value-axis numbers are right-aligned against the plot, 8px from it.

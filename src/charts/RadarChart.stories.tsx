@@ -64,3 +64,17 @@ export const Scores: Story = {
     summary: `ENERGY STAR scores across eight buildings; ${lowestScore.building} is the lowest, at ${lowestScore.score}.`,
   },
 };
+
+/**
+ * On a phone: below a width, the spoke labels narrow to about a fifth of the chart (56 to 96px, wrapping) and the ring
+ * takes the room between them, so no label is cut off at the edges; it refits as the chart resizes.
+ */
+export const Narrow: Story = {
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  parameters: { card: { title: 'Energy Use Intensity by Building' } },
+  args: { ...Buildings.args, height: 280 },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /highest energy use intensity/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};

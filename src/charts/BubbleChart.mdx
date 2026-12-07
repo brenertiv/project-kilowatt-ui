@@ -56,6 +56,7 @@ Props, with their defaults:
 
 - **Cost against savings.** Every opportunity in the first series color: where it sits and how big it is are the point.
 - **Grouped by kind.** `groupField` and `groups` color the bubbles by the kind of measure, in `chart.series` order, named in a legend under the plot.
+- **Open a bubble.** `onSelect` is called with a bubble's row when it's clicked, so a page can open its item (a property's record), and the bubbles show a hand pointer. It's pointer only: offer the same items in a list or table a keyboard reaches.
 
 ## Do and don't
 
@@ -65,6 +66,8 @@ Props, with their defaults:
 - Don't rely on the axes to say what they measure; they carry only their units.
 - Do group by color only when the groups matter to the question.
 - Don't color every bubble differently; give each item a name in its tooltip instead.
+- Do pair `onSelect` with a list or table that opens the same items.
+- Don't make a bubble the only way to an item; the canvas takes no keyboard focus.
 
 ## MUI departures
 
@@ -78,6 +81,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and its marks take `chart.series`, `chart.neutral` or the intents as this page says.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-gridlines`: gridlines are full strength in `border.level2`, a step past the divider, so they read on the card.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `value-axis-labels`: value-axis numbers are right-aligned against the plot, 8px from it.
@@ -97,6 +101,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - Every bubble shows its name and all three measures in a tooltip on hover.
 - The chart draws on a canvas, so the `figure` around it is named by `summary` through `aria-label`. Say which items stand out and why.
 - For exact values, offer the data as a table beside the chart.
+- `onSelect` answers the pointer only: whatever a bubble opens must also open from a row or control a keyboard reaches.
 
 ## Related
 

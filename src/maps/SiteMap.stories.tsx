@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 import { highlightedSites, sites, statusSites } from 'src/fixtures/maps';
-import { SiteMap } from 'src/maps/SiteMap';
+import { useResolvedScheme } from 'src/mui/useResolvedScheme';
+import { SiteMap, type MapSite } from 'src/maps/SiteMap';
+import { mapColors } from 'src/maps/theme';
 import { inCard } from 'src/stories/decorators';
 
 const kWh = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -12,6 +14,32 @@ const top = highlightedSites.find(({ neutral }) => !neutral)!;
  * Each story shows it in a `Card` under a `CardHeader`, as it ships. The basemap loads from CARTO,
  * so the map shows the land color until it arrives, or offline.
  */
+/** One synthetic building, with its outline drawn around its point. */
+const [first] = sites;
+const building: MapSite = {
+  ...first,
+  outline: [
+    [first.longitude - 0.0004, first.latitude - 0.0002],
+    [first.longitude + 0.0003, first.latitude - 0.0003],
+    [first.longitude + 0.0004, first.latitude + 0.0002],
+    [first.longitude - 0.0003, first.latitude + 0.0003],
+  ],
+};
+const outlined = [building];
+
+/** Each site on `chart.sequential` by its use, low to high, from `mapColors` for the scheme on screen. */
+function ColoredByUse(args: React.ComponentProps<typeof SiteMap>) {
+  const scheme = useResolvedScheme() ?? 'light';
+  const steps = mapColors(scheme).sequential;
+  const values = sites.map(({ value = 0 }) => value);
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const colored = sites.map((site) => {
+    const share = ((site.value ?? low) - low) / (high - low || 1);
+    return { ...site, color: steps[Math.round(share * (steps.length - 1))] };
+  });
+  return <SiteMap {...args} sites={colored} />;
+}
+
 const meta = {
   title: 'Maps/Site map',
   component: SiteMap,
@@ -64,4 +92,22 @@ export const Sized: Story = {
     onSelect: fn(),
     summary: `Energy use at ${sites.length} buildings in Manhattan, sized by September's use.`,
   },
+};
+
+/** One building's outline: `outline` draws it in the site's color with a light fill, the map fits it, and past zoom 15 the outline stands in for the dot. */
+export const Outline: Story = {
+  parameters: { card: { title: 'Site' } },
+  args: { sites: outlined, summary: `${building.name}, with its building outline.` },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /with its building outline/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
+/** A site's own `color` on a scale across sites, here `chart.sequential` by energy use, taken from `mapColors` for the scheme on screen; name the scale beside the map. */
+export const OwnColors: Story = {
+  name: 'Own colors',
+  parameters: { card: { title: 'Energy Use' } },
+  args: { summary: `Energy use at ${sites.length} buildings in Manhattan, darker where September's use was higher.` },
+  render: (args) => <ColoredByUse {...args} />,
 };

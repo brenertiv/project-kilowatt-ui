@@ -55,6 +55,7 @@ Props beyond those, with their defaults:
 - **Category click.** `onCategoryClick` makes the chart narrow what's beside it (a table of the records behind a ranking): a click on a column calls it with that category's row, as `data` gave it (a grouped chart's row also carries the summed `other` field), and the columns take a hand pointer. The page does the narrowing. Keep the handler stable (`useCallback`), since the chart is rebuilt when it changes.
 - **Whole numbers.** `integerValues` keeps the value axis to whole numbers, for a count of records (alerts, work orders), where amCharts would otherwise tick at 0.5.
 - **Category labels.** A category axis keys its rows by `categoryField`, so two rows with one label would share a bar. Where labels can repeat (two buildings with one name), put a unique key in `categoryField` and the name in `categoryLabelField`: the axis and the tooltip show the name, and each row keeps its own bar.
+- **Histogram.** Where the categories are steps of a measure (demand in 20 kW steps), `categoryUnit` names their unit at the category axis's end and after the category in the tooltip, and the labels keep 64px apart. `categoryAxisField` puts a shorter label on the axis alone (each step's lower end) while the tooltip keeps `categoryLabelField`'s (its range).
 - **Missing period.** A category with no value draws no column, never a zero. With `onMissingClick`, a click on its place in the plot calls the handler with its row (the row is in `data` with its label and no series field), and the pointer is a hand there, so a page can open what explains the gap. Keep the handler stable, like `onCategoryClick`.
 - **Still being billed.** On a chart by month, `stillBilling` names the trailing months with bills for fewer than nine in ten of the properties in scope (`isStillBilling` from `src/charts/stillBilling` holds the rule), each with its count: `{ month: 'Oct', billed: 11, properties: 18 }`. Every column of such a month is a dashed outline in its series' hue with no fill, its tooltip adds "Still being billed: 11 of 18 properties", and the same line sits under the chart. Leave a month out once it passes nine in ten, and it draws solid.
 
@@ -94,6 +95,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and series take `chart.series` in order, used as they are.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-gridlines`: gridlines are full strength in `border.level2`, a step past the divider, so they read on the card.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `value-axis-labels`: value-axis numbers sit against the plot, 8px from it: right-aligned on a left axis and left-aligned on a right one.

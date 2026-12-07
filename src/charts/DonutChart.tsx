@@ -41,6 +41,10 @@ export type DonutChartProps = {
   selected?: string[];
   /** What the legend gives beside each name: its `share` of the whole ("Office 42%") or its `value` ("Office 6"), for a chart whose neighbors count. Default `'share'`. */
   legendValue?: 'share' | 'value';
+  /** Where the legend sits: `bottom`, under the ring, or `end`, beside it with its entries one under another, for a chart in a narrow column with room across. Default `bottom`. */
+  legend?: 'bottom' | 'end';
+  /** The total in the middle as the page draws it, in place of the formatted sum, such as a figure that opens its explanation (`SourceFigure`). The unit stays under it. Default none: the sum of `data`. */
+  total?: ReactNode;
 };
 
 /** How far an unselected slice steps back while others are selected. */
@@ -103,6 +107,8 @@ export function DonutChart({
   onSelect,
   selected,
   legendValue = 'share',
+  legend: legendAt = 'bottom',
+  total: totalNode,
 }: DonutChartProps) {
   const picked = selected ?? [];
   const dimmed = (category: string) => picked.length > 0 && !picked.includes(category);
@@ -185,14 +191,20 @@ export function DonutChart({
   });
 
   return (
-    <Box component="figure" aria-label={summary} sx={{ m: 0, px: inset, pb: inset }}>
-      <Box sx={{ position: 'relative', height }}>
+    <Stack component="figure" aria-label={summary} direction={legendAt === 'end' ? 'row' : 'column'} sx={{ m: 0, px: inset, pb: inset, ...(legendAt === 'end' && { alignItems: 'center', gap: 2 }) }}>
+      {/* Beside the legend the ring is as wide as it is tall; under it the ring takes the row. */}
+      <Box sx={{ position: 'relative', height, ...(legendAt === 'end' && { width: height, flex: 'none' }) }}>
         <Box ref={ref} sx={{ height: 1 }} />
         {/* The total in the hole, as text in the page's type: the pie is centered in its box, so the total is too. */}
         <Stack sx={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', textAlign: 'center' }}>
-          <Typography variant="h2" component="p" sx={{ fontVariantNumeric: 'tabular-nums', color: fill ?? 'text.primary' }}>
-            {whole.format(total)}
-          </Typography>
+          {totalNode ? (
+            // The page's control takes the pointer; the rest of the hole lets it through to the ring.
+            <Box sx={{ pointerEvents: 'auto' }}>{totalNode}</Box>
+          ) : (
+            <Typography variant="h2" component="p" sx={{ fontVariantNumeric: 'tabular-nums', color: fill ?? 'text.primary' }}>
+              {whole.format(total)}
+            </Typography>
+          )}
           <Typography variant="body2" sx={{ color: fill ?? 'text.secondary' }}>
             {unit}
           </Typography>
@@ -202,9 +214,9 @@ export function DonutChart({
           while its part is picked, so the filter works by keyboard and names what each color is. */}
       <Stack
         component="ul"
-        direction="row"
+        direction={legendAt === 'end' ? 'column' : 'row'}
         aria-label={onSelect ? `Filter ${summary}` : undefined}
-        sx={{ listStyle: 'none', m: 0, p: 0, pt: 1.5, columnGap: 2, rowGap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}
+        sx={{ listStyle: 'none', m: 0, p: 0, minWidth: 0, ...(legendAt === 'end' ? { gap: 0.5, alignItems: 'flex-start' } : { pt: 1.5, columnGap: 2, rowGap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }) }}
       >
         {legend.map(({ category, swatch, label }) => (
           <li key={category}>
@@ -231,6 +243,6 @@ export function DonutChart({
           </li>
         ))}
       </Stack>
-    </Box>
+    </Stack>
   );
 }

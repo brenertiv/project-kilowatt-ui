@@ -58,6 +58,7 @@ Props, with their defaults:
 <Canvas of={MirrorChartStories.NoData} />
 
 - **No data.** A row with no `left` or no `right` draws no bar on that side and says No data beside 0.
+- **Left out.** Where a side has no value because the page leaves it out (the filters exclude it) rather than because data is missing, `leftEmpty` or `rightEmpty` says why beside 0 in place of No data: `Not in the filter`.
 
 ## Do and don't
 
@@ -82,6 +83,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and its sides take `chart.series` in order.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-gridlines`: gridlines are full strength in `border.level2`, a step past the divider, so they read on the card.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `value-axis-labels`: the row names down the left are left-aligned, so they line up with the card's title.
@@ -91,7 +93,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - `chart-card`: the chart sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).
 - `full-value-tooltips`: every bar has a tooltip with its side, its row, and the exact value and unit (`tooltipNumberFormat`).
 - `chart-text-alternative`: the `figure` around the chart is named by `summary` (`aria-label`).
-- `mirrored-sides`: both sides share one scale to the same end with no minus signs, each side is named over its half of the plot in place of a legend, each value is written at its bar's outer end, and a side with no value says No data.
+- `mirrored-sides`: both sides share one scale to the same end with no minus signs, each side is named over its half of the plot in place of a legend, each value is written at its bar's outer end, and a side with no value says No data, or its `leftEmpty` or `rightEmpty`.
 
 ## Accessibility
 

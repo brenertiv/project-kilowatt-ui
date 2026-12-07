@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { alpha, type Theme } from '@mui/material/styles';
 import { TruncatedText } from './TruncatedText';
 import { useSlotColor } from './TypeChip';
+import { chartRadius } from '../charts/shape';
 
 /** One space on a floor: a tenant space (leased or vacant) or a common area. */
 export type StackingSpace = {
@@ -59,7 +60,7 @@ function useLeasedTint(): (theme: Theme) => string {
 function Swatch({ tint, label }: { tint?: (theme: Theme) => string; label: string }) {
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-      <Box aria-hidden sx={{ width: 16, height: 12, flex: 'none', borderRadius: 0.5, border: 1, borderColor: 'border.level2', bgcolor: tint }} />
+      <Box aria-hidden sx={{ width: 16, height: 12, flex: 'none', borderRadius: chartRadius, border: 1, borderColor: 'border.level2', bgcolor: tint }} />
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
         {label}
       </Typography>
@@ -77,7 +78,7 @@ function Swatch({ tint, label }: { tint?: (theme: Theme) => string; label: strin
  * Leased and vacant are a positive and its negative, so they don't take two colors (Rules → Charts): a leased
  * space is tinted with the first `chart.series` slot at `action.selectedOpacity`, as `TypeChip` tints its square,
  * and a vacant space or common area is the bare card surface. Every space has the same `border.level2` outline
- * and the theme radius, and the spaces sit 4px apart, so no edge is drawn twice. The words carry the state, so
+ * and a hard corner, and the spaces sit 4px apart, so no edge is drawn twice. The words carry the state, so
  * nothing rests on the tint (Rules → Accessibility), and the legend names both.
  *
  * @summary A building's floors as rows of spaces sized by area, leased spaces tinted, each naming its occupant.
@@ -127,7 +128,7 @@ export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps
                           </Typography>
                         </>
                       );
-                      // One outline per space, the theme radius, and the leased tint; a vacant space or common area keeps the card surface.
+                      // One outline per space, a hard corner, and the leased tint; a vacant space or common area keeps the card surface.
                       const box = {
                         width: '100%',
                         height: '100%',
@@ -135,7 +136,7 @@ export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps
                         textAlign: 'start',
                         px: 1,
                         py: 0.5,
-                        borderRadius: 1,
+                        borderRadius: chartRadius,
                         border: 1,
                         borderColor: 'border.level2',
                         bgcolor: space.tenant ? tint : undefined,
