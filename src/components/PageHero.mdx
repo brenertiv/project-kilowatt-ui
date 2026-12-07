@@ -1,0 +1,97 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as PageHeroStories from './PageHero.stories';
+
+<Meta
+  of={PageHeroStories}
+  summary="Kilowatt's PageHero, the top of a page: its lead figure and two to four lesser figures over (stacked) or beside (split) the chart or map they sum up, on plain and ruled cards with no surfaces, so a page opens on a spacious, clean area."
+/>
+
+# PageHero
+
+`PageHero` is the top of a page: the lead figure, the lesser figures that break it down, and the chart or map they sum up. It's the one place cards lose their surface: the lead is a plain card, each lesser figure a ruled card (Card → Variants), and a chart sits on a plain card, so the top of the page is open, with lines only between the figures. Everything under the hero stays an outlined card. It's Kilowatt's own component, built from MUI's `Card`, `CardHeader`, `CardContent` and `Grid` (`@mui/material`, Material UI v9); see the [Card API](https://mui.com/material-ui/api/card/).
+
+<Canvas of={PageHeroStories.Stacked} />
+
+## When to use
+
+- Use a `PageHero` at the top of a page that leads with one measure and the chart or map behind it: a page's usage and cost, its properties on a map.
+- Use one hero at most per page, near its top. A data runner (`CompactFigureRow`) can sit above it or anywhere else; cards from the card grid follow it in any order the page needs.
+- For a row of headline figures with no chart or map of their own, use the data runner alone.
+- For a figure that belongs to one chart further down the page, use a card (Card → Metric), not a second hero.
+
+## Usage
+
+```tsx
+import { PageHero } from 'src/components/PageHero';
+import { PlainFigure, SourceFigure } from 'src/components/SourceFigure';
+
+<PageHero
+  layout="stacked"
+  lead={{
+    title: 'Electricity Cost',
+    subheader: 'Jan 1 – Dec 31, 2025',
+    figure: <SourceFigure title="Electricity Cost" value="$557,290" source={source} />,
+  }}
+  figures={[
+    { title: 'Supply', children: <SourceFigure title="Supply" value="$382,140" source={source} /> },
+    { title: 'Delivery', children: <SourceFigure title="Delivery" value="$175,150" source={source} /> },
+  ]}
+  visual={<ColumnChart data={months} categoryField="month" series={series} unit="USD" summary={summary} />}
+/>
+```
+
+Pass content, not cards: the hero sets every surface itself, so nothing in it takes a background or a border by mistake. The lead's title is the page's lead heading (`h5`, rendered as an `h2`) and each lesser figure's title an `h3`. Figures are `SourceFigure`, `ExplainedFigure` or `PlainFigure`: the lead's in `h2`, the lesser ones in `h4`. The hero reads the page's own width (`useContentUp`), so it stacks beside a docked panel as it does on a narrow window.
+
+### A page
+
+A page is a column of blocks 8px apart, in whatever order it needs: data runners, at most one hero near the top, and rows of outlined cards from the card grid (`useCardGrid`), two or three to a row.
+
+<Canvas of={PageHeroStories.OnAPage} />
+
+## Variants
+
+- **Stacked** (`layout="stacked"`): the lead beside its lesser figures, 6 + 6, the figures two by two; the visual under them across the row, 12. For a chart over time, which needs the page's width.
+- **Split** (`layout="split"`): the lead with its lesser figures under it, one column of 4, beside the visual, 8. For a map, or a chart that reads well narrower and taller.
+- **A lead that's a chart** (`lead.chart`): a small chart such as a donut, straight in the lead's card with its own inset, under the figure if there is one, or alone when its middle holds the total.
+- **The visual's surface** (`visualSurface`): `plain` for a chart; `outlined` for a map, which needs an edge against the page (Rules → Maps).
+
+Below `md` of the page's width every part takes the row in order: the lead, its figures (two by two from `sm`), then the visual.
+
+<Canvas of={PageHeroStories.Split} />
+
+## Do and don't
+
+- Do give a page one hero at most, near its top.
+- Don't put a second hero further down; a lower figure with its chart is a card (Card → Metric).
+- Do pass two to four lesser figures, each one figure with a short title.
+- Don't put a chart, a list or a second figure in a lesser figure; that's a card under the hero.
+- Do use `stacked` for a chart over time and `split` for a map.
+- Don't give the hero's parts a background, a border or a radius with `sx`; the hero sets them, and a part that needs a surface belongs in a card under it.
+- Don't set a title on the visual; the lead's title names it, and the chart's or map's summary names it for a screen reader.
+- Do keep the cards under the hero outlined, laid out by the card grid.
+
+## MUI departures
+
+- `card-header-title`: the lead's title is `h5`, a step above every card's `h6`, as the page's lead heading, set through the header's title slot.
+- `card-header-subheader`: the lead's dates are the header's subheader in `body2`.
+- `card-header-layout`: the lead's title sits 16px from the top and left, on one line, truncating.
+- `card-content-padding`: the lead's figure and each lesser figure are padded 16px on every side, the lead's top padding taken off under its header.
+- `card-radius`: overridden to square by `plain-cards` for every part but a map's outlined card, which rounds at 16px.
+- `plain-cards`: the lead and the chart sit on plain cards and each lesser figure on a ruled card, its line inset to the content.
+- `paper-surface-levels`: no surface on the plain and ruled cards; a map's outlined card sits on level3.
+
+## Accessibility
+
+- The lead's title is an `h2` and each lesser figure's title an `h3`, so a screen reader can move through the hero by heading.
+- The visual is a `figure` named by its one-line summary (`aria-label`); a map also lists its sites, as `SiteMap` does.
+- A `SourceFigure` or `ExplainedFigure` is a button that opens its explanation, named for the figure and its title.
+
+## Related
+
+- `CompactFigureRow`, the data runner, for up to four headline figures in one short row.
+- `Card` for the plain and ruled variants the hero is built from, and for every card under it.
+- Card grid (`useCardGrid`) for the rows of cards under the hero.
+- `SourceFigure` for the figures.
+- `SiteMap` and the reference charts for the visual.
+
+<Stories includePrimary={false} />

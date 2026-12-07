@@ -87,8 +87,13 @@ declare module '@mui/material/Typography' {
 }
 
 declare module '@mui/material/Paper' {
-  /** `variant="soft"`: a raised composer's level2 surface with the soft shadow (`soft-shadow`). */
+  /**
+   * `variant="soft"`: a raised composer's level2 surface with the soft shadow (`soft-shadow`).
+   * `variant="plain"` and `variant="ruled"`: a `Card` with no surface, the second with a `divider` line over its content (`plain-cards`).
+   */
   interface PaperPropsVariantOverrides {
     soft: true;
+    plain: true;
+    ruled: true;
   }
 }

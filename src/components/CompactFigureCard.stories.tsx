@@ -33,7 +33,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One card: the title over the figure, with no header bar and no minimum height. */
+/** One card: the title over the figure, with no header bar. */
 export const Basic: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('heading', { name: 'Total Cost' })).toBeVisible();
@@ -64,5 +64,29 @@ export const Row: Story = {
   ),
   play: async ({ canvas }) => {
     await expect(canvas.getAllByRole('heading')).toHaveLength(3);
+  },
+};
+
+/** Four in a `CompactFigureRow`, the page's data runner: a quarter each from `md` of the page's width, two by two from `sm`, stacked below it. */
+export const RowOfFour: Story = {
+  name: 'Row of four',
+  render: () => (
+    <CompactFigureRow>
+      <CompactFigureCard title="Total Use">
+        <SourceFigure title="Total Use" value="2,696,400" unit="kWh" source={source} />
+      </CompactFigureCard>
+      <CompactFigureCard title="Total Cost">
+        <SourceFigure title="Total Cost" value="$412,300" source={source} />
+      </CompactFigureCard>
+      <CompactFigureCard title="Cost per Sq Ft">
+        <SourceFigure title="Cost per Sq Ft" value="$3.03" unit="per sq ft" source={source} />
+      </CompactFigureCard>
+      <CompactFigureCard title="Properties">
+        <PlainFigure value="45" />
+      </CompactFigureCard>
+    </CompactFigureRow>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.getAllByRole('heading')).toHaveLength(4);
   },
 };

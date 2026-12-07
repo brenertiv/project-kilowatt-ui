@@ -11,7 +11,7 @@ import { TruncatedText } from 'src/components/TruncatedText';
 
 const whole = new Intl.NumberFormat('en-US');
 
-/** A metric card: the figure at its foot of the 160px floor every card has (Card → Metric). */
+/** A metric card: the figure at its foot (Card → Metric). */
 function FigureCard({ title, value, unit }: { title: string; value: number; unit: string }) {
   return (
     <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>

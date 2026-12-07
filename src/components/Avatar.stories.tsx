@@ -33,7 +33,7 @@ export const Initials: Story = {
   // On a card: the avatar's surface is the page's own, so it would disappear on a bare page.
   decorators: [
     (Story) => (
-      <Card variant="outlined" sx={{ p: 2, width: 'fit-content', minHeight: 0 }}>
+      <Card variant="outlined" sx={{ p: 2, width: 'fit-content' }}>
         <Story />
       </Card>
     ),
