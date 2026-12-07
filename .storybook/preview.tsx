@@ -3,6 +3,7 @@ import { createTheme, useColorScheme } from '@mui/material/styles';
 import type { Decorator, Preview } from '@storybook/react-vite';
 import { DocsContainer, type DocsContainerProps } from '@storybook/addon-docs/blocks';
 import { addons } from 'storybook/preview-api';
+import { configure } from 'storybook/test';
 import { schemeOf, systemScheme, themes, type Scheme } from './themes';
 import { AppProviders } from '../src/AppProviders';
 import { createQueryClient } from '../src/api/queryClient';
@@ -11,6 +12,10 @@ import { withMockApi } from '../src/stories/decorators';
 import type { ColorScheme } from '../src/mui/departures';
 import { themeOptions } from '../src/mui/theme';
 import '../src/i18n';
+
+// Play functions wait up to 3s for a transition or a measurement. The full test run renders every story at once,
+// and at Testing Library's 1s default a dialog's fade or a header's re-measure sometimes lands late.
+configure({ asyncUtilTimeout: 3000 });
 
 /**
  * The Scheme toolbar's current value, for docs pages: they have no decorator of their
