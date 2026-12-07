@@ -236,6 +236,30 @@ export const TitleOnly: Story = {
   ),
 };
 
+/**
+ * A card with no surface: `variant="plain"` drops the background, border and radius and keeps the
+ * card's structure, so its header and content sit at the same 16px insets as an outlined card's.
+ */
+export const Plain: Story = {
+  args: { variant: 'plain' },
+  render: (args) => (
+    <Card {...args} sx={{ maxWidth: 360 }}>
+      <CardHeader title={<TruncatedText>Energy Use</TruncatedText>} action={options} />
+      <CardContent sx={{ pt: 0 }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Down from last period across every floor.
+        </Typography>
+      </CardContent>
+    </Card>
+  ),
+};
+
+/** A plain card with one `divider` line over its content (`variant="ruled"`), inset 16px at each side so the text starts where the line does. */
+export const Ruled: Story = {
+  args: { variant: 'ruled' },
+  render: Plain.render,
+};
+
 /** Where the period's energy use comes from, as the metric's source dialog lists it. */
 const energySource: FigureSource = {
   source: 'Interval meter data from the main switchgear',
@@ -249,8 +273,8 @@ const comparison = `${change.format(difference)} ${difference < 0 ? 'less' : 'mo
 
 /**
  * A headline number at the card's foot: `SourceFigure` sets it in `h2` with tabular numerals, the unit after it,
- * and opens its source; what would be a caption under it is its `note`. The card is a flex column, so the figure sits at the foot
- * of the card's 160px floor (`card-min-height`), and the content keeps its top padding, so the figure is never closer than 32px to the title.
+ * and opens its source; what would be a caption under it is its `note`. The card is a flex column, so the figure sits at the card's
+ * foot in a row of cards of one height, and the content keeps its top padding, so the figure is never closer than 32px to the title.
  */
 export const Metric: Story = {
   render: (args) => (
@@ -345,13 +369,13 @@ export const LongTitle: Story = {
   },
 };
 
-/** A card that folds to its header: the header's expand button and the content under it in a `Collapse`. Folded, it opts out of the card floor (`card-min-height`), so it is as tall as its header. */
+/** A card that folds to its header: the header's expand button and the content under it in a `Collapse`. Folded, it is as tall as its header. */
 function FoldingCard({ defaultExpanded }: { defaultExpanded: boolean }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const id = useId();
   const title = 'Meter Readings';
   return (
-    <Card variant="outlined" sx={{ maxWidth: 360, ...(!expanded && { minHeight: 0 }) }}>
+    <Card variant="outlined" sx={{ maxWidth: 360 }}>
       <CardHeader
         title={<TruncatedText>{title}</TruncatedText>}
         action={
@@ -376,14 +400,14 @@ function FoldingCard({ defaultExpanded }: { defaultExpanded: boolean }) {
 /**
  * A card that folds to its header, for a long table the reader opens when they need it: MUI's Card expand pattern, an
  * icon button in the header's `action` that names what it does and sets `aria-expanded`, and the body in a `Collapse`.
- * While it is folded it sets `minHeight: 0`, so it is as tall as its header, not the 160px card floor.
+ * Folded, it is as tall as its header.
  */
 export const Collapsible: Story = {
   render: () => <FoldingCard defaultExpanded={false} />,
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(canvas.queryByText(meters[0].name)).toBeNull();
-    // Folded, the card is its header's height, under the 160px floor every other card has.
-    await expect(canvasElement.querySelector('.MuiCard-root')!.getBoundingClientRect().height).toBeLessThan(160);
+    // Folded, the card is its header's height.
+    await expect(canvasElement.querySelector('.MuiCard-root')!.getBoundingClientRect().height).toBeLessThan(80);
     await userEvent.click(canvas.getByRole('button', { name: 'Expand Meter Readings' }));
     await expect(canvas.getByRole('button', { name: 'Collapse Meter Readings' })).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(canvas.getByText(meters[0].name)).toBeVisible());

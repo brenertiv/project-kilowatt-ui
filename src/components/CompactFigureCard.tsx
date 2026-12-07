@@ -10,24 +10,28 @@ import { CompactFigures } from './SourceFigure';
 import { Icon, type IconName } from '../icons';
 
 export type CompactFigureRowProps = {
-  /** The row's `CompactFigureCard`s, up to three. */
+  /** The row's `CompactFigureCard`s, up to four. */
   children: ReactNode;
 };
 
 /**
- * A row of compact figure cards, up to three: side by side from `sm` of the page's width, where a figure card of the grid
- * would pair or stack (`useCardGrid`), so the row stays one card tall; stacked below it.
+ * A row of compact figure cards, the page's data runner, up to four: side by side from `sm` of the page's width, where a figure
+ * card of the grid would pair or stack (`useCardGrid`), so the row stays one card tall; stacked below it. Four sit in a
+ * row from `md` and two by two from `sm`.
  *
  * @summary A page's headline figures in one row.
  * @import import { CompactFigureRow } from 'src/components/CompactFigureCard';
  */
 export function CompactFigureRow({ children }: CompactFigureRowProps) {
   const sm = useContentUp('sm');
+  const md = useContentUp('md');
   const cards = Children.toArray(children);
+  // Four need `md` to sit in one row; from `sm` they pair. Fewer share the row from `sm`.
+  const size = !sm ? 12 : cards.length === 4 && !md ? 6 : 12 / cards.length;
   return (
     <Grid container spacing={1}>
       {cards.map((card, i) => (
-        <Grid key={i} size={sm ? 12 / cards.length : 12}>
+        <Grid key={i} size={size}>
           {card}
         </Grid>
       ))}
@@ -47,8 +51,7 @@ export type CompactFigureCardProps = {
 };
 
 /**
- * A page's headline figure in the least height: the title as `body2` over the figure, with no header bar and no
- * minimum height (an opt-out of `card-min-height`). For the row of figures at
+ * A page's headline figure in the least height: the title as `body2` over the figure, with no header bar. For the row of figures at
  * the top of a page, over the chart, map or treemap they sum up. A card with a chart of its own stays a `Card` with a `CardHeader`.
  *
  * @summary A short card of one headline figure, for the row at the top of a page.
@@ -56,7 +59,7 @@ export type CompactFigureCardProps = {
  */
 export function CompactFigureCard({ title, subheader, icon, children }: CompactFigureCardProps) {
   return (
-    <Card variant="outlined" sx={{ height: '100%', minHeight: 0 }}>
+    <Card variant="outlined" sx={{ height: '100%' }}>
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
         <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, mb: subheader ? 0 : 0.5 }}>
           {icon && <Icon name={icon} color="secondary" fontSize="small" />}

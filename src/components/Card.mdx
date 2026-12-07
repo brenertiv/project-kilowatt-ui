@@ -3,7 +3,7 @@ import * as CardStories from './Card.stories';
 
 <Meta
   of={CardStories}
-  summary="MUI's Card for one self-contained subject (a building, a meter, a report, a chart) with its content and actions; always outlined, never with a shadow; CardHeader for a title and actions, CardActionArea when the whole card is one action."
+  summary="MUI's Card for one self-contained subject (a building, a meter, a report, a chart) with its content and actions; outlined, or plain or ruled (no surface, square) when it sits straight on the page, never with a shadow; CardHeader for a title and actions, CardActionArea when the whole card is one action."
 />
 
 # Card
@@ -18,6 +18,7 @@ A card holds content and actions about one subject. Kilowatt uses MUI's `Card`, 
 - Use an outlined card with a headline number for a metric: the figure at the card's foot, set by `SourceFigure` or `PlainFigure` (Metric, below).
 - Use a highlight card for the one card a page leads with: the same outlined card, with its title a step above the others and a More menu (Highlight, below).
 - Use an outlined card for every chart: a title-only `CardHeader` names what's measured, and the chart sits straight in the card, padding itself 16px, with its unit above the value axis (Rules → Charts).
+- For the top of a page, its lead figure and the chart or map it sums up, use `PageHero`, which builds the plain and ruled cards for you.
 - For a plain raised area with no card structure (a panel, a toolbar backdrop), use `Paper`.
 - For rows of the same fields that people compare or sort, use a table, not a grid of cards. Cards may be offered beside the table, as a second view of the same rows, where a picture identifies each one (the properties in `ScopePicker`).
 - For content that people expand and collapse in place, use `Accordion`.
@@ -83,7 +84,7 @@ function EnergyUseChart() {
 A metric card leads with one headline number. Set it with `SourceFigure`, `ExplainedFigure` or `PlainFigure` from `src/components/SourceFigure`, which share one type; see [Data display → SourceFigure](?path=/docs/data-display-sourcefigure--docs).
 
 - **The figure is `h2` with tabular numerals.** The unit follows it in `body1` and `text.secondary`, and the value is formatted with `Intl.NumberFormat`. A value that's a phrase rather than a number (longer than 14 characters, such as “4 on track, 2 at risk”) steps down to `h4`, so it still fits.
-- **The figure sits at the card's foot, 32px or more under the title.** Every card is at least 160px tall (`card-min-height`), but for three that set `minHeight: 0`: a card that is a bar (one row of content, no header), a folding card while it is folded, and a `CompactFigureCard`, the short card for a page's row of headline figures. Nothing else opts out. Make the card a flex column and give its `CardContent` `mt: 'auto'`, so single-figure cards in a row hold one height and their figures line up along the bottom. The content keeps its 16px top padding (don't set `pt: 0`), so the figure sits 32px under the title, the header's 16px and its own, even in a card that holds more than the figure.
+- **The figure sits at the card's foot, 32px or more under the title.** A card is as tall as its content, and cards in a row fill their cell, so they share the row's height. Make the card a flex column and give its `CardContent` `mt: 'auto'`, so single-figure cards in a row hold one height and their figures line up along the bottom. The content keeps its 16px top padding (don't set `pt: 0`), so the figure sits 32px under the title, the header's 16px and its own, even in a card that holds more than the figure.
 - **A dollar figure carries USD.** `SourceFigure`, `ExplainedFigure` and `PlainFigure` add it as the unit of a value in dollars, before any unit it already has: “$37,120 USD”.
 - **Several figures in a card.** The card's headline is `h2`; the lesser figures beside it are set `compact`, in `h4`.
 - **The metric sits above any chart.** When a card has both, the figure comes first, in `CardContent`, and the chart follows, straight in the card.
@@ -131,11 +132,20 @@ The `Card` has no padding of its own. Each kind of content owns its inset, so a 
 
 ## Variants
 
-Every card is `variant="outlined"`: a border (`divider`) on surface level3, with no shadow. Kilowatt doesn't use MUI's default `variant="elevation"` for cards, so pass `variant="outlined"` on every `Card`.
+A card is `variant="outlined"`: a border (`divider`) on surface level3, with no shadow. Kilowatt doesn't use MUI's default `variant="elevation"` for cards, so pass `variant="outlined"` on every `Card` that has a surface.
+
+A card without a surface takes one of Kilowatt's two variants (`plain-cards`). Both keep the card's structure and insets: `CardHeader`, `CardContent` and `CardActions` pad as they do in an outlined card, so a plain card's content lines up with the outlined cards beside it.
+
+- **`variant="plain"`** has no background, border or shadow, and no rounded corners. It sits straight on the page.
+- **`variant="ruled"`** is a plain card with one `divider` line over its content, to separate it from what sits above. The line is inset 16px at each side, as wide as the content, so the text starts where the line does. A column of ruled cards reads as one list: a hero's lesser figures (`PageHero`).
+
+<Canvas of={CardStories.Plain} />
+
+<Canvas of={CardStories.Ruled} />
 
 `CardHeader` sets a title, a `subheader` and an `action` (an icon button or menu) in one row. `CardContent` pads the content, and `CardActions` lays out text buttons along the bottom. `CardActionArea` turns the whole card into one button, for a card that only opens its subject: a card whose title would be a link is a whole-card link instead, named for what it opens, with its title as plain text. It holds no other control, so a figure inside it is a `PlainFigure`, and the page it opens explains the figure. There is no title-as-link card.
 
-A card can fold to its header, for a long table that's there when the reader needs it: put an `IconButton` with `expand_more` in the header's `action`, named for what it does ("Expand Meter Readings") with `aria-expanded` and `aria-controls`, and the body in MUI's `Collapse`. The icon turns over when the card is open. While it is folded the card sets `minHeight: 0`, so it is as tall as its header rather than the 160px card floor; open, it takes the floor again. Choose whether it starts open or closed by how often the content is needed. It keeps the card's 16px radius, which an `Accordion` wouldn't.
+A card can fold to its header, for a long table that's there when the reader needs it: put an `IconButton` with `expand_more` in the header's `action`, named for what it does ("Expand Meter Readings") with `aria-expanded` and `aria-controls`, and the body in MUI's `Collapse`. The icon turns over when the card is open. Folded, it is as tall as its header. Choose whether it starts open or closed by how often the content is needed. It keeps the card's 16px radius, which an `Accordion` wouldn't.
 
 <Canvas of={CardStories.Collapsible} />
 
@@ -148,7 +158,8 @@ A card can fold to its header, for a long table that's there when the reader nee
 - Do use `CardActionArea` when the whole card is one action, such as opening the building, with the title as plain text.
 - Don't make a card's title a link; a card that opens one thing is one `CardActionArea`, and its figure inside is plain.
 - Don't put buttons or links inside a `CardActionArea`; a button can't contain another control, so use `CardActions` for a card with several actions.
-- Do pass `variant="outlined"` on every card.
+- Do pass `variant="outlined"` on every card with a surface, and `variant="plain"` or `variant="ruled"` on a card that sits straight on the page.
+- Don't round a plain or ruled card, or give it a background or borders with `sx`; if it needs a surface, it's an outlined card.
 - Don't leave a card on MUI's default `variant="elevation"`, or add a shadow with `elevation`, `raised` or `sx`; a card's edge is its border, one edge per card.
 - Do make a chart card outlined, with a title-only `CardHeader` that says what's measured.
 - Do set a metric card's figure with `SourceFigure` or `PlainFigure`, at the card's foot, 32px under the title, and above any chart.
@@ -163,9 +174,9 @@ A card can fold to its header, for a long table that's there when the reader nee
 - Don't pad the `Card` itself, or nudge a header action into place with margins; its position comes from `card-header-layout`.
 - Do wrap header titles and subtitles in `TruncatedText`, and keep them short enough to fit a typical card.
 - Don't let a title wrap or set `noWrap` on it yourself; the theme keeps it on one line, and `TruncatedText` shows the rest. A title that is the card's point (an outcome, a next step) is the one allowance, at two lines.
-- Do fold a card to its header with an expand button and `Collapse`, for content the reader opens only when they need it, and set `minHeight: 0` on it while it is folded.
-- Don't set `minHeight: 0` on any other card to make it shorter; only a bar (one row, no header), a folded card and a `CompactFigureCard` opt out of the floor.
+- Do fold a card to its header with an expand button and `Collapse`, for content the reader opens only when they need it.
 - Don't use an `Accordion` for a folding card; it loses the card's radius and header. Keep `Accordion` for stacked sections of a form or a page.
+- Don't make a card draggable, resizable or reorderable, or give it a drag handle; a page's cards keep the order and size the layout gives them.
 - Do let the card take its surface and its 16px radius from the theme.
 - Don't set the card's `backgroundColor` or `borderRadius` with `sx`; the surface comes from `paper-surface-levels` and the radius from `card-radius`.
 
@@ -176,7 +187,7 @@ A card can fold to its header, for a long table that's there when the reader nee
 - `card-header-layout`: a `CardHeader` action is pulled out 8px at the top, right and bottom instead of MUI's 4px and 8px, so its icon sits level with a one-line title and 16px from the right edge; contents align to the top instead of the center, so a title keeps its place with or without a subtitle; titles and subtitles stay on one line and truncate.
 - `card-content-padding`: `CardContent` is 16px on every side instead of 24px at the bottom of the last one.
 - `card-radius`: cards round at twice the theme radius, 16px instead of MUI's one radius, because their header action and `CardActions` buttons sit 8px from the corners.
-- `card-min-height`: every card is at least 160px tall (20 spacing units) instead of as tall as its content, so cards in a grid hold one height and a single-figure card has room for its figure at the foot. A card that is a bar (one row of content, no header), a folding card while it is folded and a `CompactFigureCard` set `minHeight: 0`; nothing else does.
+- `plain-cards`: two variants MUI doesn't have. `variant="plain"` is a card with no background, border, shadow or rounded corners; `variant="ruled"` is the same with a `divider` line over its content, inset 16px at each side.
 - `paper-surface-levels`: a card sits on surface `background.level3` in both schemes, a step above the level2 frame it's laid out on, in place of MUI's white light surface and its dark-scheme white overlay.
 - `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone. A clickable card's `CardActionArea` shows it.
 

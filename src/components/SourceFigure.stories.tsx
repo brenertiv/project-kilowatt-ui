@@ -39,7 +39,7 @@ const viewSources = fn();
 /**
  * Kilowatt's `SourceFigure`, `ExplainedFigure` and `PlainFigure`: a card's headline number, which opens
  * MUI's `Dialog` with what explains it. Each story shows it as a metric card ships: an outlined `Card`
- * with the 160px floor every card has (`card-min-height`), the figure at its foot.
+ * with the figure at its foot.
  */
 const meta = {
   title: 'Data display/SourceFigure',

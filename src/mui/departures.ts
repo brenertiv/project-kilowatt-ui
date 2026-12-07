@@ -394,12 +394,41 @@ export const departures: Departure[] = [
     options: () => ({ components: { MuiCard: { styleOverrides: { root: { borderRadius: 'calc(2 * var(--mui-shape-borderRadius))' } } } } }),
   },
   {
-    id: 'card-min-height',
+    id: 'plain-cards',
     area: 'Components',
     components: ['Card'],
-    title: 'Cards are at least 160px tall',
-    why: "MUI's `Card` is as tall as its content, so a row of cards steps up and down with what each holds, and a card with one figure is a title with a number pressed under it. Kilowatt gives every card a floor of 20 spacing units (160px): room for a header, a headline figure in `h2` and 16px around each, so single-figure cards in a grid hold one height with their figures along the bottom (Card → Metric), and a card with more in it grows past the floor as before. It's set in spacing units, so a change to the spacing scale moves it. The floor is for cards in a grid. Three opt out with `minHeight: 0`: a card that is a bar (one row of content, no header), a folding card while it is folded to its header, and a `CompactFigureCard`, a page's headline figure in the row over the chart, map or treemap it sums up, where the row is meant to take the least height it can and its cards match each other. Nothing else opts out.",
-    options: () => ({ components: { MuiCard: { styleOverrides: { root: { minHeight: 'calc(20 * var(--mui-spacing))' } } } } }),
+    title: 'Plain and ruled cards',
+    why: "MUI's `Card` is always a surface: a background with a shadow or an outline. Some content needs a card's structure and insets (header, content and actions at 16px) without a surface of its own, sitting straight on the page it's laid out on. Kilowatt adds two `Card` variants: `variant=\"plain\"` has no background, border or shadow, and `variant=\"ruled\"` is the same with one `divider` line over its content, to separate it from what sits above. The line is inset 16px at each side, as wide as the content under it, so the text starts where the line does and a column of ruled cards reads as one list (a hero's lesser figures, `PageHero`). Neither is rounded: with no surface there's no corner to round. Padding comes from `CardHeader` and `CardContent` as on any card, so plain and outlined cards line up.",
+    convention: {
+      muiDefault: 'A card takes `variant="elevation"` (a shadow) or `variant="outlined"` (a border), always on a surface with rounded corners',
+      kilowatt: 'A card without a surface is `<Card variant="plain">`, or `<Card variant="ruled">` with a `divider` line over its content, inset 16px at each side; both square, with no background or border',
+      where: 'Cards that sit straight on the page, without a surface of their own',
+    },
+    // Two classes, to outrank the card's surface (`paper-surface-levels`) and radius (`card-radius`).
+    options: () => ({
+      components: {
+        MuiCard: {
+          variants: [
+            { props: { variant: 'plain' }, style: { '&.MuiPaper-root': { backgroundColor: 'transparent', borderRadius: 0 } } },
+            {
+              props: { variant: 'ruled' },
+              style: {
+                '&.MuiPaper-root': { backgroundColor: 'transparent', borderRadius: 0, position: 'relative' },
+                // The line spans the content's width: inset by CardContent's 16px at each side.
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 'calc(2 * var(--mui-spacing))',
+                  right: 'calc(2 * var(--mui-spacing))',
+                  borderTop: '1px solid var(--mui-palette-divider)',
+                },
+              },
+            },
+          ],
+        },
+      },
+    }),
   },
   {
     id: 'image-aspect-ratios',

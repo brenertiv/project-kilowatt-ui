@@ -62,7 +62,7 @@ function Overview({ cards }) {
 - Don't put a figure card at a quarter of the row outside the feature row; it's the one quarter-width layout.
 - Do let rows rebalance, so no card sits alone beside empty columns.
 - Don't pad a short row with an empty cell or a placeholder card.
-- Do keep the cards in a row one height, each filling its cell, with metric cards at their 160px floor.
+- Do keep the cards in a row one height, each filling its cell.
 - Don't let a row's cards differ in height; a taller card goes in its own row, or across it.
 - Do give a table or a long time series the full row.
 - Don't squeeze a table into half a row beside a chart; put the chart in the row above.
@@ -81,7 +81,7 @@ Theme-wide departures (the spacing scale, the breakpoints) apply too; see Founda
 
 ## Related
 
-- `Card` for the cards themselves, and Card → Metric for the 160px floor.
+- `Card` for the cards themselves, and Card → Metric for a figure at the card's foot.
 - `AppShell` → Columns by the page's width for `useContentUp`.
 - Rules → Content and layout for the layout rules.
 

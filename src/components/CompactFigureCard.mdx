@@ -8,13 +8,13 @@ import * as CompactFigureCardStories from './CompactFigureCard.stories';
 
 # CompactFigureCard
 
-`CompactFigureCard` sets one headline figure in the least height: the title as `body2` over the figure in `h4`, with no header bar and no minimum height. `CompactFigureRow` lays up to three of them side by side. They're Kilowatt's own components, built from MUI's `Card`, `CardContent`, `Grid` and `Typography` (`@mui/material`, Material UI v9); see the [Card API](https://mui.com/material-ui/api/card/).
+`CompactFigureCard` sets one headline figure in the least height: the title as `body2` over the figure in `h4`, with no header bar. `CompactFigureRow`, the page's data runner, lays up to four of them side by side. They're Kilowatt's own components, built from MUI's `Card`, `CardContent`, `Grid` and `Typography` (`@mui/material`, Material UI v9); see the [Card API](https://mui.com/material-ui/api/card/).
 
 <Canvas of={CompactFigureCardStories.Row} />
 
 ## When to use
 
-- Use a `CompactFigureRow` at the top of a page, over the chart, map or treemap its figures sum up, so the figures take one short row and the visualization the rest.
+- Use a `CompactFigureRow`, the data runner, for up to four headline figures in one short row: over the chart, map or treemap they sum up, above a `PageHero`, or anywhere else on a page.
 - For a figure with a chart of its own, or a grid of figures that is the page's content, use a `Card` with a `CardHeader` (Card → Metric).
 - For one or two lesser figures inside a card, set them `compact` (`SourceFigure`).
 
@@ -43,20 +43,23 @@ The row reads the page's own width (`useContentUp`), so it stacks beside a docke
 
 <Canvas of={CompactFigureCardStories.WithDates} />
 
+- **Four in a row** (the data runner): a quarter each from `md`, two by two from `sm`, stacked below. One to three share the row from `sm`.
+
+<Canvas of={CompactFigureCardStories.RowOfFour} />
+
 ## Do and don't
 
-- Do keep the row to three cards of one figure each.
+- Do keep the row to four cards of one figure each.
 - Don't put a chart, a list or a second figure in a compact card; that's a `Card` with a `CardHeader`.
 - Do give every card in a row a `subheader`, or none of them, so the figures line up.
 - Don't write a description in `subheader`; it holds dates and nothing else.
 - Do pass `SourceFigure`, `ExplainedFigure` or `PlainFigure`; the card sets them in `h4`.
-- Don't set `minHeight: 0` on another kind of card to shorten it; this one, a bar and a folded card are the only opt-outs.
 
 ## MUI departures
 
 - `card-content-padding`: the content keeps 16px at the sides, with 12px over and under it, the card's own short padding.
 - `card-radius`: the card rounds at twice the theme radius, 16px.
-- `card-min-height`: opted out with `minHeight: 0`, so the row is as tall as its figures.
+- `plain-cards`: Kilowatt adds two `Card` variants without a surface, `plain` and `ruled`; this card doesn't use them, and stays outlined.
 - `paper-surface-levels`: the card sits on `background.level3`.
 
 Theme-wide departures (the type scale, the text colors, surface and border levels) apply too; see Foundations → MUI departures.

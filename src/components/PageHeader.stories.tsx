@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
@@ -80,6 +81,8 @@ const meta = {
           <Grid key={title} size={{ xs: 12, sm: 6 }}>
             <Card variant="outlined">
               <CardHeader title={title} />
+              {/* Stands in for the card's content, so the page is long enough to scroll. */}
+              <Box aria-hidden sx={{ height: 120 }} />
             </Card>
           </Grid>
         ))}
@@ -149,6 +152,8 @@ export const WithPeriodTabsAndFilters: Story = {
             <Grid key={title} size={{ xs: 12, sm: 6 }}>
               <Card variant="outlined">
                 <CardHeader title={title} />
+                {/* Stands in for the card's content, so the page is long enough to scroll. */}
+                <Box aria-hidden sx={{ height: 120 }} />
               </Card>
             </Grid>
           ))}
