@@ -5,7 +5,8 @@ import TextField from '@mui/material/TextField';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { useContentWidth } from 'src/components/contentWidth';
-import { ScopePicker, type Scope, type ScopeFilter, type ScopeGroup, type ScopeProperty } from 'src/components/ScopePicker';
+import { GroupsDialog, ScopePicker, type GroupEditing, type Scope, type ScopeFilter, type ScopeGroup, type ScopeProperty } from 'src/components/ScopePicker';
+import { validateGroup } from 'src/components/groupEditing';
 import { emptyFilter } from 'src/components/scopeFilterModel';
 import highpoint1 from 'src/fixtures/images/highpoint-1.jpg';
 
@@ -88,6 +89,36 @@ function FilterableScopePicker({ initialScope = { level: 'portfolio' }, initialF
   );
 }
 
+/** What Edit Groups needs, over the stories' groups held in state: saving and deleting change them, and nothing is sent anywhere. */
+function useGroupEditing(initial: ScopeGroup[], allowed = true): [ScopeGroup[], GroupEditing] {
+  const [list, setList] = useState(initial);
+  const editing: GroupEditing = {
+    allowed,
+    reason: allowed ? undefined : 'Only Admins can change groups',
+    validate: (draft) => validateGroup(draft, list),
+    // West Region is shared with two people and a team; the others with no one.
+    grants: (id) => (id === 'west' ? { people: 2, teams: 1 } : { people: 0, teams: 0 }),
+    types: ['Fund', 'Region', 'Sub-portfolio', 'Group'],
+    onSave: async (draft) => {
+      const saved: ScopeGroup = { id: draft.id ?? `group-${list.length + 1}`, name: draft.name.trim(), propertyIds: draft.propertyIds, label: draft.label, parentId: draft.parentId };
+      setList((current) => (draft.id ? current.map((g) => (g.id === draft.id ? saved : g)) : [...current, saved]));
+    },
+    onDelete: async (id) => setList((current) => current.filter((g) => g.id !== id && g.parentId !== id)),
+  };
+  return [list, editing];
+}
+
+/** Holds the scope and the groups in state, with Edit Groups on. */
+function EditableScopePicker({ allowed = true }: { allowed?: boolean }) {
+  const [value, setValue] = useState<Scope>({ level: 'portfolio' });
+  const [list, editing] = useGroupEditing(groups.map((g) => ({ ...g, label: g.parentId ? 'Sub-portfolio' : g.id === 'fund-2' ? 'Fund' : 'Region' })), allowed);
+  return (
+    <Box sx={{ display: 'flex' }}>
+      <ScopePicker groups={list} properties={properties} value={value} onChange={setValue} groupEditing={editing} />
+    </Box>
+  );
+}
+
 /** Opens Properties Scope from the scope button, once it has faded in. */
 async function openScope(canvas: ReturnType<typeof within>, userEvent: { click: (element: Element) => Promise<void> }) {
   await userEvent.click(canvas.getByRole('button', { name: /Change Scope$/ }));
@@ -105,7 +136,7 @@ const meta = {
   component: ScopePicker,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Button', 'IconButton', 'Avatar', 'Dialog', 'TextField', 'List', 'ListItemButton', 'Chip', 'Tooltip', 'Autocomplete', 'Select', 'Table', 'Checkbox', 'Menu', 'MenuItem', 'Popover', 'Card', 'CardActionArea', 'ToggleButton', 'ToggleButtonGroup'] },
+  parameters: { muiComponents: ['ButtonBase', 'Button', 'IconButton', 'Avatar', 'Alert', 'Dialog', 'TextField', 'List', 'ListItemButton', 'Chip', 'Tooltip', 'Autocomplete', 'Select', 'Table', 'Checkbox', 'Menu', 'MenuItem', 'Popover', 'Card', 'CardActionArea', 'ToggleButton', 'ToggleButtonGroup'] },
   args: { groups, properties, value: { level: 'portfolio' }, onChange: () => {} },
   render: function Render(args) {
     const [value, setValue] = useState<Scope>(args.value);
@@ -455,4 +486,79 @@ export const IconOnly: Story = {
     await userEvent.hover(button);
     await expect(await screen.findByRole('tooltip')).toHaveTextContent('Portfolio All properties');
   },
+};
+
+/** An Admin's Edit Groups: the list of groups with Edit and Delete, New Group first; the form checks the name and the properties before it saves. */
+export const EditGroups: Story = {
+  name: 'Edit groups',
+  render: () => <EditableScopePicker />,
+  play: async ({ canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit Groups' }));
+    await expect(within(dialog).getByRole('heading', { name: 'Edit Groups' })).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'New Group' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'west region');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create Group' }));
+    await expect(within(dialog).getByText('A group with this name already exists')).toBeVisible();
+    await expect(within(dialog).getByRole('alert')).toHaveTextContent('Choose at least one property');
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Desert Group');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Mesa Commons' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create Group' }));
+    // Saving goes back to the list, with the new group in it.
+    await expect(await within(dialog).findByText('Desert Group')).toBeVisible();
+  },
+};
+
+/** For other roles Edit Groups is disabled, and its tooltip says why. */
+export const EditGroupsNotAllowed: Story = {
+  name: 'Edit groups not allowed',
+  render: () => <EditableScopePicker allowed={false} />,
+  play: async ({ canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await expect(within(dialog).getByRole('button', { name: 'Edit Groups' })).toBeDisabled();
+  },
+};
+
+/** Deleting asks first, and says whose access stays: the properties stay in the portfolio, and the people and teams granted the group keep them. */
+export const DeleteGroup: Story = {
+  name: 'Delete group',
+  render: () => <EditableScopePicker />,
+  play: async ({ canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Edit Groups' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete West Region' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Delete West Region?' });
+    await expect(confirm).toHaveTextContent('Its 4 properties stay in the portfolio. 2 people and 1 team keep access to them.');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Delete Group' }));
+    await waitFor(() => expect(within(dialog).queryByText('West Region')).toBeNull());
+  },
+};
+
+/** `GroupsDialog`: Edit Groups on its own, outside the scope dialog, here opened straight on a new group's form, as an invite would. */
+export const GroupsDialogNew: Story = {
+  name: 'Groups dialog',
+  render: function Render() {
+    const [list, editing] = useGroupEditing(groups);
+    const [open, setOpen] = useState(true);
+    return <>{open && <GroupsDialog groups={list} properties={properties} editing={editing} start="new" onClose={() => setOpen(false)} />}</>;
+  },
+  play: async ({ userEvent }) => {
+    const dialog = await screen.findByRole('dialog', { name: 'New Group' });
+    await expect(within(dialog).getByRole('combobox', { name: 'Group Type' })).toHaveValue('Group');
+    // The dialog fades in.
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Parent Group' })).toBeVisible());
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Desert Group');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Mesa Commons' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create Group' }));
+    // Opened on a new group's form, saving closes the dialog.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New Group' })).toBeNull());
+  },
+};
+
+/** While a property page's title shows the property's photo, the scope button leaves its own out (`hidePropertyPhoto`), and fades it back in as the header pins. */
+export const HidePropertyPhoto: Story = {
+  name: 'Property photo by the title',
+  args: { value: { level: 'property', id: 'highpoint-1', groupId: 'west' }, hidePropertyPhoto: true },
 };

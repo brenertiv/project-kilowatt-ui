@@ -41,7 +41,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useColorScheme, useTheme } from '@mui/material/styles';
-import { useContentUp, useContentWidth } from './contentWidth';
+import { useContentWidth } from './contentWidth';
 import { PageScrollProvider, useElementHeight } from './pageScroll';
 import { Icon, type IconName } from '../icons';
 
@@ -231,8 +231,19 @@ export type AppShellProps = {
   detail?: ReactNode;
   /** The accessible name of `detail`, such as the object's name. Default `'Record'`. */
   detailLabel?: string;
-  /** Draws an outline (`border.level2`) round `detail` on wide screens, where its content doesn't show its edge over the page. Default `false`. */
+  /** Draws `detail`'s outline on wide screens in `border.level2`, stronger than its usual `divider`, where its content doesn't show its edge over the page. Default `false`. */
   detailOutlined?: boolean;
+  /**
+   * What covers the page's header and content on wide screens, such as Ask Enertiv full screen: the rail, the section
+   * panel, the aside and `detail` stay beside it, and the page stays mounted under it, inert. Escape inside it calls
+   * `onCoverClose`. Search moves to the rail while it's shown. Phones leave it out: their sheet is already full screen.
+   * Default none.
+   */
+  cover?: ReactNode;
+  /** The accessible name of `cover`, such as "Ask Enertiv". */
+  coverLabel?: string;
+  /** Called when Escape is pressed inside `cover`, so the app can close it. */
+  onCoverClose?: () => void;
   /** Leaves the header out on wide screens, for a page with no scope and no page-wide actions. Phones keep theirs, which holds the menu button. Default `false`. */
   hideHeader?: boolean;
   /** Whether the page is still loading. A panel docking from the floating panel keeps its overlay up until this is `false`, so the page behind it never shows mid-load. Default `false`. */
@@ -264,7 +275,7 @@ export type AppShellProps = {
 /** The floating aside's place: its distance in pixels from the window's right and bottom edges. */
 export type AppShellAsidePosition = { right: number; bottom: number };
 
-const railWidth = 72;
+const railWidth = 64;
 const minPanelWidth = 220;
 const maxPanelWidth = 380;
 const minAsideWidth = 280;
@@ -1017,8 +1028,6 @@ function CompanyMenu({ anchorEl, open, company, companies, placement, onClose, o
  * page narrower than `md`; the rail's button is always there.
  */
 function HeaderSearch({ open, onOpen }: { open: boolean; onOpen: () => void }) {
-  const fits = useContentUp('md');
-  if (!fits) return null;
   return (
     <TextField
       placeholder="Search"
@@ -1037,7 +1046,7 @@ function HeaderSearch({ open, onOpen }: { open: boolean; onOpen: () => void }) {
               <Icon name="search" />
             </InputAdornment>
           ),
-          sx: { cursor: 'pointer' },
+          sx: { cursor: 'pointer', bgcolor: 'background.level1' },
         },
         htmlInput: { role: 'combobox', 'aria-label': 'Search', 'aria-haspopup': 'dialog', 'aria-expanded': open, sx: { cursor: 'pointer' } },
       }}
@@ -1286,16 +1295,30 @@ function PhoneShell({
         elevation={0}
         sx={{ top: 0, bgcolor: 'background.level2' }}
       >
-        {/* The page's 16px inset; the icon buttons at either end overhang it by their 8px padding, so their glyphs sit on the content's edge. */}
-        <Toolbar disableGutters sx={{ gap: 0.5, px: 2 }}>
-          <IconButton aria-label={menuLabel} onClick={openMenu} sx={{ ml: -1 }}>
+        {/* 56px with a divider under it, as on wide screens; the scope is flush between dividers. The icon buttons at either
+            end sit 8px in, so their glyphs stay on the content's 16px edge. */}
+        <Toolbar
+          disableGutters
+          sx={{ gap: 1, px: 1, minHeight: (t) => ({ xs: t.spacing(7) }), alignItems: 'stretch', borderBottom: 1, borderColor: 'divider' }}
+        >
+          <IconButton aria-label={menuLabel} onClick={openMenu} sx={{ alignSelf: 'center' }}>
             <Badge variant="dot" color="secondary" invisible={!news.length}>
               <Icon name="menu" />
             </Badge>
           </IconButton>
           {/* The scope fills the header between the two buttons. The menu opens on the section's pages, and each page names itself. */}
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', ml: 0.5, '& > *': { flex: 1, minWidth: 0 } }}>{headerStart}</Box>
-          <Box sx={{ display: 'flex', mr: -1 }}>{headerEnd}</Box>
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              ...(headerStart && { borderLeft: 1, borderColor: 'divider' }),
+              '& > *': { flex: 1, minWidth: 0 },
+            }}
+          >
+            {headerStart}
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>{headerEnd}</Box>
         </Toolbar>
         {headerBelow}
       </AppBar>
@@ -1603,6 +1626,9 @@ export function AppShell({
   detail,
   detailLabel = 'Record',
   detailOutlined = false,
+  cover,
+  coverLabel,
+  onCoverClose,
   children,
 }: AppShellProps) {
   const theme = useTheme();
@@ -1619,7 +1645,15 @@ export function AppShell({
   // Docking from the floating panel: the floating panel stays as an overlay that grows from where it floated into the
   // docked slot while the slot opens and pushes the page over, and fades only once the page behind it has loaded.
   const [morph, setMorph] = useState<Morph | null>(null);
-  const { measure: measureContent, provide: provideContent, element: contentElement } = useContentWidth<HTMLElement>();
+  const {
+    measure: measureContent,
+    provide: provideContent,
+    element: contentElement,
+    width: contentWidth,
+  } = useContentWidth<HTMLElement>();
+  // Search is the header's field where the page is at least `md` wide, else the rail's button: in one place, never
+  // both. Measured on the page, not the window, so docking the panel or the aside can move it.
+  const searchInHeader = !hideHeader && !cover && (contentWidth ?? 0) >= theme.breakpoints.values.md;
   // The header's start, measured as `main` is, so the scope can fit itself to the room it's given (ScopePicker).
   const { measure: measureHeaderStart, provide: provideHeaderStart } = useContentWidth<HTMLElement>();
   const asideFloats = Boolean(aside && asideOpen && wide && !asideDocked);
@@ -1921,7 +1955,8 @@ export function AppShell({
       component="nav"
       aria-label="Main"
       onPointerLeave={flies ? leaveFlyout : undefined}
-      sx={{ width: railWidth, flexShrink: 0, alignItems: 'center', py: 2, gap: 2 }}
+      // The company's avatar lines up with the scope's: the frame's 1px border, then 8px.
+      sx={{ width: railWidth, flexShrink: 0, alignItems: 'center', pb: 2, pt: (t) => `calc(${t.spacing(1)} + 1px)`, gap: 2 }}
     >
       <Tooltip title={company.name} placement="right">
         <IconButton
@@ -1931,8 +1966,8 @@ export function AppShell({
           onClick={(event) => setCompanyAnchor(event.currentTarget)}
           onPointerEnter={flies && !flyoutPinned ? closeFlyout : undefined}
           sx={{
-            width: 48,
-            height: 48,
+            width: 40,
+            height: 40,
             p: 0,
             ...(!company.logo && {
               bgcolor: 'primary.main',
@@ -1942,7 +1977,7 @@ export function AppShell({
             }),
           }}
         >
-          {company.logo ? <CompanyMark company={company} size={48} /> : initialsOf(company.name)}
+          {company.logo ? <CompanyMark company={company} size={40} /> : initialsOf(company.name)}
         </IconButton>
       </Tooltip>
       <List
@@ -1952,7 +1987,9 @@ export function AppShell({
         {sections.filter((item) => item.placement !== 'end').map(railItem)}
       </List>
       <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {/* The app-wide Search, in the rail's foot above Notifications, so it's one move away from any page. */}
+        {/* The app-wide Search, in the rail's foot above Notifications, where the header has no Search field: a page
+            narrower than `md`, one with no header, or one under `cover`. */}
+        {!searchInHeader && (
         <ListItem disablePadding>
           <Tooltip title="Search" placement="right">
             <ListItemButton
@@ -1972,6 +2009,7 @@ export function AppShell({
             </ListItemButton>
           </Tooltip>
         </ListItem>
+        )}
         {sections.filter((item) => item.placement === 'end').map(railItem)}
       </List>
     </Stack>
@@ -2085,40 +2123,68 @@ export function AppShell({
             />
           </>
         )}
-        <Stack sx={{ flex: 1, minWidth: 0 }}>
-          {!hideHeader && (
-            // No line under the header: it sits on the frame's surface, and the page's own content starts below it.
-            <AppBar position="static" color="transparent" elevation={0}>
-              {/* The page's 16px gutter on the sides, and 8px above the scope. */}
-              <Toolbar
-                disableGutters
-                sx={{ gap: 1, px: 2, pt: 1, pb: 0.5, minHeight: { md: 0 }, alignItems: 'stretch' }}
-              >
-                {/* Dock Navigation lives in the panel, so the header's room goes to the scope. Its width is measured and
-                    handed down, so the scope can fit itself to it. The scope overhangs the gutter to 8px from the frame,
-                    the header's top gap, so its space to the frame is the same on every side and its 8px corners are
-                    concentric with the frame's 16px. */}
-                <Box ref={measureHeaderStart} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', ml: -1 }}>
-                  {provideHeaderStart(headerStart)}
-                </Box>
-                {provideContent(<HeaderSearch open={searchOpen} onOpen={showSearch} />)}
-                {/* The page controls overhang the gutter as far as the scope does, so the header's buttons sit 8px from
-                    the frame on both sides. */}
-                <Box sx={{ display: 'flex', mr: -1 }}>{headerEnd}</Box>
-              </Toolbar>
-              {headerBelow}
-            </AppBar>
+        {/* The page and the cover share one grid cell, so the cover sits over the page without positioning the column. */}
+        <Box
+          sx={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1fr)', gridTemplateColumns: 'minmax(0, 1fr)' }}
+        >
+          <Stack inert={Boolean(cover)} sx={{ gridArea: '1 / 1', minWidth: 0, minHeight: 0 }}>
+            {!hideHeader && (
+              <AppBar position="static" color="transparent" elevation={0}>
+                {/* 56px with a divider under it, the scope flush with the frame: its 40px badge or photo sits 8px from the
+                    frame, so its 8px corners are concentric with the frame's 16px. The page controls are 40px, 8px from
+                    the frame's edge and from the header's top and foot. */}
+                <Toolbar
+                  disableGutters
+                  sx={{
+                    gap: 2,
+                    pr: 1,
+                    minHeight: (t) => ({ xs: t.spacing(7) }),
+                    alignItems: 'stretch',
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                  }}
+                >
+                  {/* Dock Navigation lives in the panel, so the header's room goes to the scope. Its width is measured and
+                      handed down, so the scope can fit itself to it. */}
+                  <Box ref={measureHeaderStart} sx={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                    {provideHeaderStart(headerStart)}
+                  </Box>
+                  {searchInHeader && <HeaderSearch open={searchOpen} onOpen={showSearch} />}
+                  <Box sx={{ display: 'flex', alignItems: 'center' }}>{headerEnd}</Box>
+                </Toolbar>
+                {headerBelow}
+              </AppBar>
+            )}
+            {/* Positioned, so what a page positions absolutely (MUI's visually hidden labels) scrolls inside `main`
+                instead of stretching the frame below the fold, which a focus change then scrolls out of view. */}
+            <Box
+              ref={measureContent}
+              component="main"
+              id="main"
+              tabIndex={-1}
+              sx={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', p: 2, outline: 'none' }}
+            >
+              {provideContent(
+                <PageScrollProvider value={{ root: contentElement, top: theme.spacing(-2), edge: 0, inset: 2 }}>{children}</PageScrollProvider>,
+              )}
+            </Box>
+          </Stack>
+          {cover && (
+            <Box
+              component="section"
+              aria-label={coverLabel}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && onCoverClose) {
+                  event.stopPropagation();
+                  onCoverClose();
+                }
+              }}
+              sx={{ gridArea: '1 / 1', zIndex: 'appBar', display: 'flex', minWidth: 0, minHeight: 0, bgcolor: 'background.level1' }}
+            >
+              {cover}
+            </Box>
           )}
-          <Box
-            ref={measureContent}
-            component="main"
-            id="main"
-            tabIndex={-1}
-            sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2, outline: 'none' }}
-          >
-            {provideContent(<PageScrollProvider value={{ root: contentElement, top: theme.spacing(-2), edge: 0, inset: 2 }}>{children}</PageScrollProvider>)}
-          </Box>
-        </Stack>
+        </Box>
         {asideBesidePage && (
           <>
             <ResizeEdge
@@ -2235,7 +2301,9 @@ export function AppShell({
             display: 'flex',
             borderRadius: 1,
             overflow: 'hidden',
-            ...(detailOutlined && { border: 1, borderColor: 'border.level2' }),
+            // Every drawer draws its edge (`drawer-edge`): this one floats clear of the frame, so all four sides face the page.
+            border: 1,
+            borderColor: detailOutlined ? 'border.level2' : 'divider',
           }}
         >
           {detail}

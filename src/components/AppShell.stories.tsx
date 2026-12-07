@@ -507,10 +507,19 @@ export const PanelUndockedKeyboard: Story = {
   },
 };
 
-/** Search is in the rail's foot, above My Account, on every page; it opens one dialog that finds a page in any section. */
+/** The header's Search field where the page is at least `md` wide, else the rail's button; never both. */
+const searchControl = (canvas: ReturnType<typeof within>) => {
+  const field = canvas.queryByRole('combobox', { name: 'Search' });
+  const button = canvas.queryByRole('button', { name: 'Search' });
+  // Search sits in one place: the header's field or the rail's button, never both.
+  expect(Boolean(field) && Boolean(button)).toBe(false);
+  return field ?? canvas.getByRole('button', { name: 'Search' });
+};
+
+/** Search is in the header where the page is at least `md` wide, else in the rail's foot above My Account; it opens one dialog that finds a page in any section. */
 export const Search: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Search' }));
+    await userEvent.click(searchControl(canvas));
     const dialog = await screen.findByRole('dialog', { name: 'Search' });
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search Pages' }), 'me');
     await expect(within(dialog).getByRole('status')).toHaveTextContent('3 pages');
@@ -534,7 +543,7 @@ export const SearchResults: Story = {
     onSearch: (term) => files.filter((file) => file.label.toLowerCase().includes(term)).map((file) => ({ ...file, onChoose: fn() })),
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Search' }));
+    await userEvent.click(searchControl(canvas));
     const dialog = await screen.findByRole('dialog', { name: 'Search' });
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search Pages and Files' }), 'meter');
     await expect(within(dialog).getByRole('status')).toHaveTextContent('1 page · 1 result');
@@ -644,9 +653,8 @@ export const HeaderBelow: Story = {
 export const HeaderSearch: Story = {
   args: { defaultPanelOpen: false },
   play: async ({ canvas, userEvent }) => {
-    const field = canvas.queryByRole('combobox', { name: 'Search' });
     // Too narrow a window leaves the rail's button alone.
-    await userEvent.click(field ?? canvas.getByRole('button', { name: 'Search' }));
+    await userEvent.click(searchControl(canvas));
     const dialog = await screen.findByRole('dialog', { name: 'Search' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close Search' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
@@ -811,6 +819,66 @@ export const NoHeader: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole('navigation', { name: 'Scope' })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 1 })).toBeVisible();
+  },
+};
+
+/** A stand-in for Ask Enertiv full screen: a close button and a field, to show the cover takes focus and Escape. */
+function CoverContent({ onClose }: { onClose: () => void }) {
+  return (
+    <Stack sx={{ height: 1, p: 3, gap: 2 }}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography variant="h5" component="h2">
+          Ask Enertiv
+        </Typography>
+        <IconButton aria-label="Close Ask Enertiv" onClick={onClose}>
+          <Icon name="close" />
+        </IconButton>
+      </Stack>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        Ask about energy use, cost or emissions across the portfolio.
+      </Typography>
+    </Stack>
+  );
+}
+
+/**
+ * `cover`: Ask Enertiv full screen over the page's header and content, beside the rail and the section's panel. The page
+ * under it is inert, Search moves to the rail, and Escape inside it calls `onCoverClose`.
+ */
+export const Cover: Story = {
+  args: { defaultPanelOpen: false, coverLabel: 'Ask Enertiv', onCoverClose: fn() },
+  render: function Render(args) {
+    const [open, setOpen] = useState(true);
+    const close = () => {
+      args.onCoverClose?.();
+      setOpen(false);
+    };
+    return (
+      <AppShell
+        {...args}
+        cover={open ? <CoverContent onClose={close} /> : undefined}
+        onCoverClose={close}
+        headerStart={<Typography variant="body2">Portfolio</Typography>}
+      >
+        <Box sx={{ p: 3 }}>
+          <Typography variant="h4" component="h1">
+            Energy Overview
+          </Typography>
+        </Box>
+      </AppShell>
+    );
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const cover = canvas.getByRole('region', { name: 'Ask Enertiv' });
+    // The page under the cover is inert: it can't be focused or clicked.
+    await expect(canvas.getByRole('heading', { level: 1 }).closest('[inert]')).not.toBeNull();
+    await expect(canvas.queryByRole('combobox', { name: 'Search' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Search' })).toBeVisible();
+    within(cover).getByRole('button', { name: 'Close Ask Enertiv' }).focus();
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onCoverClose).toHaveBeenCalled();
+    await waitFor(() => expect(canvas.queryByRole('region', { name: 'Ask Enertiv' })).toBeNull());
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Energy Overview');
   },
 };
 

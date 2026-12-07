@@ -5,7 +5,7 @@ import * as PageNoteStories from './PageNote.stories';
 
 # PageNote
 
-`PageNote` hands a page's note to the app, and `PageNoteButton` shows it in the app's header: closed, a square holding the agent's mark; hovered, focused or tapped, a card that widens leftwards over the row to 324px and shows the note, with Dismiss at its top right. The note first shows on one line; once the card is open it may take a second, and the card grows down over the page. The button's slot in the row stays the square, so nothing beside it moves. It's Kilowatt's own, built on MUI's `ButtonBase`, `IconButton`, `Tooltip` and `Typography` (`@mui/material`, Material UI v9), whose props are MUI's: see the [ButtonBase API](https://mui.com/material-ui/api/button-base/).
+`PageNote` hands a page's note to the app, and `PageNoteButton` shows it in the app's header: closed, the agent's mark alone in an icon button's square; hovered, focused or tapped, a card that widens leftwards over the row to 324px and shows the note, what to do first under it, and Dismiss at its top right. The note and the step first show on one line each; once the card is open the note may take a second line and the step up to three, and the card grows down over the page. The button's slot in the row stays the square, so nothing beside it moves. It's Kilowatt's own, built on MUI's `ButtonBase`, `IconButton`, `Tooltip` and `Typography` (`@mui/material`, Material UI v9), whose props are MUI's: see the [ButtonBase API](https://mui.com/material-ui/api/button-base/).
 
 <Canvas of={PageNoteStories.InTheHeader} />
 
@@ -44,15 +44,18 @@ Then, on a page:
 ```tsx
 import { PageNote } from 'src/components/PageNote';
 
-<PageNote state="3 of 12 properties have no named contact. Reports for them go to the account owner." />
+<PageNote
+  state="3 of 12 properties have no named contact. Reports for them go to the account owner."
+  step="Add a contact to each of them in People, starting with the largest."
+/>
 ```
 
-`state` and `summary` are `NextStep`'s: the header shows the `summary`, or `shortNote(state)`, and `onAsk` gets the whole state. A state that says there is nothing to do ("Nothing to do here: …") is not handed over.
+`state` and `summary` are `NextStep`'s: the header shows the `summary`, or `shortNote(state)`, and `onAsk` gets the whole state. `step` says what to do first, in a sentence; the card shows it under the note in `text.secondary`, and `onAsk` gets it too. A state that says there is nothing to do ("Nothing to do here: …") is not handed over.
 
 ## States
 
-- **Closed:** the agent's mark in a 50px square, on the header's `background.level3` fill with a `border.level0` edge and the theme radius.
-- **Open:** on hover, on keyboard focus, or on the first tap on a touch screen: "Enertiv Agent" in `caption` over the note in `body2`, and Dismiss.
+- **Closed:** the agent's 26px mark alone, centred in an icon button's 40px square, with no fill or edge, like the header's other buttons.
+- **Open:** on hover, on keyboard focus, or on the first tap on a touch screen: the card takes the header's `background.level3` fill, a `border.level0` edge and the theme radius, with "Enertiv Agent" in `caption` over the note in `body2` and `text.primary`, the step under it in `body2` and `text.secondary`, and Dismiss. The mark stays where it was, at the card's top left.
 - **Asked:** pressing the open note calls `onAsk`, which opens the assistant with the note in its message box, to edit and send.
 - **Dismissed:** `onDismiss` turns page recommendations off until the person turns them back on in their settings.
 - **No note:** the app draws no button.
@@ -62,6 +65,8 @@ import { PageNote } from 'src/components/PageNote';
 - Do put the button first among the header's actions, so it opens over the scope beside it.
 - Don't put it at the header's start or in the page; it opens leftwards over its row.
 - Do write the note as `NextStep`'s state: one sentence that names the problem, with its numbers.
+- Do give a `step` that names one action, where it should be done, and in what order.
+- Don't repeat the note in the step.
 - Don't hand over a note about nothing; a page with nothing to do has no button.
 - Do give the person a setting that turns recommendations back on.
 - Don't bring a dismissed note back by itself.
@@ -81,7 +86,7 @@ Theme-wide departures (the palette, the type scale, the corner radius) apply too
 ## Accessibility
 
 - The button is in a `status` region named "Page recommendation", so a screen reader hears a page's note arrive.
-- Closed, the button is named "Show Enertiv Agent"; open, for the note it asks about. `aria-expanded` says which.
+- Closed, the button is named "Show Enertiv Agent"; open, for the note it asks about, with the step after it. `aria-expanded` says which.
 - Keyboard focus opens it; Escape closes it.
 - Dismiss is a button of its own beside the note, named with its tooltip's words.
 

@@ -11,8 +11,8 @@ import { AgentIcon } from './AgentIcon';
 import { useElementHeight } from './pageScroll';
 import { shortNote, type NextStepProps } from './NextStep';
 
-/** What a page has to say: the note the header shows, and the whole state it was shortened from. */
-export type PageNoteText = { note: string; state: string };
+/** What a page has to say: the note the header shows, the whole state it was shortened from, and what to do first. */
+export type PageNoteText = { note: string; state: string; step?: string };
 
 /**
  * How a page hands its note to the app, which provides it round its pages; the call returns the one that takes it back.
@@ -32,11 +32,14 @@ const nothingToDo = (state: string) => /^Nothing to do here\b/.test(state);
  * @summary Hands a page's note to the app's header.
  * @import import { PageNote } from 'src/components/PageNote';
  */
-export function PageNote({ state, summary }: Pick<NextStepProps, 'state' | 'summary'>) {
+export function PageNote({ state, summary, step }: Pick<NextStepProps, 'state' | 'summary'> & {
+  /** What to do first, in a sentence, under the note in the open card. Default none. */
+  step?: string;
+}) {
   const { notice } = useContext(PageNoteHost);
   const note = summary ?? shortNote(state);
   const recommended = !nothingToDo(state);
-  useEffect(() => (recommended ? notice({ note, state }) : undefined), [recommended, note, state, notice]);
+  useEffect(() => (recommended ? notice({ note, state, step }) : undefined), [recommended, note, state, step, notice]);
   return null;
 }
 
@@ -56,22 +59,24 @@ export function usePageNotes() {
     return () => setNotes((list) => list.filter((item) => item.key !== key));
   }, []);
   const latest = notes[notes.length - 1];
-  return { notice, note: latest ? { note: latest.note, state: latest.state } : undefined };
+  return { notice, note: latest ? { note: latest.note, state: latest.state, step: latest.step } : undefined };
 }
 
 export type PageNoteButtonProps = {
   /** The page's note, from `usePageNotes`. Key the button by the note's `state`, so another page's note starts closed. */
   note: PageNoteText;
-  /** Called when the open note is pressed: open the app's assistant on the whole `state`. */
+  /** Called when the open note is pressed: open the app's assistant on the whole `state`, and `step` if there is one. */
   onAsk: (note: PageNoteText) => void;
   /** Called by Dismiss, which turns page recommendations off: give the person the setting that turns them back on. */
   onDismiss: () => void;
 };
 
 /**
- * The header's agent button: the page's note, closed to the agent's mark until it's hovered, focused or tapped. Opening,
- * it widens leftwards over the header with the note on one line; once it has, the note may take a second line and the
- * card grows down over the page. Its slot in the row stays the closed square, so nothing beside it moves. Pressing the
+ * The header's agent button: the page's note, closed to the agent's 26px mark alone, in an icon button's 40px square,
+ * until it's hovered, focused or tapped. Opening, it takes its fill and edge and widens leftwards over the header with
+ * the note on one line, and `step` under it in `text.secondary`; once it has, the note may take a second line, the step
+ * up to three, and the card grows down over the page. Its slot in the row stays the closed square, so nothing beside it
+ * moves. Pressing the
  * open note asks the assistant about it (on a touch screen the first tap opens it); Dismiss sits at its top right.
  * Put it in `AppShell`'s `headerEnd`, first, while the page has a note and the person has recommendations on.
  *
@@ -97,9 +102,10 @@ export function PageNoteButton({ note, onAsk, onDismiss }: PageNoteButtonProps) 
   useLayoutEffect(() => {
     // The row's height plus the card's top and bottom border.
     setCardHeight(settled && row.current ? Math.max(row.current.scrollHeight + 2, slotHeight) : undefined);
-  }, [settled, note.note, slotHeight]);
+  }, [settled, note.note, note.step, slotHeight]);
   const oneLine = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
   const twoLines = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as const;
+  const threeLines = { ...twoLines, WebkitLineClamp: 3 } as const;
   return (
     <Box
       ref={measure}
@@ -120,8 +126,9 @@ export function PageNoteButton({ note, onAsk, onDismiss }: PageNoteButtonProps) 
       sx={{
         position: 'relative',
         flexShrink: 0,
-        // The slot in the header's row stays the closed square, open or not, so nothing beside it moves.
-        width: (t) => t.spacing(6.25),
+        // The slot in the header's row stays an icon button's square, open or not, so nothing beside it moves.
+        width: (t) => t.spacing(5),
+        height: (t) => t.spacing(5),
       }}
     >
       {/* Anchored to the slot's right edge, it widens leftwards over the content beside it, and grows down over the page when a
@@ -131,15 +138,16 @@ export function PageNoteButton({ note, onAsk, onDismiss }: PageNoteButtonProps) 
           position: 'absolute',
           top: 0,
           right: 0,
-          width: open ? (t) => t.spacing(40.5) : (t) => t.spacing(6.25),
+          width: (t) => t.spacing(open ? 40.5 : 5),
           maxWidth: (t) => `calc(100vw - ${t.spacing(4)})`,
           height: cardHeight ?? '100%',
           // Collapsing, it still overlaps its neighbours until it has narrowed, so it stays above them.
           zIndex: open ? 'tooltip' : 1,
           overflow: 'hidden',
-          bgcolor: 'background.level3',
+          // Closed it is the mark alone, as the header's other buttons are; the fill and the edge come with the card.
+          bgcolor: open ? 'background.level3' : 'transparent',
           border: 1,
-          borderColor: 'border.level0',
+          borderColor: open ? 'border.level0' : 'transparent',
           borderRadius: 1,
           transition: (t) => t.transitions.create(['width', 'height'], { duration: t.transitions.duration.shorter, easing: t.transitions.easing.easeOut }),
         }}
@@ -147,7 +155,7 @@ export function PageNoteButton({ note, onAsk, onDismiss }: PageNoteButtonProps) 
         <Stack ref={row} direction="row" sx={{ alignItems: 'center', minHeight: slotHeight ? slotHeight - 2 : undefined }}>
           <ButtonBase
             aria-expanded={open}
-            aria-label={open ? `Ask Enertiv about this Enertiv Agent note: ${note.note}` : 'Show Enertiv Agent'}
+            aria-label={open ? `Ask Enertiv about this Enertiv Agent note: ${[note.note, note.step].filter(Boolean).join(' ')}` : 'Show Enertiv Agent'}
             onPointerDown={(e) => {
               touch.current = e.pointerType === 'touch';
             }}
@@ -159,19 +167,27 @@ export function PageNoteButton({ note, onAsk, onDismiss }: PageNoteButtonProps) 
               setPinned(false);
               onAsk(note);
             }}
-            sx={{ alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 1, flex: 1, minWidth: 0, pl: open ? 1 : 1.5, pr: open ? 0 : 1.5, py: 0.75, textAlign: 'start', '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}
+            sx={{ alignSelf: 'stretch', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 0.5, flex: 1, minWidth: 0, borderRadius: 1, textAlign: 'start', '&.Mui-focusVisible': { bgcolor: 'action.focus' } }}
           >
-            <Box sx={{ alignSelf: 'flex-start', flex: 'none', display: 'flex', alignItems: 'center', height: (t) => (slotHeight ? `calc(${slotHeight - 2}px - ${t.spacing(1.5)})` : undefined) }}>
-              <AgentIcon size={24} />
+            {/* The mark, centred in the closed square and held at the top, so a second line grows below it. */}
+            <Box sx={{ alignSelf: 'flex-start', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', width: slotHeight ? slotHeight - 2 : undefined, height: slotHeight ? slotHeight - 2 : undefined }}>
+              <AgentIcon size={26} />
             </Box>
             {open && (
-              <Stack sx={{ flex: 1, minWidth: 0, gap: 0.5 }}>
+              // 12px over and under the text, so the card's foot clears the header's divider.
+              <Stack sx={{ flex: 1, minWidth: 0, gap: 0.5, py: 1.5 }}>
                 <Typography variant="caption" component="span" color="textSecondary" noWrap sx={{ lineHeight: 'normal' }}>
                   Enertiv Agent
                 </Typography>
                 <Typography variant="body2" component="span" title={note.note} sx={{ ...(settled ? twoLines : oneLine), lineHeight: 1.35, color: 'text.primary' }}>
                   {note.note}
                 </Typography>
+                {/* What to do first, under what stands out. */}
+                {note.step && (
+                  <Typography variant="body2" component="span" title={note.step} sx={{ ...(settled ? threeLines : oneLine), lineHeight: 1.35, color: 'text.secondary' }}>
+                    {note.step}
+                  </Typography>
+                )}
               </Stack>
             )}
           </ButtonBase>

@@ -15,6 +15,7 @@ import { PageHeader } from 'src/components/PageHeader';
 import type { Period, PeriodPreset } from 'src/components/PeriodPicker';
 import { TabStrip } from 'src/components/TabStrip';
 import { Icon } from 'src/icons';
+import highpoint1 from 'src/fixtures/images/highpoint-1.jpg';
 
 const company = { id: 'ridgeline', name: 'Ridgeline Logistics REIT' };
 const sections = [{ id: 'home', label: 'Home', icon: 'home' as const }];
@@ -67,7 +68,7 @@ const meta = {
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
   parameters: {
-    muiComponents: ['Typography', 'Fade'],
+    muiComponents: ['Typography', 'Fade', 'Collapse', 'Avatar'],
     layout: 'fullscreen',
     // The shell fills the viewport, so the docs page shows each story in its own frame.
     docs: { story: { inline: false, height: '640px' } },
@@ -190,16 +191,25 @@ export const Report: Story = {
   },
 };
 
-/** At property scope the condensed line names the property after the title, in `text.tertiary`; nothing names it under the title. */
+/**
+ * At property scope the property's name follows the title, in `text.tertiary`, and its 40px photo stands before the title
+ * until the header pins. Pinned, the condensed line names the property after the title, and the photo has gone (to the
+ * scope button, with `ScopePicker`'s `hidePropertyPhoto`).
+ */
 export const WithProperty: Story = {
-  args: { title: 'Energy and Emissions Summary', property: { name: 'Highpoint 1' } },
+  args: { title: 'Energy and Emissions Summary', property: { name: 'Highpoint 1', photo: highpoint1 } },
   // The property's name is `text.tertiary`, below 4.5:1 by design decision (Rules → Typography, Three text colors).
-  parameters: { a11y: { context: { exclude: ['.MuiTypography-inherit'] } } },
+  parameters: { a11y: { context: { exclude: ['.MuiTypography-inherit', 'h1 > span:last-child'] } } },
   play: async ({ canvas, canvasElement }) => {
-    const condensed = canvas.getByText('Highpoint 1');
+    const heading = canvas.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveTextContent('Energy and Emissions SummaryHighpoint 1');
+    const photo = heading.querySelector('img');
+    await expect(photo).toBeVisible();
+    const [, condensed] = canvas.getAllByText('Highpoint 1');
     await expect(condensed).not.toBeVisible();
     scrollPage(canvasElement, 600);
     await waitFor(() => expect(condensed).toBeVisible());
+    await waitFor(() => expect(photo).not.toBeVisible());
   },
 };
 

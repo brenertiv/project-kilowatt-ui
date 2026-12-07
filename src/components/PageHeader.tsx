@@ -1,17 +1,23 @@
 import { useState, type ReactNode } from 'react';
+import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
+import Collapse from '@mui/material/Collapse';
 import Fade from '@mui/material/Fade';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { usePageScroll, usePinned } from './pageScroll';
+import { Icon } from '../icons';
+import { usePageScroll, usePinned, useShowTitlePhoto } from './pageScroll';
 import { TruncatedText } from './TruncatedText';
 import { PeriodPicker, type PeriodPickerProps } from './PeriodPicker';
 
-/** The property a page at property scope is about, as its condensed line shows it. */
+/** The property a page at property scope is about, as its header shows it. */
 export type PageHeaderProperty = {
   /** The property's name. */
   name: string;
+  /** The property's photo, as an image URL, before the title until the header pins. Without one, the property icon. Default none. */
+  photo?: string;
 };
 
 export type PageHeaderProps = {
@@ -29,7 +35,12 @@ export type PageHeaderProps = {
   filters?: ReactNode;
   /** A report's description, under the title, in `body1` and `text.secondary`. Default none. */
   description?: ReactNode;
-  /** At property scope, the property the page is about, in the condensed line: its name after the title, in `text.tertiary`. The title itself stands alone, since the header's scope button already names the property. Default none. */
+  /**
+   * At property scope, the property the page is about: its name after the title, in `text.tertiary` and the title's type
+   * style, and the same on the condensed line; it truncates before the title does. From `sm` up its 40px photo stands
+   * before the title until the header pins, while `ScopePicker`'s `hidePropertyPhoto` leaves the scope button's out
+   * (`useTitlePhotoShown`, `usePropertyHeaderPinned` in `src/components/pageScroll`). Default none.
+   */
   property?: PageHeaderProperty;
   /** A report's or dashboard's byline (its author, date and scope as a chip or a line), under the header; it scrolls away with it. Default none. */
   byline?: ReactNode;
@@ -57,8 +68,41 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
   const [sentinel, setSentinel] = useState<HTMLElement | null>(null);
   const [lineElement, setLineElement] = useState<HTMLElement | null>(null);
   const pinned = usePinned(sentinel, lineElement);
+  // At property scope the property's photo stands before the title, and the scope button leaves its own out, until the
+  // header pins; then the condensed line has none and the button's comes back. Not on phones, where the scope button has
+  // no photo either.
+  const wide = useMediaQuery(theme.breakpoints.up('sm'), { noSsr: true });
+  useShowTitlePhoto(Boolean(property) && wide && !pinned, Boolean(property) && pinned);
+  // Back at the top, the photo widens and fades in before the title as the scope button's goes; it goes at once as the
+  // header pins, out of view. Not on the page's first draw.
+  const photoTimeout = { enter: theme.transitions.duration.enteringScreen, exit: 0 };
   // A report's title: the theme's `h1`, at `h2`'s size on a phone.
   const titleSize = titleVariant === 'h1' ? { fontSize: { xs: theme.typography.h2.fontSize, sm: theme.typography.h1.fontSize } } : {};
+
+  // At property scope the property's name follows the title on its line, as on the condensed line.
+  const titleLine = property && (
+    <Typography variant={titleVariant} component="h1" sx={{ minWidth: 0, display: 'flex', gap: 1, alignItems: 'center', ...titleSize }}>
+      {wide && (
+        // Its own gap inside, so none is left over while it's gone.
+        <Collapse in={!pinned} orientation="horizontal" appear={false} timeout={photoTimeout} sx={{ flexShrink: 0, mr: -1 }}>
+          <Fade in={!pinned} appear={false} timeout={photoTimeout}>
+            <Box sx={{ display: 'flex', pr: 1 }}>
+              {/* The scope button's size: MUI's Avatar at its default 40px. Decorative: the name follows. */}
+              <Avatar variant="rounded" src={property.photo} alt="" aria-hidden sx={{ bgcolor: 'background.level0', color: 'text.secondary' }}>
+                <Icon name="apartment" />
+              </Avatar>
+            </Box>
+          </Fade>
+        </Collapse>
+      )}
+      <Box component="span" sx={{ minWidth: 0, flexShrink: 0, maxWidth: '100%' }}>
+        <TruncatedText>{title}</TruncatedText>
+      </Box>
+      <Box component="span" sx={{ minWidth: 0, color: 'text.tertiary' }}>
+        <TruncatedText>{property.name}</TruncatedText>
+      </Box>
+    </Typography>
+  );
 
   return (
     <>
@@ -68,12 +112,14 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
         sx={{ gap: 2, alignItems: { sm: description ? 'flex-start' : 'center' }, justifyContent: 'space-between', mb: 3 }}
       >
         <Box sx={{ minWidth: 0, maxWidth: '65ch' }}>
-          {summary ? (
+          {summary || property ? (
             // The summary sits on the title's line, centred on it, and widens into the space after it.
             <Stack direction="row" sx={{ gap: 1, alignItems: 'center', mb: description ? 1 : 0 }}>
-              <Typography variant={titleVariant} component="h1" sx={{ minWidth: 0, ...titleSize }}>
-                {title}
-              </Typography>
+              {titleLine || (
+                <Typography variant={titleVariant} component="h1" sx={{ minWidth: 0, ...titleSize }}>
+                  {title}
+                </Typography>
+              )}
               {summary}
             </Stack>
           ) : (
@@ -139,8 +185,9 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
           </Stack>
         </Fade>
         {/* The tabs stand on a divider across the page, which their line sits on; the filters, or the page, follow. */}
-        {tabs && <Box sx={{ pointerEvents: 'auto', mx: -inset, px: inset, borderBottom: 1, borderColor: 'divider', mb: filters ? 2 : 3 }}>{tabs}</Box>}
-        {filters && <Box sx={{ pointerEvents: 'auto' }}>{filters}</Box>}
+        {tabs && <Box sx={{ pointerEvents: 'auto', mx: -inset, px: inset, borderBottom: 1, borderColor: 'divider', mb: filters ? 2 : 1 }}>{tabs}</Box>}
+        {/* 8px under the last of them, so more of the page is in view. */}
+        {filters && <Box sx={{ pointerEvents: 'auto', '& > :last-child': { mb: 1 } }}>{filters}</Box>}
       </Box>
     </>
   );
