@@ -482,7 +482,8 @@ export const NarrowHeader: Story = {
     const name = canvas.getByText('Lebanon Distribution Center');
     await waitFor(() => expect(name.scrollWidth).toBeGreaterThan(name.clientWidth));
     await userEvent.hover(canvas.getByRole('button', { name: 'Property Lebanon Distribution Center, in East Region. Change Scope' }));
-    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Property Lebanon Distribution Center');
+    // Another segment's tooltip may still be fading out, so look for this one by its text.
+    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Property Lebanon Distribution Center'));
   },
 };
 
@@ -501,7 +502,8 @@ export const IconOnly: Story = {
     const button = canvas.getByRole('button', { name: 'Portfolio All properties. Change Scope' });
     await expect(button).not.toHaveTextContent('All properties');
     await userEvent.hover(button);
-    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Portfolio All properties');
+    // Another segment's tooltip may still be fading out, so look for this one by its text.
+    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All properties'));
   },
 };
 

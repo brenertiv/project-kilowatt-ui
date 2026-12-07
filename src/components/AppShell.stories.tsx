@@ -697,7 +697,8 @@ export const NarrowHeader: Story = {
     const scope = within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' });
     await expect(scope).not.toHaveTextContent('All properties');
     await userEvent.hover(scope);
-    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Portfolio All properties');
+    // Another segment's tooltip may still be fading out, so look for this one by its text.
+    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All properties'));
     await userEvent.unhover(scope);
     await waitFor(() => expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Close Ask Enertiv' }));
