@@ -65,11 +65,15 @@ import { TruncatedText } from 'src/components/TruncatedText';
 - **Units sit in the header.** “Energy (kWh)” in the header and bare numbers in the cells, unless the units differ by row.
 - **A missing value shows the missing mark.** A cell with no value shows `DataMark` (`src/components/DataMark`): a dash with a marker, and the state and reason in its tooltip and accessible name. Never a bare dash, never a blank cell and never 0. It sorts as zero, so it comes first ascending and last descending, and it keeps its mark wherever it lands. A missing fact that was never recorded (a property with no floor area on record) says so in words instead, “Not recorded” in `text.secondary`, as `ScopePicker`'s filter table does.
 - **An estimated value is marked est.** A value its source estimated (a utility's estimated read, a bill marked estimated) is the value as its source reported it, followed by the word **est.** in `text.secondary`: “1,240 est.”. The marker is a word, not an icon or a color, so it reads without a tooltip and in an export. It carries a `Tooltip` saying “Estimated by {source}” (never “estimated” alone, and never Enertiv), on hover and on keyboard focus, and where the cell's number opens its provenance, the marker opens it too. A total never takes one mark for the estimates inside it; it says what it includes instead.
-- **Two lines a cell, at most.** A cell's text wraps to two lines and is then cut off, with the full text in a tooltip: `TruncatedText` with `lines={2}`. A second line is a fact about the first (an address under a name), never a third.
+- **One line a cell.** A body cell holds one line (`table-cell-one-line`): a column widens to show its data, and the table scrolls sideways when the columns don't fit. Text that can run past about four words goes in `CellText`, which cuts it at 28ch and fades it out, with the full text in a tooltip. A second value joins the first on the same line after `·`, in secondary text (`CellLine`), never on a line under it. A person or a property is its cell (`PersonCell`, `PropertyCell`), not plain text.
 - **No caption.** The table's title names it, and no sentence under the title or over the rows says what it counts or where it came from: that goes in the explanation of the figure it qualifies, or in the export's note. A count of filtered rows is a state, not a caption, and stays.
 - **Headers are in Title Case**, and name what's in the column. Set each in `HeaderLabel`, so it stays on one line, truncated with a tooltip, and its column is at least its longest word.
 
 ## Variants
+
+- **Whole rows open.** A row that stands for one object (a property, a meter, an issue) opens what its name opens. The name is a real `Link`, so it opens in a new tab and is the keyboard's way in; `hover` on the row and a click anywhere else on it opens the same, and a click on a control inside a cell (a checkbox, a menu, a link) acts on that control only. A click that ends a text selection doesn't open the row. The row that's open in a drawer stays `selected`. A row with nothing to open, or whose only controls are actions, isn't clickable.
+
+<Canvas of={TableStories.WholeRowsOpen} />
 
 - **Sortable.** Put `TableSortLabel` in the header and set `sortDirection` on its `TableCell`. The arrow shows on the active column, and on hover for the others. A header click cycles three steps: ascending, descending, then off, which returns the list to its own order and leaves `sortDirection` unset. Text compares in the locale, numbers by value, and a missing value sorts as zero.
 
@@ -87,7 +91,7 @@ import { TruncatedText } from 'src/components/TruncatedText';
 
 <Canvas of={TableStories.StickyHeader} />
 
-- **Wide.** With more columns than fit, the `TableContainer` scrolls sideways inside the card. To keep each row on one line, set `whiteSpace: 'nowrap'` on the cells (`'& .MuiTableCell-root'`), not on the table: cells set their own wrapping (`text-wrap`), so they don't inherit it.
+- **Wide.** With more columns than fit, the `TableContainer` scrolls sideways inside the card. Body cells already hold one line (`table-cell-one-line`); to keep the header row on one line too, set `whiteSpace: 'nowrap'` on the cells (`'& .MuiTableCell-root'`), not on the table: cells set their own wrapping (`text-wrap`), so they don't inherit it.
 
 <Canvas of={TableStories.Wide} />
 
@@ -133,7 +137,10 @@ import { TruncatedText } from 'src/components/TruncatedText';
 - Don't center numbers or mix decimal places in a column; align them right with one number of decimals.
 - Do set headers in `HeaderLabel`, so the header row stays one line.
 - Don't let a long header wrap or set a column's width to fit it; `HeaderLabel` truncates it, with the full text in a tooltip.
-- Do keep a cell to two lines, with `TruncatedText` and `lines={2}`.
+- Do keep a body cell to one line, with long text in `CellText` and a second value joined after `·`.
+- Don't stack a second line in a cell; join it to the first with `CellLine`.
+- Do make a row that stands for one object open what its name opens, with the name as a real link.
+- Don't make a row clickable when it has nothing to open, or when its only controls are actions.
 - Don't put a caption or a paragraph over or under a table; put what it says in a figure's explanation or the export's note.
 - Do page rows you already hold with `usePagedRows`, and a cursor-paged list with Load More.
 - Don't mix the two in one table, or show a pager at ten rows or fewer.
@@ -157,6 +164,7 @@ import { TruncatedText } from 'src/components/TruncatedText';
 - `tabular-numerals`: every table cell uses tabular digits, so a column of figures lines up.
 - `table-cell-border`: row lines use `divider` instead of MUI's mix of it with white or black, so they show on a card and match its frame.
 - `table-sticky-header`: a sticky header sits on `background.level3`, the card surface, instead of `background.default`, the page color.
+- `table-cell-one-line`: a body cell holds one line (`white-space: nowrap`); long text goes in `CellText`, cut and faded with its full text in a tooltip.
 - `table-last-row`: the last row has no bottom line, so it doesn't double the card's edge; with a `TableFooter`, the last body row keeps its line and the footer's last row loses it.
 
 Theme-wide departures (CSS variables, the theme radius, surface and border levels, the text and intent colors) apply too; see Foundations → MUI departures.
@@ -181,6 +189,7 @@ Theme-wide departures (CSS variables, the theme radius, surface and border level
 - `Heatmap` for a grid read by color, with its numbers in tooltips.
 - `Checkbox` for selecting rows.
 - `HeaderLabel` for a column header's text.
+- `CellText`, `PersonCell` and `PropertyCell` for a body cell's text, a person and a property.
 - `DataMark` for a cell with no value.
 - `FilterBar` for choosing the filters the chips show.
 - Rules → One border per edge for how a table meets its card.

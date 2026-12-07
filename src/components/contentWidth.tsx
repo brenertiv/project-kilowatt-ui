@@ -11,7 +11,8 @@ function contentBoxWidth(element: HTMLElement) {
 
 /**
  * Measures the element given `measure` as its `ref` (its content box, padding left out) and hands the
- * width to the pages inside it through `provide`, so `useContentUp` can answer against it. `AppShell`
+ * width to the pages inside it through `provide`, so `useContentUp` can answer against it; `width` is the same
+ * measure for the frame itself (`AppShell` places Search by it). `AppShell`
  * does this for `main`; an app needs it only for a frame of its own. A callback ref, so an element
  * that mounts later is measured too.
  *
@@ -33,7 +34,7 @@ export function useContentWidth<T extends HTMLElement>() {
     return () => observer.disconnect();
   }, [element]);
   const provide = (children: ReactNode) => <ContentWidth.Provider value={width}>{children}</ContentWidth.Provider>;
-  return { measure, provide, element };
+  return { measure, provide, element, width };
 }
 
 /**

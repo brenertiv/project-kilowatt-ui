@@ -44,6 +44,8 @@ Give each site a `value` and the map a `unit` to show a reading in each site's t
 - **Highlight.** The site that matters in a series color, and the rest `neutral`: smaller, gray and drawn underneath, so the highlighted site reads first by size as well as color.
 - **Status.** Each site takes an intent through `status` (`success`, `warning`, `error`, `info`) in place of `slot`, with a `detail` line in its tooltip and the list saying what the color stands for. A site with no data for what the map shows is `hollow`, a ring in its color, rather than left off. Don't mix `status` and `slot` on one map.
 - **Sized.** `sized` scales each dot by its `value` on a square-root scale, from 12px to 32px across, so a dot's area follows its value; a site without a value takes the smallest size. The exact value stays in the tooltip.
+- **Outline.** A site with an `outline` (longitude and latitude pairs) draws its building in the site's color with a light fill of it; the map fits the outline, coming as close as zoom 18, and past zoom 15 the outline stands in for the dot. Hovering or clicking the outline acts as the dot does.
+- **Own colors.** A site's `color` sets it on a scale across sites (use per square foot), in place of `slot` and `status`. Take the colors from `mapColors(scheme)` (`sequential`, or a deviation's ends) for the scheme on screen, never a color of your own, and name the scale in a legend beside the map.
 
 Pass `onSelect` to make each dot open its site (a property page, say): the dot shows the pointer, and the site is passed to the callback. Keep it stable with `useCallback`.
 
@@ -56,6 +58,8 @@ Pass `onSelect` to make each dot open its site (a property page, say): the dot s
 - Do mark context sites `neutral` when one site is the point.
 - Do give every status site a `detail` that says in words what its color means; color is never the only signal.
 - Don't set a color in map code or pass a CARTOColors scheme; take colors from `mapColors`.
+- Do give a site its own `color` only from `mapColors`' roles, and name the scale in a legend.
+- Don't color sites by `color` with no legend; the scale needs its ends in words.
 - Do keep CARTO's attribution; its terms and OpenStreetMap's license require it.
 - Don't turn off cooperative gestures; a map that zooms on every scroll traps the page.
 

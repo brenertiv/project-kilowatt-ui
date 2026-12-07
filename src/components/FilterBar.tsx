@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Switch from '@mui/material/Switch';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -84,8 +84,12 @@ export type FilterBarProps<T extends string> = {
   view?: { value: T; options: FilterBarView<T>[]; onChange: (next: T) => void };
   /** Always fold every filter into the Filters field, whatever the width. Default `false`. */
   fold?: boolean;
-  /** A control at the row's start that takes its free width, a small search field; with it the bar is folded and leaves no margin under itself. Default none. */
+  /** A control at the row's start that takes its free width, a small search field; with it the bar leaves no margin under itself, and every filter folds unless `beforeWidth` is given. Default none. */
   before?: ReactNode;
+  /** The least width `before` takes: with it, the filters that fit beside it sit on the row, as they would without it. Default none: with `before`, every filter folds. */
+  beforeWidth?: number;
+  /** The page's own buttons (Import CSV, Invite) at the row's right end, after the period and before the view, which always ends the row. They never fold, their width is taken before the filters fit, they stand 40px tall as the fields do, and where the row can't hold them they wrap with the view to a row of their own. Default none. */
+  actions?: ReactNode;
 };
 
 /** A filter's width on the row in the priority order, unless it says otherwise. */
@@ -106,6 +110,20 @@ const filtersFieldMax = itemMaxWidth;
 const barGap = 16;
 /** Below this page width the period takes a row of its own: the period at its narrowest, the Filters field and the view. */
 const compactRow = 200 + barGap + filtersFieldWidth + barGap + viewWidth;
+
+/** The width an element takes, kept current as it changes, for the actions the filters fit beside. */
+function useWidth() {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!node) return;
+    // A ResizeObserver reports the element's size once as it starts observing, then on every change.
+    const observer = new ResizeObserver(() => setWidth(node.offsetWidth));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return { measure: setNode, width: node ? width : 0 };
+}
 
 /** The Filters field: a read-only field, as the period's is, so the row is one height. Its value says how many are set, and `aria-expanded` whether its sheet is open. */
 function FiltersField({ set, expanded, onOpen, grow }: { set: number; expanded: boolean; onOpen: (anchor: HTMLElement) => void; grow: boolean }) {
@@ -312,8 +330,8 @@ function ItemSection({ item }: { item: FilterBarItem }) {
  * most important first, each a field showing what's chosen that opens the filter's own control (or a toggle for a
  * yes/no), and the rest fold into the Filters field in the same order, which counts the set ones inside it and opens
  * them with Clear All and Done. A filter never jumps ahead of a more important one to fill a gap, and nothing moves
- * when a filter is set. The period is pinned on the right and the view to its right; narrowest, the period takes a
- * row of its own. `before` (a search field) or `fold` folds every filter.
+ * when a filter is set. The period is pinned on the right, the page's `actions` after it and the view last; narrowest,
+ * the period takes a row of its own. `fold`, or `before` (a search field) without `beforeWidth`, folds every filter.
  *
  * The Filters field opens a popover from `sm` up, one filter to a row, and a bottom sheet on a phone. Every control
  * is small, together, so the bar is 40px tall.
@@ -321,7 +339,16 @@ function ItemSection({ item }: { item: FilterBarItem }) {
  * @summary The page's filters in priority order on one row, folding from the least important into the Filters field by the page's width.
  * @import import { FilterBar } from 'src/components/FilterBar';
  */
-export function FilterBar<T extends string = string>({ label = 'Filters', items = [], period, view, fold = false, before }: FilterBarProps<T>) {
+export function FilterBar<T extends string = string>({
+  label = 'Filters',
+  items = [],
+  period,
+  view,
+  fold = false,
+  before,
+  beforeWidth,
+  actions,
+}: FilterBarProps<T>) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const theme = useTheme();
@@ -329,14 +356,29 @@ export function FilterBar<T extends string = string>({ label = 'Filters', items 
   const sheetTitleId = useId();
   const pageWidth = usePageWidth();
   const periodOwnRow = !useContentUp(compactRow);
+  const { measure: measureActions, width: actionsWidth } = useWidth();
   const widths = items.map((item) => (item.toggle ? toggleWidth(item.label) : widthOf(item)));
-  const pinned = (period ? periodWidth + barGap : 0) + (view ? viewWidth + barGap : 0);
-  const onRow = fold || before || phone ? 0 : fitFilters({ widths, available: pageWidth - pinned, fieldWidth: filtersFieldWidth, gap: barGap });
+  const pinned =
+    (period ? periodWidth + barGap : 0) +
+    (view ? viewWidth + barGap : 0) +
+    (before && beforeWidth ? beforeWidth + barGap : 0) +
+    (actions ? actionsWidth + barGap : 0);
+  const onRow = fold || (before && !beforeWidth) || phone ? 0 : fitFilters({ widths, available: pageWidth - pinned, fieldWidth: filtersFieldWidth, gap: barGap });
   const shown = items.slice(0, onRow);
   const inside = items.slice(onRow);
   const insideSet = inside.filter((item) => item.set).length;
   const viewMenu = view && <ViewMenu {...view} />;
   const compact = shown.length === 0;
+  const actionsGroup = actions && (
+    // Its buttons stand as tall as the bar's fields and view, 40px.
+    <Stack
+      ref={measureActions}
+      direction="row"
+      sx={{ gap: 1, flexShrink: 0, alignItems: 'center', ml: 'auto', '& .MuiButton-root': { boxSizing: 'border-box', height: viewWidth } }}
+    >
+      {actions}
+    </Stack>
+  );
   const sheetActions = (
     <Stack direction="row" sx={{ gap: 1, justifyContent: 'flex-end' }}>
       <Button onClick={() => inside.forEach((item) => item.set && item.onClear())} disabled={insideSet === 0}>
@@ -426,7 +468,7 @@ export function FilterBar<T extends string = string>({ label = 'Filters', items 
           direction="row"
           role="group"
           aria-label={label}
-          sx={{ gap: 2, rowGap: 1.5, flexWrap: periodOwnRow ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: period ? 'flex-end' : 'flex-start', mb: before ? 0 : 3 }}
+          sx={{ gap: 2, rowGap: 1.5, flexWrap: periodOwnRow || actions ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: period ? 'flex-end' : 'flex-start', mb: before ? 0 : 3 }}
         >
           {before && <Box sx={{ flex: 1, minWidth: 0 }}>{before}</Box>}
           {period && (
@@ -435,7 +477,12 @@ export function FilterBar<T extends string = string>({ label = 'Filters', items 
             </Box>
           )}
           {filtersField(!before && (periodOwnRow || !period))}
-          {viewMenu && <Box sx={{ ml: 'auto', display: 'flex' }}>{viewMenu}</Box>}
+          {(viewMenu || actionsGroup) && (
+            <Box sx={{ ml: 'auto', display: 'flex', gap: 2, alignItems: 'center' }}>
+              {actionsGroup}
+              {viewMenu}
+            </Box>
+          )}
         </Stack>
         {sheet}
       </>
@@ -443,12 +490,14 @@ export function FilterBar<T extends string = string>({ label = 'Filters', items 
   }
   return (
     <>
-      <Stack direction="row" role="group" aria-label={label} sx={{ gap: 2, alignItems: 'center', mb: 3 }}>
-        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flex: 1, minWidth: 0 }}>
+      <Stack direction="row" role="group" aria-label={label} sx={{ gap: 2, alignItems: 'center', mb: before ? 0 : 3 }}>
+        {before && <Box sx={{ flex: 1, minWidth: beforeWidth }}>{before}</Box>}
+        <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flex: before ? 'none' : 1, minWidth: 0 }}>
           {shown.map((item) => (item.toggle ? <ItemToggle key={item.id} item={item} /> : item.menu ? <ItemMenu key={item.id} item={item} /> : <ItemField key={item.id} item={item} />))}
           {filtersField(false)}
         </Stack>
         {period && <PeriodPicker {...period} />}
+        {actionsGroup}
         {viewMenu}
       </Stack>
       {sheet}

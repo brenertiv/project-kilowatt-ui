@@ -3,6 +3,7 @@ import Button from '@mui/material/Button';
 import CardActions from '@mui/material/CardActions';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
+import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -24,6 +25,8 @@ import { heatColors, heatEnd, type HeatEnd } from 'src/charts/deviation';
 import { fromQuery } from 'src/api/state';
 import { Icon } from 'src/icons';
 import { AsyncContent } from 'src/components/AsyncContent';
+import { CellText } from 'src/components/CellText';
+import { PropertyCell } from 'src/components/EntityCell';
 import { DataMark } from 'src/components/DataMark';
 import { HeaderLabel } from 'src/components/HeaderLabel';
 import { usePagedRows } from 'src/components/usePagedRows';
@@ -113,6 +116,87 @@ export const Basic: Story = {
     await expect(table).toBeVisible();
     await expect(canvas.getByRole('rowheader', { name: '120 Broadway' })).toBeVisible();
     await expect(canvas.getAllByRole('img', { name: /^Missing\./ })).toHaveLength(2);
+  },
+};
+
+/** The controls inside a row that act on their own: a click on one doesn't open the row. */
+const rowControl = 'a, button, input, label, [role="button"], [role="checkbox"], [role="menuitem"]';
+
+/**
+ * Whole rows open: every row that stands for one object opens what its name opens. The name is a real link (so it opens
+ * in a new tab, and is the keyboard's way in); a click anywhere else on the row opens the same, and a click on a control
+ * inside a cell acts on that control only. Every body cell holds one line: a long finding is cut and faded (`CellText`).
+ */
+export const WholeRowsOpen: Story = {
+  name: 'Whole rows open',
+  render: function Render() {
+    const [opened, setOpened] = useState<string | null>(null);
+    const rows = [
+      { name: 'Highpoint 1', address: '1600 Wynkoop Street, Denver, CO', finding: 'Overnight base load rose after the chiller plant schedule changed', energy: 61240 },
+      { name: 'Mesa Commons', address: '410 Mesa Avenue, Tempe, AZ', finding: 'Gas use flat', energy: 24875 },
+      { name: 'Harbor Point', address: '88 Harbor Way, Austin, TX', finding: 'Weekend lighting left on in the parking structure since the last retrofit', energy: 52930 },
+    ];
+    return (
+      <>
+        <TableContainer>
+          <Table aria-label="Properties with findings">
+            <TableHead>
+              <TableRow>
+                <TableCell><HeaderLabel>Property</HeaderLabel></TableCell>
+                <TableCell><HeaderLabel>Finding</HeaderLabel></TableCell>
+                <TableCell align="right"><HeaderLabel>Energy (kWh)</HeaderLabel></TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => {
+                const open = () => setOpened(row.name);
+                return (
+                  <TableRow
+                    key={row.name}
+                    hover
+                    selected={opened === row.name}
+                    sx={{ cursor: 'pointer' }}
+                    onClick={(event) => {
+                      for (let el: Element | null = event.target as Element; el && el !== event.currentTarget; el = el.parentElement) if (el.matches(rowControl)) return;
+                      // A click that ends a text selection selects; it doesn't open.
+                      if (window.getSelection()?.toString()) return;
+                      open();
+                    }}
+                  >
+                    <TableCell component="th" scope="row">
+                      <PropertyCell name={row.name} address={row.address}>
+                        <Link
+                          href={`#${row.name}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            open();
+                          }}
+                        >
+                          {row.name}
+                        </Link>
+                      </PropertyCell>
+                    </TableCell>
+                    <TableCell>
+                      <CellText>{row.finding}</CellText>
+                    </TableCell>
+                    <TableCell align="right">{number.format(row.energy)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Typography role="status" variant="body2" sx={{ px: 2, py: 1 }}>
+          {opened ? `Opened ${opened}` : ''}
+        </Typography>
+      </>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByText('Gas use flat'));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Opened Mesa Commons');
+    await userEvent.click(canvas.getByRole('link', { name: 'Harbor Point' }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Opened Harbor Point');
   },
 };
 

@@ -69,7 +69,7 @@ Pass the floors top down, each with its spaces in the order they're drawn left t
 
 ## MUI departures
 
-- `card-radius`: the card rounds at twice the theme radius (16px), as every card does; the spaces inside keep the theme radius.
+- `card-radius`: the card rounds at twice the theme radius (16px), as every card does; the spaces inside are square, as every chart mark is (Rules → Charts).
 - `plain-cards`: Kilowatt adds two `Card` variants without a surface, `plain` and `ruled`; this card doesn't use them, and stays outlined.
 - `paper-surface-levels`: the card's surface comes from its level, as every `Card` does; vacant spaces and common areas show that surface bare.
 - `card-header-title`: the building's name is the header's title in `h6`.
@@ -78,7 +78,7 @@ Pass the floors top down, each with its spaces in the order they're drawn left t
 - `card-content-padding`: the plan and its legend sit in `CardContent`, padded 16px on every side (top padding removed under the header).
 - `focus-ring`: with `onOpen`, keyboard focus on a space is the theme's 2px ring in `palette.control.focus`.
 
-The leased tint (the first `chart.series` slot at `action.selectedOpacity`), the spaces' outline (`border.level2`) and the theme radius are existing theme roles. Theme-wide departures (CSS variables, the `chart-palette` roles, surface and border levels, the text colors) apply too; see Foundations → MUI departures.
+The leased tint (the first `chart.series` slot at `action.selectedOpacity`), the spaces' outline (`border.level2`) and the square corners (`chartRadius`, `src/charts/shape`) are existing theme roles. Theme-wide departures (CSS variables, the `chart-palette` roles, surface and border levels, the text colors) apply too; see Foundations → MUI departures.
 
 ## Accessibility
 

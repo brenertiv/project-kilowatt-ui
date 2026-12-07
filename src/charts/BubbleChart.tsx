@@ -42,6 +42,8 @@ export type BubbleChartProps = {
   groupField?: string;
   /** The groups, in legend order, when `groupField` is set. Up to six. Keep it stable, like `data`. */
   groups?: BubbleGroup[];
+  /** Called with the row whose bubble is clicked, so a page can open its item (the property's record); the bubbles show a hand pointer. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`): the chart is rebuilt when it changes. Default none. */
+  onSelect?: (row: Record<string, string | number>) => void;
   /** The plot's height in pixels. Default `320`. */
   height?: number;
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`): `2` (16px) to line up with `CardContent` and the card's title, `1` (8px) for a tighter fit, `0` to run edge to edge. Default `2`. */
@@ -66,7 +68,7 @@ const noGroups: BubbleGroup[] = [];
  * @summary A bubble chart: items placed by two measures and sized by area by a third.
  * @import import { BubbleChart } from 'src/charts/BubbleChart';
  */
-export function BubbleChart({ data, labelField, x, y, size, summary, groupField, groups = noGroups, height = 320, inset = 2 }: BubbleChartProps) {
+export function BubbleChart({ data, labelField, x, y, size, summary, groupField, groups = noGroups, height = 320, inset = 2, onSelect }: BubbleChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
       const chart = root.container.children.push(am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0 }));
@@ -103,16 +105,23 @@ export function BubbleChart({ data, labelField, x, y, size, summary, groupField,
           am5xy.LineSeries.new(root, { name: group.name ?? group.value, xAxis, yAxis, valueXField: x.field, valueYField: y.field, stroke: fill, fill }),
         );
         series.strokes.template.set('forceHidden', true);
-        series.bullets.push((bulletRoot) =>
-          am5.Bullet.new(bulletRoot, {
-            // Ringed in the card surface, so overlapping bubbles stay apart. Each shows its three measures on hover.
-            sprite: am5.Circle.new(bulletRoot, { fill, stroke: colors.surface, strokeWidth: 1.5, templateField: 'bubble', tooltipText: '{tip}' }),
-          }),
-        );
+        series.bullets.push((bulletRoot) => {
+          // Ringed in the card surface, so overlapping bubbles stay apart. Each shows its three measures on hover.
+          const circle = am5.Circle.new(bulletRoot, { fill, stroke: colors.surface, strokeWidth: 1.5, templateField: 'bubble', tooltipText: '{tip}' });
+          // A bubble that opens its item shows the pointer, and a click passes its row.
+          if (onSelect) {
+            circle.set('cursorOverStyle', 'pointer');
+            circle.events.on('click', ({ target }) => {
+              const row = target.dataItem?.dataContext as Record<string, string | number> | undefined;
+              if (row) onSelect(row);
+            });
+          }
+          return am5.Bullet.new(bulletRoot, { sprite: circle });
+        });
         series.data.setAll(rows);
       });
     },
-    [data, labelField, x, y, size, groupField, groups],
+    [data, labelField, x, y, size, groupField, groups, onSelect],
   );
   const ref = useChart(build);
   // With groups, a legend in HTML under the plot names each, marked by a dot in its color: amCharts would mark a group with a whole bubble.

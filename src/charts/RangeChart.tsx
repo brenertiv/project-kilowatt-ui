@@ -6,6 +6,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { createSchemeTheme } from '../mui/theme';
 import type { StatusBand } from './LineChart';
+import { chartRadius } from './shape';
 import { tooltipNumberFormat, type ChartInset } from './theme';
 import { useChart, type ChartContext } from './useChart';
 
@@ -35,8 +36,9 @@ export type RangeChartProps = {
 /** The reading and the benchmark above the track, formatted with Intl (Rules → Content and layout). */
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
-/** The track's corners take the theme radius, as every rounded component does; the track is twice it tall, so its ends are round. */
+/** The track's height is twice the theme radius; its ends are square, as every chart object's corners are (`chartRadius`). */
 const radius = Number(createSchemeTheme('light').shape.borderRadius);
+const corner = chartRadius * radius;
 
 /** The marker's radius, and the room the chart leaves at each side so a marker at either end of the track isn't cut off. */
 const marker = 8;
@@ -84,14 +86,14 @@ export function RangeChart({ value, name, unit, benchmark, bands, summary, bench
       label(0, root.numberFormatter.format(0), 0);
       label(top, root.numberFormatter.format(top), am5.p100);
 
-      // The bands: the track's parts, each tinted with its intent, the first and last rounded at the track's ends.
+      // The bands: the track's parts, each tinted with its intent; the track's ends take `chartRadius` (square).
       const ordered = [...bands].sort((a, b) => a.from - b.from);
       ordered.forEach(({ from, to, status, label: bandName }, i) => {
         const part = chart.series.push(
           am5xy.ColumnSeries.new(root, { xAxis: valueAxis, yAxis: rowAxis, categoryYField: 'row', openValueXField: 'from', valueXField: 'to', clustered: false }),
         );
-        const first = i === 0 ? radius : 0;
-        const last = i === ordered.length - 1 ? radius : 0;
+        const first = i === 0 ? corner : 0;
+        const last = i === ordered.length - 1 ? corner : 0;
         part.columns.template.setAll({
           height: radius * 2,
           fill: colors.status[status],

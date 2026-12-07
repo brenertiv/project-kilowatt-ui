@@ -56,3 +56,16 @@ export const NoData: Story = {
     summary: `Landlord-controlled usage is ${kBtu.format(landlordTotal)} kBtu across ${rows.length} utilities; steam has no tenant-controlled data.`,
   },
 };
+
+/** A side left out on purpose, not missing: `rightEmpty` says why beside 0 (`Not in the filter`) in place of No data. */
+export const LeftOut: Story = {
+  name: 'Left out',
+  args: {
+    rows: rows.map(({ category, left }) => ({ category, left })),
+    leftName: 'Landlord Controlled',
+    rightName: 'Tenant Controlled',
+    unit: 'kBtu',
+    rightEmpty: 'Not in the filter',
+    summary: `Landlord-controlled usage is ${kBtu.format(landlordTotal)} kBtu across ${rows.length} utilities; tenant-controlled usage is left out by the filter.`,
+  },
+};

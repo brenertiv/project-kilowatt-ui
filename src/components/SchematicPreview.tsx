@@ -118,7 +118,7 @@ export function SchematicPreview({ preview }: SchematicPreviewProps) {
         return (
           <>
             <line x1={cx} y1={cy + ch * 0.4} x2={cx + cw} y2={cy + ch * 0.4} stroke={ink.neutral} strokeDasharray="2 2" />
-            <polyline points={points} fill="none" stroke={ink.series} strokeWidth={1.5} strokeLinejoin="round" />
+            <polyline points={points} fill="none" stroke={ink.series} strokeWidth={1.5} />
           </>
         );
       }
@@ -179,8 +179,8 @@ export function SchematicPreview({ preview }: SchematicPreviewProps) {
       case 'progress':
         return (
           <>
-            <rect x={x} y={y + 3} width={w} height={4} rx={2} fill={ink.edge} />
-            <rect x={x} y={y + 3} width={w * 0.6} height={4} rx={2} fill={ink.series} />
+            <rect x={x} y={y + 3} width={w} height={4} fill={ink.edge} />
+            <rect x={x} y={y + 3} width={w * 0.6} height={4} fill={ink.series} />
           </>
         );
     }

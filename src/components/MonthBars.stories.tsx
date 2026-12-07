@@ -192,6 +192,17 @@ export const LongPeriod: Story = {
   },
 };
 
+/** `long` with `stretch`: every month of three years drawn across a card wide enough to hold them, in place of the count. */
+export const LongStrip: Story = {
+  name: 'Long period, every month',
+  parameters: { card: { title: 'Electricity Completeness' } },
+  args: { months: [...year, ...year, ...year], summary: 'Electricity, Jan 2023–Dec 2025: 24 of 36 months complete.', stretch: true, long: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('24/36')).not.toBeInTheDocument();
+    await expect(canvas.getByRole('figure', { name: /Jan 2023–Dec 2025/ })).toBeVisible();
+  },
+};
+
 /** The key for a page that draws only some of the states: `states`. */
 export const SomeStates: Story = {
   name: 'Some states in the legend',

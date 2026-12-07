@@ -1,5 +1,6 @@
 import type * as am5 from '@amcharts/amcharts5';
 import type { Theme } from '@mui/material/styles';
+import { chartRadius } from './shape';
 
 /**
  * Every way Kilowatt's charts depart from stock amCharts 5, and nothing else.
@@ -221,6 +222,22 @@ export const chartDepartures: ChartDeparture[] = [
       // An axis's tooltip (the cursor's date) gets its own dark, square background from amCharts; it takes the menu surface too.
       theme.rule('PointedRectangle', ['axis', 'tooltip', 'background']).setAll(surface);
       theme.rule('Label', ['tooltip']).setAll({ fill: color(mui.palette.text.primary) });
+    },
+  },
+  {
+    id: 'square-marks',
+    kind: 'theme',
+    title: 'Hard corners on every mark',
+    why: "amCharts rounds a rectangle's corners unless its series says otherwise. Kilowatt draws every chart object with a hard corner (`chartRadius` from `src/charts/shape`, 0), so bars, cells, blocks and ranges read as one set across amCharts and the charts drawn in MUI, and a pie's slices meet at mitred joins. Circles that mean a point (markers, legend dots), rings, tooltips and a scrollbar's grips are not square marks and keep their shapes.",
+    charts: all,
+    apply: ({ theme, mui }) => {
+      const radius = chartRadius * Number(mui.shape.borderRadius);
+      const corners = { cornerRadiusTL: radius, cornerRadiusTR: radius, cornerRadiusBL: radius, cornerRadiusBR: radius };
+      theme.rule('RoundedRectangle').setAll(corners);
+      theme.rule('RoundedRectangle', ['series', 'column']).setAll(corners);
+      theme.rule('RoundedRectangle', ['treemap', 'node', 'shape']).setAll(corners);
+      // amCharts rounds the joins of a pie's slices alone.
+      theme.rule('Slice', ['pie']).setAll({ lineJoin: 'miter' });
     },
   },
   {
@@ -651,7 +668,7 @@ export const chartDepartures: ChartDeparture[] = [
     charts: ['RangeChart'],
     convention: {
       amchartsDefault: 'A floating column per category with circle bullets at its ends, a triangle at the average and a legend above the plot',
-      kilowatt: "One row: `bands` as columns tinted with `colors.status`, rounded at the track's ends with the theme radius; an axis range at `benchmark`; a dot at `value` in its band's intent; no axis numbers but the ends; the reading as text above",
+      kilowatt: "One row: `bands` as columns tinted with `colors.status`, square at the track's ends (`square-marks`); an axis range at `benchmark`; a dot at `value` in its band's intent; no axis numbers but the ends; the reading as text above",
       where: 'Every reading shown against a benchmark and an expected range',
     },
     check: /colors\.status/,
@@ -660,11 +677,11 @@ export const chartDepartures: ChartDeparture[] = [
     id: 'waterfall-bridge',
     kind: 'convention',
     title: 'A waterfall colors its changes by which way is worse, and writes them signed',
-    why: "amCharts' waterfall demo colors each step from its color set, with no meaning in the color. A bridge's steps are deviations, so Kilowatt draws totals from 0 in the first series color and each change floating from the running total in `error` where it moves the worse way and `chart.neutral` where it moves the better way (Rules → Charts → deviation), writes each change signed above its column so the direction reads in words, and carries the running total from column to column with a dashed line in `text.secondary`. The value axis starts at 0, so a total's height is its amount, unless the changes would then be too small to read (a bridge of a few percent): it then starts at a round number below the lowest running total, totals stand from its foot, and each total is written above its column so its amount still reads in full.",
+    why: "amCharts' waterfall demo colors each step from its color set, with no meaning in the color. A bridge's steps are deviations, so Kilowatt draws totals from 0 in the first series color and each change floating from the running total in `error` where it moves the worse way and `chart.neutral` where it moves the better way (Rules → Charts → deviation), writes each change signed above its column so the direction reads in words, and carries the running total from column to column with a dashed line in `text.secondary`. The value axis starts at 0, so a total's height is its amount, unless the changes would then be too small to read (a bridge of a few percent): it then starts at a round number below the lowest running total, totals stand from its foot, held there with its numbers keeping the decimals that tell them apart, and each total is written above its column, to three significant digits, so its amount still reads in full. A step that only one side has data for (`gap`: New Data, Missing Data) is neither a rise nor a fall, so it is hatched in `chart.neutral` whichever way it goes.",
     charts: ['WaterfallChart'],
     convention: {
       amchartsDefault: 'Floating columns colored from the `ColorSet`, with no labels and no connectors',
-      kilowatt: "`worse` on the chart: totals in `chart.series[0]`, changes in `error` or `chart.neutral`; a compact signed label above each change; a dashed `StepLineSeries` connector without risers; the value axis from 0, or from a round number below the lowest running total when the changes are under about a third of it, with every total written above its column",
+      kilowatt: "`worse` on the chart: totals in `chart.series[0]`, changes in `error` or `chart.neutral`; a compact signed label above each change; a dashed `StepLineSeries` connector without risers; the value axis from 0, or from a round number below the lowest running total when the changes are under about a third of it, with every total written above its column; `gap` steps hatched in `chart.neutral`",
       where: 'Every bridge from one total to another',
     },
     check: /openValueYField/,

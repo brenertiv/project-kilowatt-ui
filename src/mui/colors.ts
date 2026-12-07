@@ -30,7 +30,7 @@ export const slate = {
 /**
  * Enertiv navy, a deep ramp: low-saturation blues from a teal-navy 50 to a near-black 950.
  * 600 to 950 are the dark-scheme surfaces; 600, 500, 400 and 200 the dark-scheme borders
- * (faint to strongest, 200 below 3:1 on the dark surfaces for now, by design decision); 400 and 200 the dark control outline and its hover; 900 is
+ * (faint to strongest, 200 below 3:1 on the dark surfaces for now, by design decision); 300 and 200 the dark control outline and its hover; 900 is
  * light-scheme primary and 950 light-scheme text. The ramp has no desaturated mid tone, so
  * light secondary text comes from slate.
  */

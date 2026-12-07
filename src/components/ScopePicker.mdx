@@ -8,9 +8,9 @@ import * as ScopePickerStories from './ScopePicker.stories';
 
 # ScopePicker
 
-`ScopePicker` sets the global scope every section works in: all properties, one group of properties or one property, and the filter that narrows all properties or a group. It's Kilowatt's own component, composed from MUI's `Button`, `IconButton`, `Avatar`, `Tooltip`, `Dialog`, `TextField`, `Select`, `Autocomplete`, `Popover`, `List`, `Chip`, `Table`, `Card`, `Checkbox`, `ToggleButtonGroup` and `Menu` (`@mui/material`, Material UI v9; MUI documents their props). It sits in AppShell's `headerStart`.
+`ScopePicker` sets the global scope every section works in: all properties, one group of properties or one property, and the filter that narrows all properties or a group. It's Kilowatt's own component, composed from MUI's `ButtonBase`, `Button`, `IconButton`, `Avatar`, `Tooltip`, `Dialog`, `TextField`, `Select`, `Autocomplete`, `Popover`, `List`, `Chip`, `Table`, `Card`, `Checkbox`, `ToggleButtonGroup`, `Collapse`, `Alert` and `Menu` (`@mui/material`, Material UI v9; MUI documents their props). It sits in AppShell's `headerStart`.
 
-The scope is one button naming the current level, on the paper surface inside the control outline, rounded at the theme radius. A group reads “Group” under its name; a property reads its address, with its photo, after a back button to the portfolio it was chosen through. The button opens one dialog, Properties Scope.
+The scope is a segment of the header: flush with it at its full 56px height, square, with a divider after it, on MUI's `ButtonBase`. Its 40px badge or photo sits 8px from every edge. A group reads “Group” under its name; a property reads its address, with its photo, on `background.level3`, after a back button that is a segment of its own. The button opens one dialog, Properties Scope, where an Admin can also edit the Company's groups.
 
 <Canvas of={ScopePickerStories.Portfolio} />
 
@@ -61,6 +61,41 @@ const [filterBar, setFilterBar] = useState<HTMLElement | null>(null);
 
 Above a property the scope is then all properties or the group **and** what the filter keeps: pass every page `filterSet(properties, filter)` (`src/components/scopeFilterModel`), narrowed to the group. A property's own scope is never filtered. Keep the filter per user and Company. Whether it also belongs in the URL is open.
 
+To let an Admin create, edit and delete the Company's groups, pass `groupEditing`. The dialog's header then shows Edit Groups (disabled, with `reason`, for other roles). Validate with `validateGroup` from `src/components/groupEditing`, and reject `onSave` or `onDelete` when the write fails:
+
+```tsx
+import { validateGroup } from 'src/components/groupEditing';
+
+const groupEditing: GroupEditing = {
+  allowed: role === 'admin',
+  reason: 'Only Admins can change groups',
+  validate: (draft) => validateGroup(draft, groups),
+  grants: (id) => accessThrough(id), // { people, teams }
+  types: ['Fund', 'Region', 'Sub-portfolio', 'Group'],
+  onSave: saveGroup,
+  onDelete: deleteGroup,
+};
+
+<ScopePicker {...scopeProps} groupEditing={groupEditing} />
+```
+
+Deleting a group keeps its properties in the portfolio, and turns each grant through it (a person's, a team's, an invite's) into direct access to the properties it held: the confirmation says how many people and teams that is. An Admin who can see only part of the portfolio changes only what they can see; the app keeps the rest of the group. After an edit the scope stays on the group; after a delete, move it to the group's parent or the portfolio. For the same dialog outside the picker (an invite's New Group or Manage Groups), use `GroupsDialog`, opened on the list or straight on a new group's form:
+
+```tsx
+import { GroupsDialog } from 'src/components/ScopePicker';
+
+{open && <GroupsDialog groups={groups} properties={properties} editing={groupEditing} start="new" onClose={() => setOpen(false)} />}
+```
+
+At property scope a page's `PageHeader` shows the property's photo before its title until the header pins. Leave it out of the scope button meanwhile with `hidePropertyPhoto`, from the hooks in `src/components/pageScroll`:
+
+```tsx
+const titlePhotoShown = useTitlePhotoShown();
+const headerPinned = usePropertyHeaderPinned();
+
+<ScopePicker {...scopeProps} hidePropertyPhoto={titlePhotoShown || (scope.level === 'property' && !headerPinned)} />
+```
+
 For a form's field, set `trigger="button"`, hold the value in the form's state and turn the page-wide shortcut off:
 
 ```tsx
@@ -73,7 +108,8 @@ A group the user can open only part of takes `total`, the group's whole count, w
 
 - **All properties:** “All properties”, with the portfolio's icon on a brand-blue square.
 - **Group:** the group's name over “Group”.
-- **Property:** a back button, then the property's photo (or the property icon without one), its name and its address. The back button returns to the group it was chosen through, or to all properties.
+- **Property:** a back button, then the property's photo (or the property icon without one), its name and its address, on `background.level3`. The back button returns to the group it was chosen through, or to all properties.
+- **Photo by the title:** with `hidePropertyPhoto`, the property's photo steps aside, narrowing and fading out; set false, it widens and fades back in. A new scope starts without the transition.
 - **The dialog:** the Group field, then the search; recent scopes; the criteria (Location, Type, Management Company, Area); the count, with Select Properties and List or Cards; then the properties. Choosing a group sets the scope and keeps the dialog open, so the criteria narrow within it. Choosing a property sets it and closes the dialog. On wide screens the dialog is the window's height and the properties scroll inside it.
 - **Group field:** lists all properties and the top-level groups, each with its count. A group with sub-groups ends in a chevron and opens them in a second column on hover or focus. On phones the sub-groups sit indented under their group. A group with no properties is listed, disabled.
 - **Area:** one field that reads its bounds (“50,000–200,000 ft²”, “At least 50,000 ft²”) and opens a small panel with both.
@@ -81,7 +117,7 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - **Cards:** the same properties as outlined cards 8px apart, each its 16:9 photo over its name, place and area. They're a second view of the table, for finding a property by its photo. The chosen view lasts while the page is open.
 - **Selecting:** Select Properties puts a checkbox on every row (the whole row toggles), or makes each card a checkbox. The picked properties are the filter's set, whatever the criteria now show. At a group, only the picks inside it count.
 - **Searching:** the search narrows the rows by name, address or city. When the group has no match but another property does, the dialog offers Search All Properties.
-- **Filtered:** an active filter shows in a row under the header: “4 of 123”, one chip per kind of filter (“State: TX”, “Type: 2”), never one per value, and Clear all. A chip opens the dialog, and its delete removes that kind alone. From `md` the chips that don't fit fold into “+2”; on phones they scroll sideways. Without `filterBar` the filter is one chip after the button.
+- **Filtered:** an active filter shows in a row under the header, a `background.level1` band on the page's 16px gutter: “4 of 123”, one chip per kind of filter (“State: TX”, “Type: 2”), never one per value, and Clear all. A chip opens the dialog, and its delete removes that kind alone. From `md` the chips that don't fit fold into “+2”; on phones they scroll sideways. Without `filterBar` the filter is one chip after the button.
 - **Footer:** what the scope and filter hold, Clear, and “View 12 Properties”, which closes the dialog. That button is large, a one-off, since it is the dialog's one way out with the count.
 - **Phones:** the button fills the header. The dialog fills the screen under a compact header that names the current scope and has a row that goes up a level.
 - **Narrow header:** the name truncates, and its tooltip shows it in full. Below 140px the button is the level's icon alone, named in its tooltip.
@@ -89,7 +125,9 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - **Partly accessible group:** a group with `total` reads “2 of 9 properties” in the Group field. It is chosen like any group, and holds only the properties the user can open.
 - **Inactive property:** an outlined chip, “Inactive”, after its name. It is chosen like any other and is never greyed or disabled.
 - **Form button:** with `trigger="button"` the picker is MUI's outlined button at its container's width, as tall as a `TextField` at the default size.
-- **Single property:** the property's photo and name, and nothing to open.
+- **Single property:** the property's photo and name, a segment on `background.level3`, and nothing to open.
+- **Edit Groups:** the dialog's body becomes the list of groups, each with its type and count, Edit and Delete, New Group first and sub-groups indented; Done goes back. The form is Name (required), Group Type (one offered or a new one typed in), Parent Group (a top-level group, or None; disabled for a group with sub-groups), then the dialog's own table in select mode, its properties picked. It validates on Create Group or Save Changes: “Give the group a name”, “A group with this name already exists” (case and spaces ignored), “Choose at least one property”, “Choose a top-level group”, “Choose only properties in {parent}”. A failed write keeps everything and offers Try Again.
+- **Delete a group:** “Delete {name}?”, saying its properties stay in the portfolio and naming how many people and teams keep access to them.
 - **Locked:** for an item that keeps its own properties, `locked={{ type: 'Report scope', reason: '…' }}` shows the scope's name with a lock and nothing to open; the `reason` is its tooltip.
 - **Locked with a menu:** `locked.menu`, a list of `{ label, onClick }`, makes it a menu button for the person who owns the item. Pass `menu` only to someone who may change the item's scope.
 
@@ -102,6 +140,8 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - Do show the filter in `headerBelow`, so a narrowed scope is never hidden.
 - Don't add a chip per value; a kind with several values shows its count.
 - Do pass groups as the Admin set them, two levels at most.
+- Do pass `groupEditing` with `allowed` false to non-Admins, so Edit Groups shows disabled with its reason.
+- Don't leave Edit Groups out for other roles when the dialog shows it to Admins; show it disabled, with why.
 - Don't offer a group of the user's own; the filter refines inside the Company's groups.
 - Do pass only the groups and properties the user can access, with `total` on a group they can open only part of.
 - Don't pass groups or properties the user can't open; the picker would offer scopes they can't reach.
@@ -116,17 +156,18 @@ A group the user can open only part of takes `total`, the group's whole count, w
 
 ## MUI departures
 
+- `table-cell-one-line`: the dialog's property table holds one line a cell, so a long name or address is cut rather than wrapped.
 - `card-radius`: the property cards round at 16px, with their photos clipped to the corners.
 - `plain-cards`: Kilowatt adds two `Card` variants without a surface, `plain` and `ruled`; these cards don't use them, and stay outlined.
 - `image-aspect-ratios`: property photos are 1:1 in the avatars and 16:9 on the property cards.
 - `table-cell-border`: the list's rows divide with `divider`.
 - `table-sticky-header`: the list's header stays in view as it scrolls, set to the dialog's own surface rather than the card surface the departure gives it.
 - `table-last-row`: the list's last row has no bottom line.
-- `button-text-case`: the scope's name shows as written.
-- `button-text-weight`: the scope's name is at the regular weight.
-- `flat-buttons`: the scope button is a text button and View Properties a flat contained one.
-- `control-outlines`: the fields, the scope button, the back button and the locked scope take the control outline.
-- `icon-button-radius`: the back and close buttons take the theme radius.
+- `button-text-case`: the dialog's buttons show their labels as written.
+- `button-text-weight`: the dialog's buttons are at the theme's button weight; the scope's name, on `ButtonBase`, is `body2`.
+- `flat-buttons`: Edit Groups and New Group are text and outlined buttons, and View Properties, Create Group and Delete Group flat contained ones.
+- `control-outlines`: the dialog's fields take the control outline; the scope, the back button and the locked scope are header segments, ruled by `divider` instead.
+- `icon-button-radius`: the close, Edit and Delete buttons take the theme radius; the back button is a square segment.
 - `small-size`: every control is at the default small size but the footer's one large button.
 - `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the dialog, the Group and Area panels and the menu pick their surface from their elevation.
@@ -146,12 +187,13 @@ Theme-wide departures (the palette, the type scale, the corner radius) apply too
 - The dialog is named “Properties Scope”, focuses the search when it opens, closes on Escape and returns focus to the button (MUI's `Dialog`).
 - The count over the properties is a status region, so screen readers hear it as the search and the criteria change.
 - In the Group field's list, Right Arrow moves into a group's sub-groups and Left Arrow back.
-- A list row opens its property by click or Enter, and the one in scope is marked `aria-current` and with a check, so it doesn't depend on color. In select mode each row and card is a checkbox named by its property.
+- A list row opens its property by click or Enter, and the one in scope is marked `aria-current` and with a check, so it doesn't depend on color. In select mode each row's checkbox is its control, named by its property, and the row itself stays a plain row (a click on it ticks the checkbox for the pointer), so no control sits inside another; each card is a checkbox named by its property.
 - The filter's row is a region named “Property Filters”. Each chip's delete is named for what it removes (“Remove State: TX”).
 - A disabled group row shows why in its count (“0 properties”), so it doesn't rest on the dimmed text.
 - The S shortcut is ignored while focus is in a text field, a select or an editable region, while any dialog is open, or with a modifier held.
-- The locked scope is a group named for its scope and that it's locked (“Report scope West Region, locked”), with the reason as its description. It's in the tab order so the keyboard reaches the tooltip; it isn't a button, since it does nothing. With `locked.menu` it is a button with `aria-haspopup="menu"`, and Enter, Space and the down arrow open it.
+- The locked scope is a group named for its scope and that it's locked (“Report scope West Region, locked”), with the reason as its description. It's in the tab order so the keyboard reaches the tooltip; it isn't a button, since it does nothing. Its focus ring, like the scope's and the back button's, is drawn inside the segment, since the header clips what's outside. With `locked.menu` it is a button with `aria-haspopup="menu"`, and Enter, Space and the down arrow open it.
 - Give the form button a visible label or heading near it; the button names its value, not the question.
+- In Edit Groups each Edit and Delete button is named for its group (“Delete West Region”). The form's errors show under their fields once Create Group or Save Changes is pressed, and the properties error is an alert. The photo by the title is decorative; the scope button's name still says the property.
 
 ## Related
 

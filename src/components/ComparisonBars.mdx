@@ -44,7 +44,10 @@ List the figure that is the point first and mark its baseline `neutral`.
 
 - **Ranked** (`ranked`): the rows are drawn largest first whatever their order, the ones with no figure last, and each value is followed by its share of the total. Ten show, then Show All; set another number with `limit`.
 - **Openable rows** (`onOpen`): the whole row is a button. Its tooltip and the end of its name are `openLabel`, which starts with a verb (“View June details for Harbor Point”).
+- **Rows that filter** (`onRowClick`): every row without its own `onOpen` is a toggle button that hands its row back, so the page can narrow to it; the chosen row sets `pressed`, which is its `aria-pressed` and a selected tint. Use it where the chart is also the page's filter (properties by type over a list of properties).
 - **A note** (`note`): one fact under a row's bar, such as how its figure was collected.
+
+<Canvas of={ComparisonBarsStories.FilterRows} />
 
 <Canvas of={ComparisonBarsStories.Ranked} />
 
@@ -62,6 +65,8 @@ List the figure that is the point first and mark its baseline `neutral`.
 - Don't make people read the numbers off the bar lengths.
 - Do give every row of a ranked list the one series color.
 - Don't put a control inside an openable row; the row is the control.
+- Do mark the chosen row of a filtering chart with `pressed`, and let a second click clear it.
+- Don't use `onRowClick` to open a page; give the row `onOpen` instead.
 - Do name each row by its period, or by the item it measures.
 - Don't put the unit or the period in the card's title; units sit with the numbers.
 
@@ -74,10 +79,10 @@ List the figure that is the point first and mark its baseline `neutral`.
 - `icons`: not used; the rows and Show All have no icons.
 - `small-size`: Show All stays at `small`, the default.
 - `control-text`: Show All's text is 14px, instead of MUI's 13px.
-- `focus-ring`: an openable row and Show All show the 2px focus ring in `palette.control.focus`.
+- `focus-ring`: an openable or filtering row and Show All show the 2px focus ring in `palette.control.focus`.
 - `tooltip-boundary`: an openable row's tooltip stays inside the scrolling area it's in, and hides while the row is covered or scrolled out of view.
 
-Theme-wide departures (the `chart-palette` roles it colors with, the surface levels its track sits on, the theme radius on the bars' ends) apply too; see Foundations → MUI departures.
+Theme-wide departures (the `chart-palette` roles it colors with, the surface levels its track sits on) apply too; see Foundations → MUI departures. The bars have square ends, as every chart mark does (Rules → Charts).
 
 ## Accessibility
 
@@ -85,6 +90,7 @@ Theme-wide departures (the `chart-palette` roles it colors with, the surface lev
 - A long period name truncates with its full text in a tooltip (`TruncatedText`).
 - Values use tabular figures.
 - An openable row is a button named by its label, value and note, then what it opens; its full label is in that name and its tooltip. Show All sets `aria-expanded`.
+- A filtering row (`onRowClick`) is a toggle button named by its label, value and note, with `aria-pressed` from `pressed`, so the filter it sets is heard as well as seen.
 
 ## Related
 

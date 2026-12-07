@@ -46,10 +46,13 @@ const steps = [
 
 Props, with their defaults:
 
-- `steps`: the columns in order, `{ label, value?, total? }`. A total with no value is the running total. Keep it stable (a constant or `useMemo`).
+- `steps`: the columns in order, `{ label, value?, total?, id?, gap? }`. A total with no value is the running total. `id` keys a step whose label can repeat; `gap` marks what only one side has data for. Keep it stable (a constant or `useMemo`).
 - `unit`: above the value axis and in the tooltips.
 - `worse`: `'increase'` for a cost, `'decrease'` for savings.
 - `summary`: one sentence, the figure's accessible name.
+- `onStepHover`: called with the step under the pointer, by its place in `steps`, and with none when it leaves. Pointer only. Default none.
+- `onPlot`: called with the plot's left edge and width, in pixels, as it is laid out and resizes. Default none.
+- `minStepWidth`: the least width of a step, in pixels; narrower, the chart scrolls sideways. Default none.
 - `height`: the plot's height in pixels. Default `240`.
 - `inset`: the padding at the sides and bottom, `2` (16px), `1` (8px) or `0`. Default `2`.
 
@@ -57,6 +60,13 @@ Props, with their defaults:
 
 - **Cost bridge.** A starting total, the drivers that moved it, and the closing total. Increases are worse (`worse="increase"`), so they take `error`, and decreases `chart.neutral`.
 - **Savings by stage.** A total and subtotals between the stages (identified, accepted, implemented, realised), with what fell away between them. Each drop is savings lost (`worse="decrease"`), so it takes `error`.
+- **Data gaps.** A step with `gap` is what only one side has data for (New Data, Missing Data): hatched in `chart.neutral` with an outline, whichever way it goes, so it reads as neither a rise nor a fall. Steps whose labels repeat (two properties of one name) take an `id`, so each keeps its column.
+- **Step under the pointer.** `onStepHover` gives the page the step under the pointer, so it can show that step's detail; `onPlot` gives the plot's edges, so a row of descriptions under the columns lines up with them.
+- **Many steps.** `minStepWidth` keeps each step at least that wide; past what fits, the chart scrolls sideways in its place, and the scrolling box takes keyboard focus so its arrow keys move it. Names narrow with their columns.
+
+## States
+
+- **Axis above 0.** When the axis starts above 0, it is held to its floor, so the totals stand on it, and its numbers keep the decimals that tell them apart (1.02M, 1.04M). Totals are written to three significant digits, so 1.02B isn't 1B.
 
 ## Do and don't
 
@@ -68,6 +78,10 @@ Props, with their defaults:
 - Don't put more than about eight changes in one bridge; group the smallest into one change, or use a table.
 - Do let the chart start its axis above 0 for a bridge of a few percent; it does so itself, and writes every total above its column.
 - Don't set a minimum of your own; a hand-set axis moves from card to card.
+- Do mark data only one side has with `gap`, so it isn't read as a change.
+- Don't fold New Data or Missing Data into a property's change; it would read as that property's rise or fall.
+- Do pair `onStepHover` with text the page shows anyway (the steps' descriptions under the columns).
+- Don't make the pointer the only way to a step's detail; a keyboard can't hover.
 
 ## MUI departures
 
@@ -81,6 +95,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles; totals take `chart.series` and changes the deviation roles, `error` and `chart.neutral`.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-gridlines`: gridlines are full strength in `border.level2`, a step past the divider, so they read on the card.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `value-axis-labels`: value-axis numbers are right-aligned against the plot, 8px from it.
@@ -92,12 +107,15 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - `axis-units`: each vertical value axis has its unit above it, aligned with its numbers (`axisUnit`).
 - `full-value-tooltips`: every column has a tooltip with its name and its exact amount, a change's signed (`tooltipNumberFormat`).
 - `chart-text-alternative`: the `figure` around the chart is named by `summary` (`aria-label`).
-- `waterfall-bridge`: totals in the first series color, changes floating in `error` or `chart.neutral` by `worse`, every amount written above its column (changes signed), joined by a dashed `text.secondary` connector; the axis starts above 0 only when the changes would be too small to read.
+- `waterfall-bridge`: totals in the first series color, changes floating in `error` or `chart.neutral` by `worse`, every amount written above its column (changes signed), joined by a dashed `text.secondary` connector; the axis starts above 0 only when the changes would be too small to read, held to its floor; `gap` steps hatched in `chart.neutral`.
 
 ## Accessibility
 
 - Every column's amount is written above it, each change signed (+18K, −9.2K), so a change's direction doesn't rest on its color and a total reads in full even when the axis starts above 0.
 - Every column shows its name and exact amount in a tooltip on hover.
+- A `gap` step is told apart by its hatching and its name (New Data, Missing Data), not by color alone.
+- With `minStepWidth`, the scrolling box takes keyboard focus, is named by `summary`, and scrolls with the arrow keys.
+- `onStepHover` answers the pointer only: show what it reveals in text a keyboard reaches too.
 - The chart draws on a canvas, so the `figure` around it is named by `summary` through `aria-label`. Say both totals and the largest changes.
 - For exact values, offer the data as a table beside the chart.
 

@@ -4,6 +4,7 @@ import * as am5xy from '@amcharts/amcharts5/xy';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
+import { chartRadius } from './shape';
 import type { WorseSide } from './deviation';
 import { tooltipNumberFormat, type ChartInset } from './theme';
 import { useChart, type ChartContext } from './useChart';
@@ -43,6 +44,12 @@ export type HeatmapProps = {
   rowHeight?: number;
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`). Default `2`. */
   inset?: ChartInset;
+  /** Many columns (a day of 15-minute readings): only the labels that fit, and no gap between cells. Default `false`. */
+  dense?: boolean;
+  /** A row and column with no cell are left bare, where they are outside what the chart covers (a week's days before the period), not hatched as no data. Default `false`. */
+  sparse?: boolean;
+  /** Called with a cell that has a value when it's clicked; those cells take a hand pointer. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
+  onCellClick?: (cell: HeatmapCell) => void;
 };
 
 const states = { noData: 'No data', pending: 'Loading' } as const;
@@ -76,6 +83,9 @@ export function Heatmap({
   summary,
   rowHeight = 32,
   inset = 2,
+  dense = false,
+  sparse = false,
+  onCellClick,
 }: HeatmapProps) {
   const values = cells.flatMap(({ value }) => (value === undefined ? [] : [value]));
   const limit = cap ?? Math.max(1, ...values.map(Math.abs));
@@ -85,10 +95,10 @@ export function Heatmap({
     ({ root, colors }: ChartContext) => {
       const chart = root.container.children.push(am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0 }));
       const yAxis = chart.yAxes.push(
-        am5xy.CategoryAxis.new(root, { categoryField: 'row', renderer: am5xy.AxisRendererY.new(root, { inversed: true, minGridDistance: 1 }) }),
+        am5xy.CategoryAxis.new(root, { categoryField: 'row', renderer: am5xy.AxisRendererY.new(root, { inversed: true, minGridDistance: dense ? 16 : 1 }) }),
       );
       const xAxis = chart.xAxes.push(
-        am5xy.CategoryAxis.new(root, { categoryField: 'column', renderer: am5xy.AxisRendererX.new(root, { opposite: true, minGridDistance: 1 }) }),
+        am5xy.CategoryAxis.new(root, { categoryField: 'column', renderer: am5xy.AxisRendererX.new(root, { opposite: true, minGridDistance: dense ? 64 : 1 }) }),
       );
       // Cells sit edge to edge with a gap of the card surface, so the grid needs no gridlines of its own.
       for (const axis of [xAxis, yAxis] as am5xy.Axis<am5xy.AxisRenderer>[]) axis.get('renderer').grid.template.set('forceHidden', true);
@@ -110,7 +120,7 @@ export function Heatmap({
       const hatch = am5.LinePattern.new(root, { color: colors.hatch, rotation: 45, strokeWidth: 1, gap: 4 });
       const byKey = new Map(cells.map((cell) => [`${cell.row}\u0000${cell.column}`, cell]));
       const data = rows.flatMap((row) =>
-        columns.map((column) => {
+        columns.filter((column) => !sparse || byKey.has(`${row}\u0000${column}`)).map((column) => {
           const cell = byKey.get(`${row}\u0000${column}`);
           const value = cell?.value;
           const note = value === undefined ? states[cell?.state ?? 'noData'] : undefined;
@@ -144,17 +154,25 @@ export function Heatmap({
         height: am5.percent(100),
         // The gap between cells is the card surface showing through.
         stroke: colors.surface,
-        strokeWidth: 2,
+        strokeWidth: dense ? 0 : 2,
         strokeOpacity: 1,
-        cornerRadiusTL: 2,
-        cornerRadiusTR: 2,
-        cornerRadiusBL: 2,
-        cornerRadiusBR: 2,
         tooltipText: '{row}, {column}: {text}',
       });
+      if (onCellClick) {
+        const cellOf = (target: am5.Graphics) => {
+          const { row, column } = (target.dataItem?.dataContext ?? {}) as { row?: string; column?: string };
+          const cell = byKey.get(`${row}\u0000${column}`);
+          return cell?.value === undefined ? undefined : cell;
+        };
+        series.columns.template.adapters.add('cursorOverStyle', (style, target) => (cellOf(target) ? 'pointer' : style));
+        series.columns.template.events.on('click', ({ target }) => {
+          const cell = cellOf(target);
+          if (cell) onCellClick(cell);
+        });
+      }
       series.data.setAll(data);
     },
-    [rows, columns, cells, scale, worse, limit, low, high, unit],
+    [rows, columns, cells, scale, worse, limit, low, high, unit, dense, sparse, onCellClick],
   );
   const ref = useChart(build);
 
@@ -163,7 +181,7 @@ export function Heatmap({
   const gradient = (stops: (palette: VarsPalette) => string) => (
     <Box
       aria-hidden
-      sx={(theme) => ({ width: theme.spacing(18), height: theme.spacing(1.5), borderRadius: 0.5, background: `linear-gradient(to right, ${stops(theme.vars!.palette)})` })}
+      sx={(theme) => ({ width: theme.spacing(18), height: theme.spacing(1.5), borderRadius: chartRadius, background: `linear-gradient(to right, ${stops(theme.vars!.palette)})` })}
     />
   );
   // The ends of a diverging scale, left (below 0) to right (above 0).
@@ -201,7 +219,7 @@ export function Heatmap({
             sx={{
               width: 16,
               height: 12,
-              borderRadius: 0.5,
+              borderRadius: chartRadius,
               backgroundImage: (theme) => `repeating-linear-gradient(-45deg, ${theme.vars!.palette.border.level3} 0 1px, transparent 1px 5px)`,
             }}
           />

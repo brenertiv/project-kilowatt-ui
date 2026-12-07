@@ -16,7 +16,7 @@ import * as PageHeaderStories from './PageHeader.stories';
 
 - Use it at the top of a page that scrolls and has a period, tabs, filters or controls people need as they read.
 - Use it inside `AppShell`, which says what scrolls the page: `main` from `md`, the window on phones.
-- Use `property` on a page at property scope, so the condensed line names the building once the header has scrolled away. The scope button in the app's header names it all along, so nothing does under the title.
+- Use `property` on a page at property scope: the property's name follows the title, and its photo stands before the title until the header pins, so the page says which building it's about. The condensed line names it once the header has scrolled away.
 - Use `description` and `byline` on a report or dashboard: the description is the text the report is made of, and the byline says who made it and when.
 - For a short page that never scrolls, a plain `h1` in `Typography` is enough.
 - For a card's title, use `CardHeader`.
@@ -42,10 +42,12 @@ import { TabStrip } from 'src/components/TabStrip';
 ```tsx
 <PageHeader
   title="Energy and Emissions Summary"
-  property={{ name: 'Highpoint 1' }}
+  property={{ name: 'Highpoint 1', photo: highpoint1 }}
   summary={<Chip label="AI Summary" onClick={openSummary} />}
 />
 ```
+
+`property` puts the property's name after the title, in `text.tertiary` and the title's type style; it truncates before the title does. From `sm` up its `photo` (or the property icon without one) stands before the title at 40px until the header pins. Pass `hidePropertyPhoto` to `ScopePicker` while it's there, so the photo is in one place at a time: read `useTitlePhotoShown()` and `usePropertyHeaderPinned()` from `src/components/pageScroll` and pass `useTitlePhotoShown() && !usePropertyHeaderPinned()`. As the header pins, the photo goes at once, out of view, and fades back into the scope button with the condensed line.
 
 `summary` is a node on the title's line, after it. `description` sits under the title in `body1` and `text.secondary`. `byline` sits under the header, 12px below the title.
 
@@ -57,8 +59,8 @@ Put it first in the page, directly in `main`, with the content after it. The con
 
 ## States
 
-- **At rest:** the title in `h3`, as the page's `h1`, with `actions` and the period centered at its right. The tabs, on a divider, and then the filters sit under it.
-- **At property scope:** the title alone; the condensed line names the property after it.
+- **At rest:** the title in `h3`, as the page's `h1`, with `actions` and the period centered at its right. The tabs, on a divider, and then the filters sit under it, with 8px between the last of them and the page.
+- **At property scope:** the property's 40px photo, the title, then the property's name in `text.tertiary`. Back at the top the photo widens and fades in before the title. Phones leave the photo out, as the scope button does there.
 - **With a summary, description or byline:** the summary on the title's line, the description under it, the byline under the header; none of them pins. Beside a description, the controls align to the top.
 - **A report:** the title in `h1`, at `h2`'s size below `sm`, so a long report title stays on two lines. The condensed line is unchanged.
 - **Pinned:** the title has gone, and the condensed line sits at the top in `h6`: the title, then at property scope the property's name in `text.tertiary`, which gives way first (`TruncatedText`), with `actions` and the period at its right and the tabs and filters under it. The band takes the frame's surface and a `divider` under it, so the page passes behind it. It fades in with MUI's `Fade` and goes at once, so it never draws over the title it stood in for.
@@ -68,8 +70,9 @@ Put it first in the page, directly in `main`, with the content after it. The con
 
 - Do let a page's title stand alone, with nothing under it (Rules → Content and layout); a report's description is the one thing that may sit there.
 - Don't describe a dashboard or a plan under its title; put the explanation in the content it explains, and keep `description` for a report.
-- Do name the property through `property` at property scope, so the pinned line says which building it's about.
-- Don't name the property or the section in the title itself; the app's header and the panel already say where the page is.
+- Do name the property through `property` at property scope, so the title and the pinned line say which building it's about, and pair it with `ScopePicker`'s `hidePropertyPhoto`.
+- Don't show the property's photo in the title and the scope button at once.
+- Don't write the property or the section into `title`; pass the property as `property`, and the panel already names the section.
 - Do set a report's title in `h1` (`titleVariant="h1"`), so a report reads as a document.
 - Don't set the serif (`brand`) on a title; it's the first login's alone (`brand-type`).
 - Do put the page's period in `period`, beside the title, where it reads as the page's own.
@@ -81,13 +84,17 @@ Put it first in the page, directly in `main`, with the content after it. The con
 
 ## MUI departures
 
-None of Kilowatt's departures change `Typography` or `Fade` directly. The period's field is `PeriodPicker`'s, and its page lists its own; it is in `body1`, the exception to `control-text`.
+- `image-aspect-ratios`: the property's photo is 1:1, cropped to cover, in a rounded `Avatar` at its default 40px.
+- `avatar-contrast`: a property with no photo shows its icon on `background.level0`.
+
+None of Kilowatt's departures change `Typography`, `Fade` or `Collapse` directly. The period's field is `PeriodPicker`'s, and its page lists its own; it is in `body1`, the exception to `control-text`.
 
 Theme-wide departures (the palette, the type scale) apply too; see Foundations → MUI departures. Under reduced motion the fade finishes at once (`reduced-motion`).
 
 ## Accessibility
 
 - The title is the page's `h1`. The condensed line is a paragraph, not a second heading.
+- At property scope the property's name is part of the `h1`, after the title. The photo is decorative (`alt=""`, `aria-hidden`), since the name follows.
 - While it's hidden, the line's `actions` and period are hidden with it (MUI's `Fade` sets `visibility: hidden`), so the keyboard meets one set of controls at a time.
 - The line's title truncates with `TruncatedText`, which shows the full title in a tooltip while it's cut off.
 - The band takes pointer events only once it's pinned, so until then clicks reach the header under it.

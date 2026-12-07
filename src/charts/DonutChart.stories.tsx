@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Link from '@mui/material/Link';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { DonutChart } from 'src/charts/DonutChart';
@@ -172,5 +173,41 @@ export const LegendValues: Story = {
   play: async ({ canvas }) => {
     const entry = `Office ${propertyTypes[0].value}`;
     await expect(canvas.getByText((_, element) => element?.tagName === 'P' && element.textContent === entry)).toBeVisible();
+  },
+};
+
+/** In a narrow column with room across: `legend="end"` puts the legend beside the ring, its entries one under another. */
+export const LegendBeside: Story = {
+  name: 'Legend beside the ring',
+  parameters: { card: { title: 'Properties by Type' } },
+  args: {
+    data: propertyTypes,
+    unit: 'properties',
+    height: 160,
+    legend: 'end',
+    legendValue: 'value',
+    summary: `${propertyTotal} properties; ${propertyTypes[0].value} of them are offices.`,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('list')).toBeVisible();
+  },
+};
+
+/** The total as the page's own control, such as a figure that opens its explanation: `total` takes its place in the middle, and the unit stays under it. */
+export const OwnTotal: Story = {
+  name: 'Total as a control',
+  parameters: { card: { title: 'Properties by Type' } },
+  args: {
+    data: propertyTypes,
+    unit: 'properties',
+    total: (
+      <Link component="button" variant="h2" color="text.primary" onClick={fn()} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        {propertyTotal}
+      </Link>
+    ),
+    summary: `${propertyTotal} properties; ${propertyTypes[0].value} of them are offices.`,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: String(propertyTotal) })).toBeVisible();
   },
 };

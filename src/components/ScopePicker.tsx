@@ -3,14 +3,22 @@ import { createPortal } from 'react-dom';
 import Autocomplete from '@mui/material/Autocomplete';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CardMedia from '@mui/material/CardMedia';
 import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
 import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Fade from '@mui/material/Fade';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import List from '@mui/material/List';
@@ -40,8 +48,33 @@ import { Icon, type IconName } from '../icons';
 import { useContentUp } from './contentWidth';
 import { HeaderLabel } from './HeaderLabel';
 import { describeFilter, emptyFilter, filterChips, filterSet, hasCriteria, isFilterActive, matchesCriteria, type ScopeFilter } from './scopeFilterModel';
+import { hasGroupErrors, type GroupDraft, type GroupErrors } from './groupEditing';
 
 export type { ScopeFilter } from './scopeFilterModel';
+export type { GroupDraft, GroupErrors } from './groupEditing';
+
+/**
+ * What Properties Scope needs to let an Admin create, edit and delete the Company's groups (Edit Groups). Given, the
+ * dialog's header shows Edit Groups, disabled with `reason` for a role that may not change groups.
+ */
+export type GroupEditing = {
+  /** Whether the user may change groups. False shows Edit Groups disabled, with `reason` in its tooltip. */
+  allowed: boolean;
+  /** Why Edit Groups is disabled, such as "Only Admins can change groups". Default none. */
+  reason?: string;
+  /** The form's errors for a draft: a name, unique in the Company, a type, at least one property, and a parent at the top level (`validateGroup` from `src/components/groupEditing`). */
+  validate: (draft: GroupDraft) => GroupErrors;
+  /** How many people and teams get access through a group, which keep it, as direct access to its properties, when it's deleted. */
+  grants: (groupId: string) => { people: number; teams: number };
+  /** The types the Group Type field offers (Fund, Region…); an Admin can also type a new one. */
+  types: string[];
+  /** What else a group carries, listed in its form, such as the standards assigned to it. Default none. */
+  assigned?: (groupId: string) => string[];
+  /** Saves a new group (no `id`) or an edited one. Rejects when the write fails, and the form offers Try Again. */
+  onSave: (draft: GroupDraft) => Promise<void>;
+  /** Deletes a group. Rejects when the write fails, and the confirmation offers Try Again. */
+  onDelete: (groupId: string) => Promise<void>;
+};
 
 /** A group of properties within the Company's portfolio, such as a region or a fund. */
 export type ScopeGroup = {
@@ -61,6 +94,8 @@ export type ScopeGroup = {
    * Group field lists the top-level groups and opens a group's sub-groups in a second column. Default none.
    */
   parentId?: string;
+  /** The group's type, the client's label for it (Fund, Region), shown in Edit Groups. Default none. */
+  label?: string;
 };
 
 /** A property the user can choose as the scope. */
@@ -147,6 +182,13 @@ export type ScopePickerProps = {
    * none: the chip after the button.
    */
   filterBar?: HTMLElement | null;
+  /** Given, an Admin creates, edits and deletes groups from the dialog's Edit Groups. Default none: no Edit Groups. */
+  groupEditing?: GroupEditing;
+  /**
+   * At property scope, leaves the property's photo out of the scope button while the page's title shows it
+   * (`PageHeader`'s `property`), and fades it back in when it's false again, as the page's header pins. Default `false`.
+   */
+  hidePropertyPhoto?: boolean;
 };
 
 const levelIcon = { portfolio: 'location_city', group: 'folder', property: 'apartment' } satisfies Record<Scope['level'], IconName>;
@@ -161,39 +203,44 @@ function countProperties(count: number) {
 }
 
 /**
- * The scope button's corner radius (8px, the theme radius): concentric with the app frame it sits in, whose 16px less the
- * header's 8px gap on every side is 8px (Rules → Concentric corners), as the floating panel is.
+ * A segment of the header: flush with it at its full height, square, with a divider after it. Its focus ring sits inside
+ * it, since the header's start and the app frame clip what is outside.
  */
-const crumbRadius = 1;
-
-/** The scope button's frame: the control outline at its radius, as on the selects and outlined buttons (`control.border`). */
-const crumbFrame = { border: 1, borderColor: 'control.border', borderRadius: crumbRadius } as const;
-
-/** A framed surface naming a scope that opens nothing, for an account with one property. */
-function Crumb({ surface, label, children }: { surface: string; label: string; children: ReactNode }) {
-  return (
-    <Stack
-      direction="row"
-      role="group"
-      aria-label={label}
-      sx={{ ...crumbFrame, alignItems: 'stretch', minWidth: 0, bgcolor: surface }}
-    >
-      {children}
-    </Stack>
-  );
-}
+const headerSegment = {
+  minHeight: (theme: Theme) => theme.spacing(7),
+  alignSelf: 'stretch',
+  borderRight: 1,
+  borderColor: 'divider',
+} as const;
+const segmentFocus = { outlineOffset: -2 } as const;
 
 /** The header width, in pixels, below which the scope button's label has no room, so it's the level's icon alone. */
 const scopeLabelFloor = 140;
 
 /**
- * The scope button's content: the 32px leading slot, 8px from every edge, then the label. Below `sm` the
- * leading slot (the level's icon or the property's photo) gives its room to the name.
+ * A segment's content: the 40px leading slot, 8px from every edge, then the label. Below `sm` the leading slot (the
+ * level's icon or the property's photo) gives its room to the name. With `leadIn` false the lead steps aside, narrowing
+ * and fading out, and widens and fades back in when it's true again; keyed to the scope (`leadKey`), so a new scope
+ * starts as it should be, never animating one lead out as the next comes.
  */
-function CrumbContent({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+function SegmentContent({ lead, leadIn = true, leadKey, children }: { lead: ReactNode; leadIn?: boolean; leadKey?: string; children: ReactNode }) {
+  const theme = useTheme();
+  const timeout = { enter: theme.transitions.duration.enteringScreen, exit: theme.transitions.duration.leavingScreen };
   return (
-    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <Box sx={{ display: { xs: 'none', sm: 'flex' }, flexShrink: 0 }}>{lead}</Box>
+    <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0 }}>
+      {/* Stepped aside it keeps 4px, so the name sits 12px in, the phone's padding, not cramped at 8px. */}
+      <Collapse
+        key={leadKey}
+        in={leadIn}
+        orientation="horizontal"
+        collapsedSize={theme.spacing(0.5)}
+        timeout={timeout}
+        sx={{ display: { xs: 'none', sm: 'block' }, flexShrink: 0 }}
+      >
+        <Fade in={leadIn} timeout={timeout}>
+          <Box sx={{ display: 'flex', pr: 1.5 }}>{lead}</Box>
+        </Fade>
+      </Collapse>
       {children}
     </Stack>
   );
@@ -221,7 +268,13 @@ type ScopeButtonProps = {
   detail?: string;
   /** The portfolio a property was chosen through, in the accessible name. */
   parent?: string;
+  /** The segment's surface: `background.level3` at property scope, the header's own above it. */
+  surface?: string;
   lead: ReactNode;
+  /** Whether the lead shows beside the name; it steps aside when false. Default true. */
+  leadIn?: boolean;
+  /** Names the scope the lead is for; a new one starts the lead without a transition. */
+  leadKey?: string;
   /** The level's icon alone, where a label has no room. */
   iconOnly: boolean;
   /** Names the level in a tooltip while the name is cut off or gone. Off on touch screens (phones). */
@@ -233,43 +286,40 @@ type ScopeButtonProps = {
 };
 
 /**
- * The scope as one button naming the current level, which opens the Properties Scope
- * dialog: the group's badge and name, or the property's photo, name and address. On the paper surface, outlined, the
- * chevrons at its end. While its name is cut off, or gone with only the icon left, a tooltip names it.
+ * The scope as one button naming the current level, which opens the Properties Scope dialog: the group's badge and name,
+ * or the property's photo, name and address. A segment of the header, the chevrons at its end. While its name is cut off,
+ * or gone with only the icon left, a tooltip names it.
  */
-function ScopeButton({ type, name, detail, parent, lead, iconOnly, tooltip, fill, expanded, onClick }: ScopeButtonProps) {
+function ScopeButton({ type, name, detail, parent, surface, lead, leadIn = true, leadKey, iconOnly, tooltip, fill, expanded, onClick }: ScopeButtonProps) {
   const nameRef = useRef<HTMLSpanElement>(null);
   const truncated = useTruncated(nameRef, iconOnly ? '' : name);
   return (
     <Tooltip title={tooltip && (iconOnly || truncated) ? `${type} ${name}` : ''}>
-      <Button
-        color="inherit"
+      <ButtonBase
         aria-label={`${type} ${name}${parent ? `, in ${parent}` : ''}. Change Scope`}
         aria-haspopup="dialog"
         aria-expanded={expanded}
         onClick={onClick}
-        endIcon={iconOnly ? undefined : <Icon name="expand_all" />}
         sx={{
-          ...crumbFrame,
-          bgcolor: 'background.paper',
+          ...headerSegment,
+          bgcolor: surface,
           '&:hover': { bgcolor: 'action.hover' },
+          '&.Mui-focusVisible': segmentFocus,
           flex: iconOnly ? 'none' : fill ? 1 : '0 1 auto',
           justifyContent: 'space-between',
-          minHeight: (theme) => theme.spacing(6),
-          py: iconOnly ? 0.5 : detail ? 0.5 : 1,
-          pl: iconOnly ? 0.5 : { xs: 1.5, sm: 1 },
-          pr: iconOnly ? 0.5 : 1.5,
+          gap: 1.5,
+          pl: iconOnly ? 1 : { xs: 1.5, sm: 1 },
+          pr: 1,
           minWidth: 0,
           maxWidth: '100%',
-          '& .MuiButton-endIcon': { ml: 3, color: 'text.secondary' },
         }}
       >
         {iconOnly ? (
           <Box sx={{ display: 'flex' }}>{lead}</Box>
         ) : (
-          <CrumbContent lead={lead}>
+          <SegmentContent lead={lead} leadIn={leadIn} leadKey={leadKey}>
             <Stack sx={{ alignItems: 'flex-start', minWidth: '6ch', textAlign: 'left' }}>
-              <Typography ref={nameRef} component="span" variant={detail ? 'body2' : 'body1'} color="textPrimary" noWrap sx={{ maxWidth: '100%' }}>
+              <Typography ref={nameRef} component="span" variant="body2" color="textPrimary" noWrap sx={{ maxWidth: '100%' }}>
                 {name}
               </Typography>
               {detail && (
@@ -278,36 +328,28 @@ function ScopeButton({ type, name, detail, parent, lead, iconOnly, tooltip, fill
                 </Typography>
               )}
             </Stack>
-          </CrumbContent>
+          </SegmentContent>
         )}
-      </Button>
+        {!iconOnly && <Icon name="expand_all" fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />}
+      </ButtonBase>
     </Tooltip>
   );
 }
 
-/** A portfolio's or group's lead: its icon on a filled brand-blue square, the size of a property's photo. */
+/** A portfolio's or group's lead: its icon on a filled brand-blue square, the size of a property's photo in the header: MUI's Avatar at its default 40px. */
 function LevelBadge({ name }: { name: IconName }) {
   return (
-    <Box sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32, borderRadius: crumbRadius, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}>
+    <Avatar variant="rounded" sx={{ bgcolor: 'secondary.main', color: 'secondary.contrastText' }}>
       <Icon name={name} />
-    </Box>
-  );
-}
-
-/** The locked crumb's leading slot, 32px like the property's photo, so it is as tall as the scope button. */
-function CrumbIcon({ name }: { name: IconName }) {
-  return (
-    <Box sx={{ display: 'grid', placeItems: 'center', width: 32, height: 32 }}>
-      <Icon name={name} />
-    </Box>
+    </Avatar>
   );
 }
 
 /**
- * A crumb's label: its name, truncating, never below about six characters. The level's type is in the crumb's
+ * A segment's label: its name, truncating, never below about six characters. The level's type is in the segment's
  * accessible name alone.
  */
-function CrumbLabel({ name, nameRef }: { name: string; nameRef?: RefObject<HTMLSpanElement | null> }) {
+function SegmentLabel({ name, nameRef }: { name: string; nameRef?: RefObject<HTMLSpanElement | null> }) {
   return (
     <Stack sx={{ alignItems: 'flex-start', minWidth: '6ch', textAlign: 'left', lineHeight: 'normal' }}>
       <Typography ref={nameRef} component="span" variant="body2" color="textPrimary" noWrap sx={{ maxWidth: '100%', lineHeight: 'inherit' }}>
@@ -317,20 +359,25 @@ function CrumbLabel({ name, nameRef }: { name: string; nameRef?: RefObject<HTMLS
   );
 }
 
-/** A property's photo, or its icon when it has none. */
-function PropertyAvatar({ property }: { property: ScopeProperty }) {
+/** A property's photo, or its icon when it has none: 32px in a list, MUI's 40px in the header. */
+function PropertyAvatar({ property, header = false }: { property: ScopeProperty; header?: boolean }) {
   return (
-    <Avatar variant="rounded" src={property.image} alt="" sx={{ width: 32, height: 32, bgcolor: 'background.level0', color: 'text.secondary' }}>
+    <Avatar
+      variant="rounded"
+      src={property.image}
+      alt=""
+      sx={{ ...(!header && { width: 32, height: 32 }), bgcolor: 'background.level0', color: 'text.secondary' }}
+    >
       <Icon name={levelIcon.property} />
     </Avatar>
   );
 }
 
 /**
- * The locked state: one crumb drawn as the scope button is, with a lock where the level's icon goes and
+ * The locked state: one segment drawn as the scope button is, with a lock where the level's icon goes and
  * nothing to open. It's a status, not a control, but focusable, so the keyboard reaches the tooltip's reason.
  */
-function LockedCrumb({ type, name, reason, menu }: { type: string; name: string; reason: string; menu?: { label: string; onClick: () => void }[] }) {
+function LockedSegment({ type, name, reason, menu }: { type: string; name: string; reason: string; menu?: { label: string; onClick: () => void }[] }) {
   // With a menu, the crumb is a menu button for the owner.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const menuId = useId();
@@ -361,22 +408,26 @@ function LockedCrumb({ type, name, reason, menu }: { type: string; name: string;
           : {})}
         sx={{
           ...(opens ? { cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } } : {}),
-          ...crumbFrame,
+          ...headerSegment,
           alignItems: 'center',
           minWidth: 0,
           width: 'fit-content',
           maxWidth: '100%',
-          p: 1,
           pr: 2,
           pl: { xs: 1.5, sm: 1 },
-          bgcolor: 'background.level3',
-          // Not a ButtonBase, so it draws the theme's focus ring itself (`focus-ring`).
-          '&:focus-visible': { outline: '2px solid', outlineColor: 'control.focus', outlineOffset: 2 },
+          // Not a ButtonBase, so it draws the theme's focus ring itself (`focus-ring`), inside the segment.
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'control.focus', ...segmentFocus },
         }}
       >
-        <CrumbContent lead={<Box sx={{ color: 'text.secondary', display: 'flex' }}><CrumbIcon name="lock" /></Box>}>
-          <CrumbLabel name={name} />
-        </CrumbContent>
+        <SegmentContent
+          lead={
+            <Avatar variant="rounded" sx={{ bgcolor: 'transparent', color: 'text.secondary' }}>
+              <Icon name="lock" />
+            </Avatar>
+          }
+        >
+          <SegmentLabel name={name} />
+        </SegmentContent>
       </Stack>
     </Tooltip>
     {opens && (
@@ -410,7 +461,7 @@ function LockedCrumb({ type, name, reason, menu }: { type: string; name: string;
  * @summary The global scope as one button, with a dialog to choose a group, filter and pick properties.
  * @import import { ScopePicker } from 'src/components/ScopePicker';
  */
-export function ScopePicker({ groups, properties, value, onChange, recent = [], locked, filter, onFilterChange, shortcut = 's', trigger = 'header', filterBar }: ScopePickerProps) {
+export function ScopePicker({ groups, properties, value, onChange, recent = [], locked, filter, onFilterChange, shortcut = 's', trigger = 'header', filterBar, groupEditing, hidePropertyPhoto = false }: ScopePickerProps) {
   const [open, setOpen] = useState(false);
   const theme = useTheme();
   const phone = !useMediaQuery(theme.breakpoints.up('md'), { noSsr: true });
@@ -458,18 +509,21 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
       value.level === 'portfolio'
         ? 'All properties'
         : ((value.level === 'group' ? groupById.get(value.id) : propertyById.get(value.id))?.name ?? '');
-    return <LockedCrumb type={locked.type} name={name} reason={locked.reason} menu={locked.menu} />;
+    return <LockedSegment type={locked.type} name={name} reason={locked.reason} menu={locked.menu} />;
   }
 
   if (properties.length === 1) {
     return (
-      <Crumb surface="background.level5" label={`Property ${properties[0].name}`}>
-        <Box sx={{ p: 1, pl: { xs: 1.5, sm: 1 } }}>
-          <CrumbContent lead={<PropertyAvatar property={properties[0]} />}>
-            <CrumbLabel name={properties[0].name} />
-          </CrumbContent>
-        </Box>
-      </Crumb>
+      <Stack
+        direction="row"
+        role="group"
+        aria-label={`Property ${properties[0].name}`}
+        sx={{ ...headerSegment, alignItems: 'center', width: 'fit-content', minWidth: 0, maxWidth: '100%', pr: 2, pl: { xs: 1.5, sm: 1 }, bgcolor: 'background.level3' }}
+      >
+        <SegmentContent lead={<PropertyAvatar property={properties[0]} header />} leadIn={!hidePropertyPhoto}>
+          <SegmentLabel name={properties[0].name} />
+        </SegmentContent>
+      </Stack>
     );
   }
 
@@ -491,8 +545,8 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
   // portfolio it was chosen through and its address.
   // A group reads Group under its name, as a property reads its address.
   const here = property
-    ? { type: 'Property', name: property.name, icon: levelIcon.property, lead: <PropertyAvatar property={property} />, parent: group?.name, detail: [property.address, property.city].filter(Boolean).join(', ') || undefined }
-    : { type: 'Portfolio', name: group ? group.name : 'All properties', icon: portfolioIcon, lead: <LevelBadge name={portfolioIcon} />, parent: undefined, detail: group ? 'Group' : undefined };
+    ? { type: 'Property', name: property.name, icon: levelIcon.property, surface: 'background.level3', lead: <PropertyAvatar property={property} header />, parent: group?.name, detail: [property.address, property.city].filter(Boolean).join(', ') || undefined }
+    : { type: 'Portfolio', name: group ? group.name : 'All properties', icon: portfolioIcon, lead: <LevelBadge name={portfolioIcon} />, surface: undefined, parent: undefined, detail: group ? 'Group' : undefined };
 
   const dialog = (
     <ScopeDialog
@@ -511,6 +565,7 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
       onScope={(scope) => {
         if (!sameScope(scope, value)) onChange(scope);
       }}
+      groupEditing={groupEditing}
     />
   );
 
@@ -592,26 +647,36 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
   // At property scope, a back button to the portfolio the property was chosen through.
   const backButton = property && up && (
     <Tooltip title={up.label}>
-      <IconButton
+      <ButtonBase
         aria-label={up.label}
         onClick={() => choose(up.scope)}
-        sx={{ ...crumbFrame, flexShrink: 0, alignSelf: 'stretch', width: (theme) => theme.spacing(6), bgcolor: 'background.paper', '&:hover': { bgcolor: 'action.hover' } }}
+        sx={{
+          ...headerSegment,
+          flexShrink: 0,
+          width: (theme) => theme.spacing(7),
+          color: 'text.secondary',
+          '&:hover': { bgcolor: 'action.hover' },
+          '&.Mui-focusVisible': segmentFocus,
+        }}
       >
         <Icon name="arrow_back" />
-      </IconButton>
+      </ButtonBase>
     </Tooltip>
   );
   return (
     <>
       {withFilter(
-        <Stack direction="row" sx={{ gap: 1, minWidth: 0, flex: phone ? 1 : '0 1 auto' }}>
+        <Stack direction="row" sx={{ alignSelf: 'stretch', minWidth: 0, flex: phone ? 1 : '0 1 auto' }}>
           {backButton}
           <ScopeButton
             type={here.type}
             name={here.name}
             detail={here.detail}
             parent={here.parent}
+            surface={here.surface}
             lead={here.lead}
+            leadIn={!(property && hidePropertyPhoto)}
+            leadKey={value.level === 'portfolio' ? 'portfolio' : `${value.level}-${value.id}`}
             iconOnly={!phone && !fitsLabel}
             tooltip={!phone}
             fill={phone}
@@ -692,7 +757,8 @@ function ScopeFilterRow({ kept, total, filter, phone, onEdit, onFilterChange }: 
       direction="row"
       role="region"
       aria-label="Property Filters"
-      sx={{ alignItems: 'center', gap: 1, px: { xs: 2, md: 3 }, pb: 1, minWidth: 0 }}
+      // A band on `background.level1` under the header's divider, on the page's 16px gutter.
+      sx={{ alignItems: 'center', gap: 1, px: 2, py: 0.5, minWidth: 0, bgcolor: 'background.level1' }}
     >
       <Icon name="tune" fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
       <Typography variant="body2" color="textSecondary" noWrap sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }} aria-label={`${count} properties`}>
@@ -752,6 +818,7 @@ type ScopeDialogProps = {
   onChoose: (scope: Scope) => void;
   /** Sets the scope and keeps the dialog open: a group from the Group field. */
   onScope: (scope: Scope) => void;
+  groupEditing?: GroupEditing;
 };
 
 type Location = { kind: 'State' | 'City'; value: string };
@@ -974,10 +1041,12 @@ function ScopeFilterView({ properties, value, onChange, compact, query, selectin
               const checked = picked.has(property.id);
               const labelId = `${captionId}-${property.id}`;
               const current = property.id === currentId;
-              // In select mode, MUI's selectable table rows (the whole row toggles its
-              // checkbox); otherwise the row opens its property as the scope, by click or Enter, the one in scope checked.
+              // In select mode the row's checkbox is the control: it takes the tab stop and is named by the property.
+              // A click anywhere on the row toggles it too, for the pointer, but the row stays a plain row (a row with a
+              // checkbox role around a checkbox nests one control in another). Otherwise the row opens its property as
+              // the scope, by click or Enter, the one in scope checked.
               const rowProps = selecting
-                ? { role: 'checkbox', 'aria-checked': checked, tabIndex: -1, selected: checked, onClick: () => toggle(property.id) }
+                ? { selected: checked, onClick: () => toggle(property.id) }
                 : {
                     tabIndex: 0,
                     selected: current,
@@ -991,7 +1060,12 @@ function ScopeFilterView({ properties, value, onChange, compact, query, selectin
                 <TableRow key={property.id} hover {...rowProps} sx={{ cursor: 'pointer' }}>
                   {selecting && (
                     <TableCell padding="checkbox">
-                      <Checkbox checked={checked} slotProps={{ input: { 'aria-labelledby': labelId } }} />
+                      <Checkbox
+                        checked={checked}
+                        onChange={() => toggle(property.id)}
+                        onClick={(event) => event.stopPropagation()}
+                        slotProps={{ input: { 'aria-labelledby': labelId } }}
+                      />
                     </TableCell>
                   )}
                   <TableCell>
@@ -1348,7 +1422,9 @@ function countGroup({ propertyIds, total }: ScopeGroup) {
  * open, so the criteria narrow within it. The criteria and picks are the filter on the scope. There are no saved
  * portfolios: a person works within the groups their Admin defined and refines inside them.
  */
-function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filter, onFilterChange, here, up, onClose, onChoose, onScope }: ScopeDialogProps) {
+function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filter, onFilterChange, here, up, onClose, onChoose, onScope, groupEditing }: ScopeDialogProps) {
+  // Edit Groups: the list of groups or one group's form, in place of browsing. Closing the dialog leaves it.
+  const [editing, setEditing] = useState<GroupEditView | null>(null);
   const [query, setQuery] = useState('');
   const [selecting, setSelecting] = useState(false);
   // List or Cards, kept while the page is open.
@@ -1373,6 +1449,7 @@ function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filt
   const reset = () => {
     setQuery('');
     setSelecting(false);
+    setEditing(null);
   };
 
   const recentRows = recent
@@ -1436,12 +1513,45 @@ function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filt
     >
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 3 }}>
         <Typography id={titleId} variant="h5" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
-          Properties Scope
+          {editing ? (editing.kind === 'list' ? 'Edit Groups' : editing.group ? `Edit ${editing.group.name}` : 'New Group') : 'Properties Scope'}
         </Typography>
+        {/* An Admin's way into Edit Groups; disabled, with its reason, for other roles. */}
+        {groupEditing && !editing && (
+          <Tooltip title={groupEditing.allowed ? '' : (groupEditing.reason ?? '')}>
+            <span>
+              <Button startIcon={<Icon name="edit" />} disabled={!groupEditing.allowed} onClick={() => setEditing({ kind: 'list' })}>
+                Edit Groups
+              </Button>
+            </span>
+          </Tooltip>
+        )}
         <IconButton aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </IconButton>
       </Stack>
+      {editing && groupEditing ? (
+        editing.kind === 'list' ? (
+          <GroupEditList
+            groups={groups}
+            editing={groupEditing}
+            onNew={() => setEditing({ kind: 'form' })}
+            onEdit={(group) => setEditing({ kind: 'form', group })}
+            onDone={() => setEditing(null)}
+          />
+        ) : (
+          <GroupForm
+            key={editing.group?.id ?? 'new'}
+            group={editing.group}
+            groups={groups}
+            properties={properties}
+            editing={groupEditing}
+            compact={fullScreen}
+            onCancel={() => setEditing({ kind: 'list' })}
+            onSaved={() => setEditing({ kind: 'list' })}
+          />
+        )
+      ) : (
+      <>
       {/* On phones a compact header names the current scope, with its check, and the level above it as the first row,
           which goes up as the header's back button does. */}
       {here && (
@@ -1532,6 +1642,360 @@ function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filt
           </Button>
         </Stack>
       </Stack>
+      </>
+      )}
     </Dialog>
+  );
+}
+
+/** Edit Groups: the list of groups, or one group's form (none for a new group). */
+type GroupEditView = { kind: 'list' } | { kind: 'form'; group?: ScopeGroup };
+
+export type GroupsDialogProps = {
+  /** The Company's groups the user can access, in order. */
+  groups: ScopeGroup[];
+  /** The properties the user can access, which a group's form picks from. */
+  properties: ScopeProperty[];
+  /** What saving, deleting and validating need, as `ScopePicker`'s `groupEditing`. */
+  editing: GroupEditing;
+  /** Where the dialog opens: the list of groups, or straight on a new group's form. */
+  start: 'list' | 'new';
+  /** Called when the dialog closes: Done, the close button, Escape, or a form opened straight that saves or cancels. */
+  onClose: () => void;
+};
+
+/**
+ * `ScopePicker`'s Edit Groups on its own, outside Properties Scope, so a page such as an invite can create a group or
+ * manage the Company's groups without leaving it. Opens on the list (`start: 'list'`) or straight on a new group's form
+ * (`start: 'new'`); a form opened straight closes the dialog when it saves or cancels, and one opened from the list goes
+ * back to it. Mounted while it's open.
+ *
+ * @summary Create, edit and delete the Company's groups, outside the scope dialog.
+ * @import import { GroupsDialog } from 'src/components/ScopePicker';
+ */
+export function GroupsDialog({ groups, properties, editing, start, onClose }: GroupsDialogProps) {
+  const [view, setView] = useState<GroupEditView>(start === 'new' ? { kind: 'form' } : { kind: 'list' });
+  const fullScreen = !useMediaQuery((theme: Theme) => theme.breakpoints.up('md'), { noSsr: true });
+  const titleId = useId();
+  const back = () => (start === 'new' && view.kind === 'form' && !view.group ? onClose() : setView({ kind: 'list' }));
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      fullWidth
+      maxWidth="lg"
+      fullScreen={fullScreen}
+      aria-labelledby={titleId}
+      slotProps={{ paper: { sx: { overscrollBehavior: 'contain', ...(!fullScreen && { alignSelf: 'flex-start', mt: 10, height: (theme) => `calc(100dvh - ${theme.spacing(14)})` }) } } }}
+    >
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, p: 1, pl: 3 }}>
+        <Typography id={titleId} variant="h5" component="h2" sx={{ flex: 1, minWidth: 0 }} noWrap>
+          {view.kind === 'list' ? 'Edit Groups' : view.group ? `Edit ${view.group.name}` : 'New Group'}
+        </Typography>
+        <IconButton aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </IconButton>
+      </Stack>
+      {view.kind === 'list' ? (
+        <GroupEditList groups={groups} editing={editing} onNew={() => setView({ kind: 'form' })} onEdit={(group) => setView({ kind: 'form', group })} onDone={onClose} />
+      ) : (
+        <GroupForm key={view.group?.id ?? 'new'} group={view.group} groups={groups} properties={properties} editing={editing} compact={fullScreen} onCancel={back} onSaved={back} />
+      )}
+    </Dialog>
+  );
+}
+
+/** A failed write, with Try Again. */
+function WriteFailed({ failed, message = 'The data service didn’t respond. Nothing you entered was lost.', onRetry }: { failed: boolean; message?: string; onRetry: () => void }) {
+  if (!failed) return null;
+  return (
+    <Alert severity="error" role="alert" action={<Button color="inherit" onClick={onRetry} sx={{ whiteSpace: 'nowrap' }}>Try Again</Button>}>
+      {message}
+    </Alert>
+  );
+}
+
+/** Who gets access through a group, in words ("2 people and 1 team"), and whether that reads as one. */
+function holdersOf({ people, teams }: { people: number; teams: number }) {
+  const text = [people > 0 && (people === 1 ? '1 person' : `${new Intl.NumberFormat().format(people)} people`), teams > 0 && plural(teams, 'team')].filter(Boolean).join(' and ');
+  return { text, one: people + teams === 1 };
+}
+
+/**
+ * Edit Groups, the dialog's edit state. The list names every group
+ * the Admin can see with its count, each with Edit and Delete, and New Group first; Done goes back to browsing. Sub-groups
+ * sit indented under their group, as the Group field lists them on phones.
+ */
+function GroupEditList({ groups, editing, onNew, onEdit, onDone }: { groups: ScopeGroup[]; editing: GroupEditing; onNew: () => void; onEdit: (group: ScopeGroup) => void; onDone: () => void }) {
+  const [deleting, setDeleting] = useState<ScopeGroup | null>(null);
+  const known = new Set(groups.map((group) => group.id));
+  const topLevel = groups.filter((group) => !group.parentId || !known.has(group.parentId));
+  const ordered = topLevel.flatMap((group) => [{ group, level: 1 }, ...groups.filter((sub) => sub.parentId === group.id).map((sub) => ({ group: sub, level: 2 }))]);
+  return (
+    <>
+      <Stack sx={{ px: 3, pt: 1, gap: 2, minHeight: 0, flex: 1, overflowY: 'auto' }}>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+          <Typography variant="body2" color="textSecondary" role="status" sx={{ mr: 'auto', fontVariantNumeric: 'tabular-nums' }}>
+            {plural(groups.length, 'group')}
+          </Typography>
+          <Button variant="outlined" startIcon={<Icon name="add" />} onClick={onNew}>
+            New Group
+          </Button>
+        </Stack>
+        {groups.length === 0 ? (
+          <Stack sx={{ alignItems: 'center', gap: 1, py: 6 }}>
+            <Icon name="folder" />
+            <Typography variant="subtitle1">No groups yet</Typography>
+          </Stack>
+        ) : (
+          <List aria-label="Groups" sx={{ py: 0 }}>
+            {ordered.map(({ group, level }) => (
+              <ListItem
+                key={group.id}
+                divider
+                sx={{ pl: level === 2 ? 5 : 2 }}
+                secondaryAction={
+                  <Stack direction="row" sx={{ gap: 0.5 }}>
+                    <Tooltip title="Edit">
+                      <IconButton aria-label={`Edit ${group.name}`} onClick={() => onEdit(group)}>
+                        <Icon name="edit" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Delete">
+                      <IconButton aria-label={`Delete ${group.name}`} onClick={() => setDeleting(group)}>
+                        <Icon name="delete" />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                }
+              >
+                <ListItemIcon sx={{ minWidth: 36 }}>
+                  <Icon name={levelIcon.group} />
+                </ListItemIcon>
+                <ListItemText primary={group.name} secondary={[group.label, countGroup(group)].filter(Boolean).join(' · ')} slotProps={{ secondary: { sx: { fontVariantNumeric: 'tabular-nums' } } }} />
+              </ListItem>
+            ))}
+          </List>
+        )}
+      </Stack>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, borderTop: 1, borderColor: 'divider' }}>
+        <Button size="large" variant="contained" onClick={onDone}>
+          Done
+        </Button>
+      </Stack>
+      {deleting && <DeleteGroupDialog group={deleting} editing={editing} onClose={() => setDeleting(null)} />}
+    </>
+  );
+}
+
+/**
+ * Delete a group, confirmed. The properties stay in the portfolio, and anyone granted the group keeps access to its
+ * properties, so the dialog says how many people and teams that is.
+ */
+function DeleteGroupDialog({ group, editing, onClose }: { group: ScopeGroup; editing: GroupEditing; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const titleId = useId();
+  const holders = holdersOf(editing.grants(group.id));
+  const remove = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await editing.onDelete(group.id);
+      onClose();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby={titleId}>
+      <DialogTitle id={titleId}>{`Delete ${group.name}?`}</DialogTitle>
+      <DialogContent>
+        <Stack sx={{ gap: 2 }}>
+          <DialogContentText>
+            {`Its ${countProperties(group.total ?? group.propertyIds.length)} stay in the portfolio.${holders.text ? ` ${holders.text} ${holders.one ? 'keeps' : 'keep'} access to them.` : ''}`}
+          </DialogContentText>
+          <WriteFailed failed={failed} message="The data service didn’t respond. Nothing was deleted." onRetry={remove} />
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy}>
+          Cancel
+        </Button>
+        <Button variant="contained" color="error" onClick={remove} loading={busy}>
+          Delete Group
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/**
+ * A group's form: its name, type and parent group, then the dialog's own table in select mode to tick its properties,
+ * with the search and the criteria to find them. Create Group or Save Changes validates first (a name, unique in the
+ * Company, a type, at least one property, a top-level parent); a failed save keeps everything and offers Try Again.
+ */
+function GroupForm({ group, groups, properties, editing, compact, onCancel, onSaved }: { group?: ScopeGroup; groups: ScopeGroup[]; properties: ScopeProperty[]; editing: GroupEditing; compact: boolean; onCancel: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(group?.name ?? '');
+  // A type, so a new group can be a Fund; and a parent, two levels at most, a sub-group within its parent.
+  const [label, setLabel] = useState(group?.label ?? 'Group');
+  const [parentId, setParentId] = useState(group?.parentId ?? '');
+  const hasChildren = Boolean(group && groups.some((g) => g.parentId === group.id));
+  const parents = groups.filter((g) => !g.parentId && g.id !== group?.id);
+  const parent = parentId ? groups.find((g) => g.id === parentId) : undefined;
+  // A sub-group picks from its parent's properties.
+  const choosable = parent ? properties.filter((p) => parent.propertyIds.includes(p.id)) : properties;
+  const assigned = group && editing.assigned ? editing.assigned(group.id) : [];
+  const [criteria, setCriteria] = useState<ScopeFilter>({ ...emptyFilter, selected: group ? properties.filter((p) => group.propertyIds.includes(p.id)).map((p) => p.id) : [] });
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<PropertiesView>('list');
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const draft: GroupDraft = { ...(group ? { id: group.id } : {}), name, label, ...(parentId ? { parentId } : {}), propertyIds: criteria.selected };
+  const errors = editing.validate(draft);
+  const shownErrors = tried ? errors : {};
+  const holders = holdersOf(group ? editing.grants(group.id) : { people: 0, teams: 0 });
+
+  const save = async () => {
+    setTried(true);
+    if (hasGroupErrors(errors)) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await editing.onSave(draft);
+      onSaved();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Stack sx={{ px: 3, pt: 1, gap: 2, minHeight: 0, flex: 1, overflowY: compact ? 'auto' : undefined }}>
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+          <TextField
+            label="Name"
+            required
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') save();
+            }}
+            error={Boolean(shownErrors.name)}
+            helperText={shownErrors.name}
+            slotProps={{ htmlInput: { maxLength: 80 } }}
+          />
+          {/* The group's type, one of the offered types or a new one typed in. */}
+          <Autocomplete
+            freeSolo
+            disableClearable
+            options={editing.types}
+            value={label}
+            onChange={(_, next) => setLabel(next ?? '')}
+            onInputChange={(_, next) => setLabel(next)}
+            renderInput={(params) => <TextField {...params} label="Group Type" required error={Boolean(shownErrors.label)} helperText={shownErrors.label} />}
+          />
+          {/* The group it sits under, a top-level group; none for the top level. */}
+          <Tooltip title={hasChildren ? 'A group with sub-groups stays at the top level' : ''}>
+            <TextField
+              select
+              label="Parent Group"
+              value={parentId}
+              disabled={hasChildren}
+              onChange={(event) => {
+                const next = event.target.value;
+                setParentId(next);
+                const within = next ? groups.find((g) => g.id === next)?.propertyIds : undefined;
+                if (within) setCriteria((current) => ({ ...current, selected: current.selected.filter((id) => within.includes(id)) }));
+              }}
+              error={Boolean(shownErrors.parentId)}
+              helperText={shownErrors.parentId}
+            >
+              <MenuItem value="">None</MenuItem>
+              {parents.map((g) => (
+                <MenuItem key={g.id} value={g.id}>
+                  {g.name}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Tooltip>
+        </Box>
+        {assigned.length > 0 && (
+          <Stack direction="row" component="section" aria-label="Standards" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <Typography variant="body2" color="textSecondary">
+              Standards
+            </Typography>
+            {assigned.map((item) => (
+              <Chip key={item} variant="outlined" label={item} />
+            ))}
+          </Stack>
+        )}
+        <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 2 }}>
+          <TextField
+            fullWidth
+            label="Search by name, address or city"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Icon name="search" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        </Stack>
+        <ScopeFilterView
+          properties={choosable}
+          value={criteria}
+          onChange={setCriteria}
+          compact={compact}
+          query={query}
+          selecting
+          countAction={
+            <ToggleButtonGroup exclusive value={view} onChange={(_, next: PropertiesView | null) => next && setView(next)} aria-label="Properties view">
+              <ToggleButton value="list" aria-label="List">
+                <Icon name="format_list_bulleted" />
+              </ToggleButton>
+              <ToggleButton value="cards" aria-label="Cards">
+                <Icon name="grid_view" />
+              </ToggleButton>
+            </ToggleButtonGroup>
+          }
+          view={view}
+        />
+      </Stack>
+      <Stack sx={{ px: 3, py: 2, gap: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <WriteFailed failed={failed} onRetry={save} />
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Stack sx={{ mr: 'auto', flexBasis: { xs: '100%', sm: 'auto' } }}>
+            <Typography variant="body2" color={shownErrors.properties ? 'error' : 'textSecondary'} role={shownErrors.properties ? 'alert' : 'status'} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+              {shownErrors.properties ?? `${new Intl.NumberFormat().format(criteria.selected.length)} chosen`}
+            </Typography>
+            {holders.text && (
+              <Typography variant="caption" color="textSecondary">
+                {`Access for ${holders.text} follows this group`}
+              </Typography>
+            )}
+          </Stack>
+          <Stack direction="row" sx={{ ml: 'auto', gap: 1 }}>
+            <Button onClick={onCancel} disabled={busy}>
+              Cancel
+            </Button>
+            <Button size="large" variant="contained" onClick={save} loading={busy}>
+              {group ? 'Save Changes' : 'Create Group'}
+            </Button>
+          </Stack>
+        </Stack>
+      </Stack>
+    </>
   );
 }

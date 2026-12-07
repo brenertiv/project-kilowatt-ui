@@ -42,7 +42,7 @@ export function TypePreview({ type, blank = false }: TypePreviewProps) {
   if (blank) {
     body = <path className="stroke" d={`M${W / 2 - 9} 58H${W / 2 + 9}M${W / 2} 49V67`} />;
   } else if (type === 'dashboard') {
-    body = columns.map((h, i) => <rect key={i} className="mark" x={inset + i * 12.5} y={86 - h} width={10} height={h} rx={1} />);
+    body = columns.map((h, i) => <rect key={i} className="mark" x={inset + i * 12.5} y={86 - h} width={10} height={h} />);
   } else if (type === 'report') {
     body = lines.map((w, i) => <rect key={i} className="mark" x={inset} y={46 + i * 9} width={w} height={3.5} rx={1} />);
   } else {

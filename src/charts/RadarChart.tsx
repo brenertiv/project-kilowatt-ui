@@ -36,6 +36,13 @@ export type RadarChartProps = {
 };
 
 const dash = [4, 4];
+/** A spoke label's widest, its least on a narrow chart, and its gap from the ring, in pixels (amCharts' units). */
+const labelWidth = 96;
+const minLabelWidth = 56;
+const labelGap = 10;
+/** Room left at each side past the labels, and the least ring radius, in pixels. */
+const edge = 4;
+const minRing = 48;
 
 /**
  * A radar chart of one measure across five to ten categories, in Kilowatt's chart theme (Rules →
@@ -59,7 +66,19 @@ export function RadarChart({ data, categoryField, series, unit, summary, max, he
       const spokes = am5radar.AxisRendererCircular.new(root, { minGridDistance: 20 });
       const xAxis = chart.xAxes.push(am5xy.CategoryAxis.new(root, { categoryField, maxDeviation: 0, renderer: spokes }));
       // Category names read level beside their spoke, rather than bent along the ring, and long ones (building addresses) wrap.
-      spokes.labels.template.setAll({ textType: 'adjusted', radius: 10, oversizedBehavior: 'wrap', maxWidth: 96, textAlign: 'center' });
+      spokes.labels.template.setAll({ textType: 'adjusted', radius: labelGap, oversizedBehavior: 'wrap', maxWidth: labelWidth, textAlign: 'center' });
+      // A narrow chart (a phone) can't hold a 78% ring and 96px labels at its sides, so they'd be cut off at the edges:
+      // there the labels narrow to a share of the width and the ring takes what's left between them. Wide charts keep 78%.
+      const fit = () => {
+        const width = root.width();
+        const narrowLabels = Math.max(minLabelWidth, Math.min(labelWidth, Math.round(width * 0.22)));
+        const ring = width / 2 - narrowLabels - labelGap - edge;
+        const wide = ring >= (Math.min(width, height) / 2) * 0.78;
+        spokes.labels.template.set('maxWidth', wide ? labelWidth : narrowLabels);
+        chart.set('radius', wide ? am5.percent(78) : Math.max(minRing, ring));
+      };
+      fit();
+      root.container.events.on('boundschanged', fit);
       // Values start at 0 at the center, so a distance reads as an amount.
       const yAxis = chart.yAxes.push(
         am5xy.ValueAxis.new(root, { min: 0, ...(max !== undefined ? { max, strictMinMax: true } : {}), renderer: am5radar.AxisRendererRadial.new(root, { minGridDistance: 28 }) }),
@@ -90,7 +109,7 @@ export function RadarChart({ data, categoryField, series, unit, summary, max, he
       if (lines.length > 1) chart.children.push(legend(root)).data.setAll(lines);
       for (const line of lines) line.data.setAll(data);
     },
-    [data, categoryField, series, unit, max],
+    [data, categoryField, series, unit, max, height],
   );
   const ref = useChart(build);
 

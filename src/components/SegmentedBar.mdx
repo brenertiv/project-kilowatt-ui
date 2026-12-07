@@ -48,6 +48,16 @@ The bar and its legend order the parts by color, lightest at the left to darkest
 
 - **A positive part and its negative.** Two parts of one quantity (leased and vacant, sold and unsold, metered and not metered): the positive takes brand blue (`slot: 0`) or aquaverde (`slot: 1`), and the other part takes `negative`, which draws it in `chart.seriesShade`, a shade darker than the card in light and lighter than it in dark, after the positive.
 
+<Canvas of={SegmentedBarStories.Unjudged} />
+
+- **A part that isn't judged.** A part the bar's question can't be asked of (properties with no rating beside the rated ones) takes `unjudged`: `hatched` draws it in thin `chart.neutral` lines on the card, as a chart draws an item that doesn't count, and `outlined` draws only its edge. It keeps its value and share in the legend.
+- **In order.** `inOrder` keeps the parts in the order of `segments`, in both schemes, where a list under the bar reads in that order (best to worst). Without it the bar orders the parts by color.
+- **Large.** `large` makes the bar 24px tall, with wider legend columns for longer names, for a bar that leads a page. Keep the 12px bar inside a card.
+- **Selectable legend.** `onSelect` turns each legend entry into a button that opens what the part counts, called with its label; an entry whose part counts nothing is disabled.
+- **Formatted values.** `formatValue` writes each value in the legend, such as dollars with their sign (`Intl.NumberFormat` with `style: 'currency'`). The default is a whole number.
+
+<Canvas of={SegmentedBarStories.Selectable} />
+
 ## States
 
 - A part with no value has no segment but stays in the legend, with 0 and 0%.
@@ -61,13 +71,15 @@ The bar and its legend order the parts by color, lightest at the left to darkest
 - Don't mix series slots and statuses in one bar; the colors would claim two kinds of meaning at once.
 - Do draw a positive and its negative (leased and vacant, with and without data) as one quantity: the positive in brand blue or aquaverde (slot 0 or 1), the other part `negative`, so only the positive reads as data and the negative as what's left over.
 - Don't give a positive and its negative two series colors or two intents, as if each were its own category or status; give each part its own intent only when they are separate statuses (Healthy, At risk, Failing).
-- Don't rely on the order of the parts to say something (a lifecycle, largest first); the bar orders them by color, so say it in the labels.
+- Don't rely on the order of the parts to say something (a lifecycle, largest first) unless the bar is `inOrder`; otherwise the bar orders them by color, so say it in the labels.
+- Do give a selectable legend's parts a page or a filtered list to open.
+- Don't make the segments themselves clickable; the legend's buttons are the way in, by pointer and by keyboard.
 
 ## MUI departures
 
-None of Kilowatt's departures change `Box` or `Typography`.
+- `focus-ring`: with `onSelect`, each legend entry is a `ButtonBase`, so keyboard focus is the theme's 2px ring in `palette.control.focus`.
 
-Theme-wide departures (the `chart-palette` roles, `chart.seriesShade` among them, and the intents it colors with from `intents-on-surfaces`; the theme radius on the bar's ends) apply too; see Foundations → MUI departures.
+The bar's ends are square, as every chart mark is (Rules → Charts). Theme-wide departures (the `chart-palette` roles, `chart.seriesShade` among them, and the intents it colors with from `intents-on-surfaces`) apply too; see Foundations → MUI departures.
 
 ## Accessibility
 
@@ -75,6 +87,8 @@ Theme-wide departures (the `chart-palette` roles, `chart.seriesShade` among them
 - The figure is named by `label`.
 - The legend names every part in text, so parts that share `chart.neutral`, and a negative part in its faint shade, are still told apart.
 - Values use tabular figures so the columns line up.
+- With `onSelect`, each entry is a `button` named by its name, value and share, so the way into a part is there by keyboard as well as pointer. An entry whose part counts nothing is disabled.
+- An `unjudged` part's hatching or outline is never the only sign: the legend names it.
 
 ## Related
 

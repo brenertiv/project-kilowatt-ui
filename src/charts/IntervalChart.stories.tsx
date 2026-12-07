@@ -105,3 +105,20 @@ export const Highlights: Story = {
     await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
   },
 };
+
+/** Six weeks of the same readings. */
+const sixWeeks = intervalDemand.slice(-42 * 96);
+
+/** A period of 90 days or less: the scrollbar previews it reading by reading, since by the month it would be one or two points. */
+export const ShortPeriod: Story = {
+  name: 'Short period',
+  parameters: { card: { title: 'Demand' } },
+  args: {
+    data: sixWeeks,
+    summary: `Six weeks of 15-minute demand readings, ending ${longDay.format(sixWeeks[sixWeeks.length - 1].date)}, with a weekday-and-weekend pattern.`,
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /Six weeks of 15-minute demand readings/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};

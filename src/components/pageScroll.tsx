@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 type PageScroll = {
   /** The element that scrolls the page, or `null` for the window. */
@@ -58,3 +58,60 @@ export function usePinned(sentinel: HTMLElement | null, overlap: HTMLElement | n
   }, [sentinel, overlap, root, edge]);
   return pinned;
 }
+
+// A property page's header shows the property's photo by its title until the header pins, and the scope button leaves
+// its photo out meanwhile. The two sit in different trees (the page, the app bar), so the header says so here: how many
+// headers show the photo now, and how many have pinned.
+const titlePhoto = { shown: 0, pinned: 0 };
+const titlePhotoListeners = new Set<() => void>();
+const subscribeTitlePhoto = (listener: () => void) => {
+  titlePhotoListeners.add(listener);
+  return () => void titlePhotoListeners.delete(listener);
+};
+const notifyTitlePhoto = () => titlePhotoListeners.forEach((listener) => listener());
+
+/**
+ * For `PageHeader` at a property: `shown` while the property's photo is by the page's title, so the scope button leaves
+ * it out; `pinned` once the header has pinned, so the button shows it.
+ *
+ * @summary Tells the scope button whether a property page's header shows the photo or has pinned.
+ * @import import { useShowTitlePhoto } from 'src/components/pageScroll';
+ */
+export function useShowTitlePhoto(shown: boolean, pinned: boolean) {
+  // Before paint, so a page that opens with the photo by its title never draws it in the scope button first.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    titlePhoto.shown += 1;
+    notifyTitlePhoto();
+    return () => {
+      titlePhoto.shown -= 1;
+      notifyTitlePhoto();
+    };
+  }, [shown]);
+  useLayoutEffect(() => {
+    if (!pinned) return;
+    titlePhoto.pinned += 1;
+    notifyTitlePhoto();
+    return () => {
+      titlePhoto.pinned -= 1;
+      notifyTitlePhoto();
+    };
+  }, [pinned]);
+}
+
+/**
+ * Whether a page's header shows the property's photo by its title now, so the scope button leaves its own out: pass it,
+ * or-ed with "at property scope and not `usePropertyHeaderPinned`", as `ScopePicker`'s `hidePropertyPhoto`.
+ *
+ * @summary Whether a page header shows the property's photo by its title.
+ * @import import { useTitlePhotoShown } from 'src/components/pageScroll';
+ */
+export const useTitlePhotoShown = () => useSyncExternalStore(subscribeTitlePhoto, () => titlePhoto.shown > 0, () => false);
+
+/**
+ * Whether a property page's header has pinned, so the scope button shows the property's photo.
+ *
+ * @summary Whether a property page's header has pinned.
+ * @import import { usePropertyHeaderPinned } from 'src/components/pageScroll';
+ */
+export const usePropertyHeaderPinned = () => useSyncExternalStore(subscribeTitlePhoto, () => titlePhoto.pinned > 0, () => false);

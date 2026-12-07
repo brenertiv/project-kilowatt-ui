@@ -26,7 +26,7 @@ const stateLabels: [MonthState, string][] = [
 ];
 
 export type MonthBarsProps = {
-  /** One state per month of the period, oldest first. Past 24 months the bars are too thin to read, and the count of complete months stands in. */
+  /** One state per month of the period, oldest first. Past 24 months the bars are too thin to read, and the count of complete months stands in, unless the strip is `long`. */
   months: MonthState[];
   /** One sentence with the numbers: the strip's tooltip and its accessible name, `Electricity, Jan–Dec 2025: 10 of 12 months complete; no data in March.` */
   summary: string;
@@ -42,6 +42,8 @@ export type MonthBarsProps = {
   overlay?: string;
   /** Whether the strip fills its row, the bars sharing the width, so strips in a card line up on one month axis. Default `false`: 4px bars, for a table cell. */
   stretch?: boolean;
+  /** Whether every month is drawn however many there are, for a stretched strip wide enough to hold them (a period of several years across a card). Default `false`: past 24 months the count stands in. */
+  long?: boolean;
   /** Whether the strip takes keyboard focus. Default `true`; `false` inside a clickable card, whose button can't hold a focusable element (its tooltip still shows on hover, and the card carries the summary). */
   focusable?: boolean;
 };
@@ -137,9 +139,10 @@ export function MonthBars({
   placeholder,
   overlay,
   stretch = false,
+  long = false,
   focusable = true,
 }: MonthBarsProps) {
-  const strip = months.length <= mostBars;
+  const strip = long || months.length <= mostBars;
   const complete = months.filter((state) => state === 'complete').length;
   return (
     <Tooltip title={summary}>
@@ -197,7 +200,7 @@ export function MonthBars({
                   flex: stretch ? 1 : undefined,
                   minWidth: stretch ? 2 : undefined,
                   height: '100%',
-                  borderRadius: 0.125,
+                  borderRadius: 0,
                   ...fill(t, overlay ? 'gap' : state),
                 })}
               >
@@ -275,7 +278,7 @@ export function MonthBarsLegend({ inline = false, states }: MonthBarsLegendProps
               position: 'relative',
               width: t.spacing(3.5),
               height: t.spacing(2),
-              borderRadius: 0.125,
+              borderRadius: 0,
               ...fill(t, state),
             })}
           >

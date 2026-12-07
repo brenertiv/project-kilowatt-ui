@@ -25,8 +25,8 @@ const meta = {
   parameters: { muiComponents: ['ButtonBase', 'IconButton', 'Tooltip', 'Typography'] },
   args: { note, onAsk: () => {}, onDismiss: () => {} },
   render: (args) => (
-    // The header's row: the button takes its height.
-    <Stack direction="row" sx={{ height: (theme) => theme.spacing(6.25), justifyContent: 'flex-end', alignItems: 'stretch' }}>
+    // The header's 56px row, with the button centred in it.
+    <Stack direction="row" sx={{ height: (theme) => theme.spacing(7), justifyContent: 'flex-end', alignItems: 'center' }}>
       <PageNoteButton {...args} />
     </Stack>
   ),
@@ -35,7 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Closed, it is the agent's mark alone. Hover, keyboard focus or a tap opens it over the row. */
+/** Closed, it is the agent's 26px mark alone, with no fill or edge. Hover, keyboard focus or a tap opens it over the row. */
 export const Closed: Story = {
   play: async ({ canvas, userEvent }) => {
     const button = canvas.getByRole('button', { name: 'Show Enertiv Agent' });
@@ -53,6 +53,20 @@ export const Ask: Story = {
     await userEvent.tab();
     await userEvent.click(await canvas.findByRole('button', { name: /^Ask Enertiv about this/ }));
     await expect(args.onAsk).toHaveBeenCalledWith(note);
+  },
+};
+
+const step = 'Add a contact to each of them in People, starting with the largest.';
+
+/** `step`: what to do first, under the note in `text.secondary`, on one line while the card widens and up to three once it has. Asking sends it with the note. */
+export const WithStep: Story = {
+  name: 'With a step',
+  args: { note: { ...note, step }, onAsk: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.tab();
+    await expect(await canvas.findByText(step)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: `Ask Enertiv about this Enertiv Agent note: ${note.note} ${step}` }));
+    await expect(args.onAsk).toHaveBeenCalledWith({ ...note, step });
   },
 };
 
@@ -87,10 +101,10 @@ export const InTheHeader: Story = {
           sections={sections}
           section="home"
           headerEnd={
-            <Stack direction="row" sx={{ gap: 1, minHeight: (theme) => theme.spacing(6.25), alignItems: 'stretch' }}>
+            <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
               {on && shown && <PageNoteButton key={shown.state} note={shown} onAsk={args.onAsk} onDismiss={() => setOn(false)} />}
               <Tooltip title="Ask Enertiv">
-                <IconButton aria-label="Ask Enertiv" sx={{ alignSelf: 'center' }}>
+                <IconButton aria-label="Ask Enertiv">
                   <Icon name="chat" />
                 </IconButton>
               </Tooltip>

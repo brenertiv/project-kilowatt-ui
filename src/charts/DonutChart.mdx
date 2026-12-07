@@ -56,6 +56,8 @@ Props, with their defaults:
 - **Amounts in the legend.** `legendValue="value"` gives each part's amount beside its name (“Office 6”) in place of its share, for a chart whose neighbors count.
 - **One color.** With `fill` (a palette key such as `'secondary.main'`), every slice takes that one color, stepping down in opacity from the largest, and the total takes it too: for a chart on a colored surface, where the series colors would clash. The legend's swatches repeat each slice's step.
 - **Inner radius.** `innerRadius` sets the hole, in percent of the ring's radius: the default 82 is a thin ring that leaves room for the total; lower it for a thicker ring where the slices need more weight.
+- **Legend beside the ring.** `legend="end"` sets the legend beside the ring, its entries one under another, and the ring as wide as it is tall: for a chart in a narrow column with room across. The default, `bottom`, sets it under the ring.
+- **Total as a control.** `total` draws the page's own node in the middle in place of the formatted sum, such as a figure that opens its explanation; the unit stays under it, and only the node takes the pointer.
 
 ## Do and don't
 
@@ -75,6 +77,8 @@ Props, with their defaults:
 - Do pass `fill` a palette key (`'secondary.main'`), so the chart follows the color scheme, and only on a colored surface.
 - Don't pass `fill` a CSS variable or a hex of your own; the canvas can't read a variable, a hex doesn't change with the scheme, and a color outside the palette is a parallel convention.
 - Don't lower `innerRadius` so far that the total no longer fits in the hole; keep the default unless the slices need more weight.
+- Do pass `total` a node that fits the hole and keeps the total's size (`h2`), such as a figure that opens its explanation.
+- Don't put more than the total in the middle (a chart, a list, a second figure); give it a place of its own beside the chart.
 
 ## MUI departures
 
@@ -89,6 +93,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and series take `chart.series` in order, used as they are.
 - `chart-type`: chart labels are in the theme's font at the `caption` size, in `text.secondary`; the donut draws none, since the total and the legend are HTML in the page's type.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `reduced-motion`: the chart animates only when the user hasn't asked for reduced motion.
 - `chart-card`: the chart sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).

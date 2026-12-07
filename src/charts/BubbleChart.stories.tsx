@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { BubbleChart } from 'src/charts/BubbleChart';
 import { opportunities } from 'src/fixtures/charts';
 import { inCard } from 'src/stories/decorators';
@@ -48,4 +48,15 @@ export const ByKind: Story = {
   name: 'Grouped by kind',
   parameters: { card: { title: 'Opportunities by Cost and Savings' } },
   args: { ...CostAndSavings.args, groupField: 'kind', groups: kinds },
+};
+
+/** A bubble that opens its item: `onSelect` is called with the bubble's row on a click, and the bubbles show a hand pointer. Pair it with a list or table that opens the same items. */
+export const OpenABubble: Story = {
+  name: 'Open a bubble',
+  parameters: { card: { title: 'Opportunities by Cost and Savings' } },
+  args: { ...CostAndSavings.args, onSelect: fn() },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /avoids the most emissions/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
 };

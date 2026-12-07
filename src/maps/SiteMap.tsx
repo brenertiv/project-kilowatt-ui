@@ -3,7 +3,7 @@ import { Map as MapLibreMap, setWorkerUrl, type LngLatBoundsLike } from 'maplibr
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapLibreOverlay } from '@deck.gl/maplibre';
-import { ScatterplotLayer } from '@deck.gl/layers';
+import { PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
@@ -13,7 +13,7 @@ import Typography from '@mui/material/Typography';
 import { visuallyHidden } from '@mui/utils';
 import { Icon } from '../icons';
 import { useResolvedScheme } from '../mui/useResolvedScheme';
-import { basemapStyle, mapColors } from './theme';
+import { basemapStyle, mapColors, type RGBAColor } from './theme';
 
 // MapLibre parses tiles in a worker, and a bundler has to be told where that file is (docs/host-setup.md).
 setWorkerUrl(workerUrl);
@@ -38,6 +38,10 @@ export type MapSite = {
   hollow?: boolean;
   /** A line under the site's name in its tooltip and the list: what its color stands for, or why it is hollow. Default: the reading, when there is one. */
   detail?: string;
+  /** The site's own color, in place of `slot` and `status`, for a continuous scale across sites (use per square foot): take it from `mapColors`' roles (`sequential`, a deviation's ends), never a color of your own, and name the scale in a legend. Default none. */
+  color?: RGBAColor;
+  /** The building's outline, as longitude and latitude pairs, drawn in the site's color with a light fill of it; the map fits it, and past zoom 15 the outline stands in for the dot. Default none. */
+  outline?: [number, number][];
 };
 
 export type SiteMapProps = {
@@ -59,6 +63,9 @@ export type SiteMapProps = {
 const fitPadding = 48;
 /** The closest the map zooms when it fits the sites, so one site doesn't open at street level. */
 const fitMaxZoom = 15;
+/** The closest the map zooms when it fits a site's outline, and the zoom past which an outline stands in for its dot. */
+const outlineMaxZoom = 18;
+const outlineZoom = 15;
 /**
  * A site's radius in pixels, and the extra distance the pointer picks it from, so every hit area is
  * 24px or more. Neutral sites are smaller, so a highlighted site stands out by size as well as color.
@@ -74,8 +81,8 @@ const clear: [number, number, number, number] = [0, 0, 0, 0];
 /** The box around every site, west-south to east-north. */
 function siteBounds(sites: MapSite[]): LngLatBoundsLike | undefined {
   if (!sites.length) return undefined;
-  const lngs = sites.map(({ longitude }) => longitude);
-  const lats = sites.map(({ latitude }) => latitude);
+  const lngs = sites.flatMap(({ longitude, outline }) => [longitude, ...(outline ?? []).map(([lng]) => lng)]);
+  const lats = sites.flatMap(({ latitude, outline }) => [latitude, ...(outline ?? []).map(([, lat]) => lat)]);
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
@@ -97,6 +104,9 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
   const [hover, setHover] = useState<{ site: MapSite; left: number; top: number } | null>(null);
   const scheme = useResolvedScheme();
   const bounds = useMemo(() => siteBounds(sites), [sites]);
+  // A map with an outline comes closer, to the building; past `outlineZoom` the outline stands in for its dot.
+  const maxZoom = sites.some(({ outline }) => outline) ? outlineMaxZoom : fitMaxZoom;
+  const [close, setClose] = useState(false);
   const format = useMemo(() => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }), []);
   const reading = (site: MapSite) =>
     site.value === undefined ? undefined : [format.format(site.value), unit].filter(Boolean).join(' ');
@@ -134,15 +144,25 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
   }, [map, scheme]);
 
   useEffect(() => {
-    if (map && bounds) map.fitBounds(bounds, { padding: fitPadding, maxZoom: fitMaxZoom, animate: false });
-  }, [map, bounds]);
+    if (!map) return;
+    const onZoom = () => setClose(map.getZoom() > outlineZoom);
+    map.on('zoom', onZoom);
+    onZoom();
+    return () => {
+      map.off('zoom', onZoom);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (map && bounds) map.fitBounds(bounds, { padding: fitPadding, maxZoom, animate: false });
+  }, [map, bounds, maxZoom]);
 
   useEffect(() => {
     if (!overlay || !scheme) return;
     const colors = mapColors(scheme);
-    // A site's color: neutral, its status intent, or its series slot.
-    const colorOf = ({ slot = 0, neutral, status }: MapSite) =>
-      neutral ? colors.neutral : status ? colors[status] : colors.series[slot % colors.series.length];
+    // A site's color: neutral, its own color on a scale, its status intent, or its series slot.
+    const colorOf = ({ slot = 0, neutral, status, color }: MapSite) =>
+      neutral ? colors.neutral : color ? color : status ? colors[status] : colors.series[slot % colors.series.length];
     // Sized: the square root of the value's share of the highest, so a dot's area follows its value.
     const top = sized
       ? Math.max(
@@ -156,15 +176,38 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
       if (site.value === undefined || top <= 0) return sizedRadius.min;
       return sizedRadius.min + (sizedRadius.max - sizedRadius.min) * Math.sqrt(site.value / top);
     };
+    // The pointer's place on the page, for the tooltip's anchor: deck.gl gives it within the map.
+    const onHover = ({ object, x, y }: { object?: MapSite; x: number; y: number }) => {
+      const box = container.current?.getBoundingClientRect();
+      setHover(object && box ? { site: object, left: box.left + x, top: box.top + y } : null);
+    };
+    const onClick = ({ object }: { object?: MapSite }) => {
+      if (object && onSelect) onSelect(object);
+    };
     overlay.setProps({
       // A dot that opens something shows the pointer.
       getCursor: ({ isDragging, isHovering }) =>
         isDragging ? 'grabbing' : isHovering && onSelect ? 'pointer' : 'grab',
       layers: [
+        new PolygonLayer<MapSite>({
+          id: 'outlines',
+          data: sites.filter(({ outline }) => outline),
+          getPolygon: ({ outline }) => outline ?? [],
+          // A light fill of the outline's own color, which the pointer picks it by; the basemap reads through it.
+          getFillColor: (site) => [colorOf(site)[0], colorOf(site)[1], colorOf(site)[2], 48],
+          getLineColor: colorOf,
+          lineWidthUnits: 'pixels',
+          getLineWidth: 3,
+          pickable: true,
+          onHover,
+          onClick,
+          updateTriggers: { getFillColor: scheme, getLineColor: scheme },
+        }),
         new ScatterplotLayer<MapSite>({
           id: 'sites',
           // Neutral sites first, so the sites that are the point draw on top; then the largest first, so a small dot isn't covered.
-          data: [...sites].sort(
+          // Up close, an outline stands in for its dot.
+          data: sites.filter(({ outline }) => !outline || !close).sort(
             (a, b) => Number(Boolean(b.neutral)) - Number(Boolean(a.neutral)) || radiusOf(b) - radiusOf(a),
           ),
           getPosition: ({ longitude, latitude }) => [longitude, latitude],
@@ -178,19 +221,13 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
           radiusUnits: 'pixels',
           getRadius: radiusOf,
           pickable: true,
-          // The pointer's place on the page, for the tooltip's anchor: deck.gl gives it within the map.
-          onHover: ({ object, x, y }) => {
-            const box = container.current?.getBoundingClientRect();
-            setHover(object && box ? { site: object, left: box.left + x, top: box.top + y } : null);
-          },
-          onClick: ({ object }) => {
-            if (object && onSelect) onSelect(object);
-          },
+          onHover,
+          onClick,
           updateTriggers: { getFillColor: scheme, getLineColor: scheme, getRadius: sized },
         }),
       ],
     });
-  }, [overlay, sites, scheme, onSelect, sized]);
+  }, [overlay, sites, scheme, onSelect, sized, close]);
 
   // The tooltip follows the hovered site: a point anchor at the pointer.
   const anchor = useMemo(
@@ -231,7 +268,7 @@ export function SiteMap({ sites, unit, summary, height = 320, onSelect, sized = 
           <IconButton
             aria-label="Show all sites"
             disabled={!map || !bounds}
-            onClick={() => bounds && map?.fitBounds(bounds, { padding: fitPadding, maxZoom: fitMaxZoom })}
+            onClick={() => bounds && map?.fitBounds(bounds, { padding: fitPadding, maxZoom })}
           >
             <Icon name="fit_screen" />
           </IconButton>

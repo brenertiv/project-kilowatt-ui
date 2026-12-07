@@ -10,6 +10,7 @@ import {
   bandFill,
   legend,
   referenceLines,
+  selectedOpacity,
   seriesColors,
   tooltipNumberFormat,
   type ChartInset,
@@ -61,6 +62,8 @@ export type TimeRange = {
   to: number;
   /** What the band marks, written inside it at the top: `Possible leak`. Say it in the chart's `summary` too. */
   label: string;
+  /** Marks the stretch the page shows (the months in view, of a longer series) as a tint of the first series' color with no edges, in place of a named span's hatching, so the two read apart where they overlap. Default `false`. */
+  selected?: boolean;
 };
 
 export type LineChartProps = {
@@ -74,7 +77,7 @@ export type LineChartProps = {
   rightUnit?: string;
   /** Targets and benchmarks on the value axis in `unit`, each a dashed line labeled with its name and value. Keep it stable, like `data`. Default none. */
   references?: ReferenceLine[];
-  /** Stretches of time to mark as bands behind the lines (Rules → Charts: a named span is `rangeBand`, behind the gridlines), each named inside at the top right. Keep it stable, like `data`. Default none. */
+  /** Stretches of time to mark as bands behind the lines (Rules → Charts: a named span is hatched, behind the gridlines; the stretch in view is a tint, `selected`), each named inside at the top right. Keep it stable, like `data`. Default none. */
   ranges?: TimeRange[];
   /** The trailing months still being billed, oldest first, each named by its UTC timestamp in `dateField`: fewer than nine in ten of the properties in scope have a bill for it (`isStillBilling` from `src/charts/stillBilling`). Every line that isn't `neutral` runs dashed in its own hue from the last month billed in full, a marker on such a month is hollow, and "Still being billed: 9 of 18 properties" is in its tooltip and in a line under the chart. For a monthly chart (`interval="month"`). Keep it stable, like `data`. Default none. */
   stillBilling?: StillBilling[];
@@ -98,6 +101,12 @@ export type LineChartProps = {
   onPeriodClick?: (row: Record<string, number>) => void;
   /** Called with the period's row under the pointer as it moves over the plot, and with none when it leaves, so a page can show that period's figures. Pointer only: the figures must read without it. Keep it stable (`useCallback`). Default none. */
   onHover?: (row: Record<string, number> | undefined) => void;
+  /** Draws the legend under the plot where there is more than one line. `false` where the page draws its own legend: no room is then left under the plot's axis, and amCharts' logo (without a license) moves to the top right. Default `true`. */
+  ownLegend?: boolean;
+  /** Called with the plot's left edge and its right edge's distance from the chart's right, in pixels, whenever they move, so a control under the chart (a range slider) can line up with the plot. Keep it stable (`useCallback`). Default none. */
+  onPlot?: (edges: { left: number; right: number }) => void;
+  /** Lets values fall below 0: the value axis fits them rather than starting at 0, for a running total that can turn negative (cumulative savings). Default `false`. */
+  signed?: boolean;
 };
 
 const dash = [4, 4];
@@ -148,11 +157,18 @@ export function LineChart({
   onMissingClick,
   onPeriodClick,
   onHover,
+  ownLegend = true,
+  onPlot,
+  signed = false,
 }: LineChartProps) {
   const build = useCallback(
     ({ root, colors }: ChartContext) => {
       root.utc = true;
-      const chart = root.container.children.push(am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0 }));
+      const chart = root.container.children.push(
+        am5xy.XYChart.new(root, { layout: root.verticalLayout, paddingLeft: 0, paddingRight: 0, ...(ownLegend ? {} : { paddingBottom: 0 }) }),
+      );
+      // A step at an end of the axis (0, or 100% of `max`) keeps its whole width: neither the plot nor the line clips it.
+      if (step) chart.plotsContainer.set('maskContent', false);
       const xAxis = chart.xAxes.push(
         am5xy.DateAxis.new(root, {
           // A quarter is three months to amCharts.
@@ -165,7 +181,7 @@ export function LineChart({
       xAxis.get('renderer').labels.template.set('minPosition', 0.02);
       // One value axis sits on the left; a second unit takes the right.
       const yAxis = chart.yAxes.push(
-        am5xy.ValueAxis.new(root, { min: 0, ...(max !== undefined ? { max, strictMinMax: true } : {}), renderer: am5xy.AxisRendererY.new(root, { opposite: false }) }),
+        am5xy.ValueAxis.new(root, { ...(signed ? {} : { min: 0 }), ...(max !== undefined ? { max, strictMinMax: true } : {}), renderer: am5xy.AxisRendererY.new(root, { opposite: false }) }),
       );
       axisUnit(root, chart, yAxis, unit);
       // The second unit's axis: labels on the right, placed on the left axis's gridlines so the plot keeps one grid.
@@ -183,10 +199,13 @@ export function LineChart({
       referenceLines(root, chart, yAxis, references, unit, colors);
 
       // Marked stretches of time: a band in action.hover behind the lines, its name inside it at the top in text.secondary.
-      for (const { from, to, label } of ranges) {
+      for (const { from, to, label, selected } of ranges) {
         const item = xAxis.makeDataItem({ value: from, endValue: to });
         xAxis.createAxisRange(item);
-        bandFill(item, colors);
+        if (selected) {
+          // The stretch the page shows: the first series' tint with no edges, so it reads apart from a hatched span it may lie over.
+          item.get('axisFill')?.setAll({ fill: colors.series[0], fillOpacity: selectedOpacity, strokeOpacity: 0, visible: true });
+        } else bandFill(item, colors);
         item.get('grid')?.set('forceHidden', true);
         item.get('tick')?.set('forceHidden', true);
         // The name sits at the top of the band, against its right edge, so a band that ends at the plot's edge keeps its
@@ -227,6 +246,8 @@ export function LineChart({
             tooltip: am5.Tooltip.new(root, { labelText: `${name}: {valueY.formatNumber('${tooltipNumberFormat}')} ${lineUnit}` }),
           }),
         );
+        // amCharts clips a series to its bounds as it makes it; a step's level at an end of the axis keeps its whole width.
+        if (step) line.set('maskContent', false);
         line.strokes.template.setAll({ strokeWidth: 2, ...(dashed ? { strokeDasharray: dash } : {}) });
 
         // Within a band, the line takes the band's intent: the color shows the status and the tooltip names it.
@@ -271,7 +292,8 @@ export function LineChart({
           return `${notes.length ? `${text} (${notes.join(', ')})` : text}${month ? `\n${stillBillingNote(month)}` : ''}`;
         });
 
-        if (markers) {
+        // A step's level is the period's value across it, so it takes no point markers.
+        if (markers && !step) {
           line.bullets.push((bulletRoot, _series, dataItem) => {
             const context = dataItem.dataContext as Record<string, number>;
             if (markers === 'last' && context[dateField] !== last) return undefined;
@@ -302,7 +324,14 @@ export function LineChart({
         cursor.events.on('cursorhidden', () => tell(undefined));
         chart.plotContainer.events.on('pointerout', () => tell(undefined));
       }
-      if (lines.length > 1) chart.children.push(legend(root)).data.setAll(lines);
+      if (ownLegend && lines.length > 1) chart.children.push(legend(root)).data.setAll(lines);
+      if (onPlot) {
+        const plot = chart.plotContainer;
+        plot.events.on('boundschanged', () => {
+          const left = plot.toGlobal({ x: 0, y: 0 }).x;
+          onPlot({ left: Math.round(left), right: Math.round(root.width() - left - plot.width()) });
+        });
+      }
       for (const line of lines) line.data.setAll(data);
       // A period with no value draws no point, so a click is the plot's: the row whose interval is under the pointer.
       if (onPeriodClick) periodClicks(chart, rowAt, onPeriodClick);
@@ -310,13 +339,14 @@ export function LineChart({
         missingPeriodClicks(chart, rowAt, series.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, step, max, onMissingClick, onPeriodClick, onHover],
+    [data, series, unit, rightUnit, references, ranges, stillBilling, dateField, interval, step, max, onMissingClick, onPeriodClick, onHover, ownLegend, onPlot, signed],
   );
-  const ref = useChart(build);
+  // Without its own legend, the chart's foot is the axis, so amCharts' logo (shown without a license) moves to the top right.
+  const ref = useChart(build, ownLegend ? 'bl' : 'tr');
   const caption = stillBillingCaption(stillBilling, (month) => monthName.format(Number(month)));
 
   return (
-    <Box component="figure" aria-label={summary} sx={{ m: 0, px: inset, pb: inset }}>
+    <Box component="figure" aria-label={summary} sx={{ m: 0, px: inset, pb: ownLegend ? inset : 0 }}>
       <Box ref={ref} sx={{ height }} />
       {caption && (
         <Typography component="figcaption" variant="caption" sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>

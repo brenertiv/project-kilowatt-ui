@@ -55,6 +55,12 @@ Each cell names its `row` and `column`. Every cell is one end color over the car
 - **Comparison.** `worse="none"`, for a change where neither side is worse (this month against the same month a year earlier, weather against last year): `chart.diverging`, brand blue below 0 and parchment above, two hues that show direction without reading as a health status.
 - **Sequential.** `scale="sequential"`: a magnitude, `chart.sequential[3]` at an opacity of each cell's place between the lowest and highest value, with the range at the legend's ends.
 
+<Canvas of={HeatmapStories.Dense} />
+
+- **Dense.** `dense` for many columns, such as a week of 15-minute readings: only the labels that fit are written, and the cells meet with no gap.
+- **Sparse.** `sparse` for a grid whose edges fall outside what it covers, such as a calendar of days by week: a row and column with no cell are left bare rather than hatched as no data.
+- **Opening a cell.** `onCellClick` is called with a cell that has a value when it's clicked, and those cells take a hand pointer. It's pointer only: offer the same way through as a control or a table row (a list of the days, a link to the readings).
+
 ## States
 
 - **No data.** The cell is hatched in `border.level3`, and its tooltip says "No data". It isn't filled, so it never reads as 0, which is the bare card.
@@ -69,6 +75,9 @@ Each cell names its `row` and `column`. Every cell is one end color over the car
 - Don't color the better side `success`: only the worse side signals, so the cells that need attention are the only ones in color.
 - Don't color a magnitude with a deviation's colors; use `scale="sequential"`.
 - Do give months before metering began `state: 'noData'`.
+- Don't hatch the days outside a calendar's month as no data; use `sparse`, so only real gaps are hatched.
+- Do pair `onCellClick` with a control or a row that opens the same thing.
+- Don't make a clicked cell the only way to reach what it opens: the canvas can't take keyboard focus.
 - Don't write 0 for a month with no data; 0 is a value, and it reads as "no change".
 - Do write `summary` with the pattern and the cells that stand out.
 
@@ -85,6 +94,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `reduced-motion`: the chart animates only when the user hasn't asked for reduced motion.
 - `chart-card`: the heatmap sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).
@@ -100,6 +110,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - The legend under the grid names its ends in text: what each side means, the cap or the range, and what the hatched no-data cell stands for. The gradient between them is decorative.
 - Only the worse side of a deviation is red, and the better side is the neutral; the two ends of a comparison are blue and parchment. Each pair stays apart under simulated color-vision deficiencies, and every cell's tooltip still gives its signed value.
 - For the full table of values, offer it beside the heatmap (a table view).
+- `onCellClick` is pointer only, since the canvas takes no keyboard focus: whatever a cell opens must also open from a control or a row a keyboard reaches.
 
 ## Related
 

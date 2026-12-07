@@ -22,20 +22,21 @@ export type ChartContext = { root: am5.Root; scheme: ColorScheme; colors: Return
  * @summary Run an amCharts 5 chart with Kilowatt's theme, rebuilt when the color scheme changes.
  * @import import { useChart } from 'src/charts/useChart';
  * @param build - Adds the chart to the root. Keep it stable (`useCallback`, or a function outside the component): the chart is rebuilt whenever it changes.
+ * @param logoPosition - The corner of amCharts' logo, which a chart without a license shows: move it where the chart's own legend or labels aren't. Default `bl`.
  * @returns A ref for the chart's `div`, which needs a height.
  */
-export function useChart(build: (context: ChartContext) => void) {
+export function useChart(build: (context: ChartContext) => void, logoPosition: 'bl' | 'br' | 'tl' | 'tr' = 'bl') {
   const ref = useRef<HTMLDivElement>(null);
   const scheme = useResolvedScheme();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   useLayoutEffect(() => {
     if (!ref.current || !scheme) return;
-    const root = am5.Root.new(ref.current);
+    const root = am5.Root.new(ref.current, { logoPosition });
     root.setThemes(chartThemes(root, scheme, reducedMotion));
     build({ root, scheme, colors: chartColors(scheme) });
     return () => root.dispose();
-  }, [build, scheme, reducedMotion]);
+  }, [build, scheme, reducedMotion, logoPosition]);
 
   return ref;
 }

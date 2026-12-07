@@ -88,6 +88,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the track's labels and the benchmark's tick take the palette's roles (`text.secondary`), and the bands and the marker take the intents.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `reduced-motion`: the chart animates only when the user hasn't asked for reduced motion.
 - `chart-card`: the chart sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).
@@ -95,7 +96,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 - `number-separators`: a tooltip's exact value takes the viewer's thousands and decimal separators, as the axis numbers do.
 - `chart-text-alternative`: the `figure` around the chart is named by `summary` (`aria-label`).
 - `compact-axis-numbers`: the numbers at the track's ends are compact in the viewer's locale.
-- `range-track`: one row: bands tinted with the intents and rounded at the track's ends, a tick at the benchmark named under it, a dot at the reading in its band's intent, and the reading as text above.
+- `range-track`: one row: bands tinted with the intents and square at the track's ends, a tick at the benchmark named under it, a dot at the reading in its band's intent, and the reading as text above.
 
 ## Accessibility
 

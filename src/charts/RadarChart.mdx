@@ -60,6 +60,10 @@ Props, with their defaults:
 - **Comparison.** A second series that is context (the previous period) is `neutral` and `dashed`: an outline with no fill, so the current period is the one colored shape. The legend below names both.
 - **Scores.** A measure with a fixed top takes `max`, so every spoke runs the full scale and the distance from the rim is the room to improve.
 
+## States
+
+- **Narrow.** On a narrow chart (a phone), a 78% ring with 96px labels at its sides would cut the labels off at the edges, so the labels narrow to 22% of the width (56 to 96px, wrapping) and the ring takes the room left between them. The chart refits as it resizes; a wide chart keeps the 78% ring.
+
 ## Do and don't
 
 - Do put the chart in an outlined `Card` (`variant="outlined"`) under a title-only `CardHeader` that says what's measured, straight in the `Card` with no `CardContent`: the chart pads itself through `inset`. The page sets the period.
@@ -83,6 +87,7 @@ How this chart differs from stock amCharts 5, from `src/charts/departures.ts`; F
 
 - `chart-colors`: the chart's chrome takes the palette's roles, and series take `chart.series` in order, used as they are.
 - `chart-type`: labels are in the theme's font at the `caption` size, in `text.secondary`.
+- `square-marks`: every bar, cell, block and slice has a hard corner (`chartRadius`, 0); point markers, legend dots and rings keep their shapes.
 - `chart-tooltips`: tooltips sit on the menu surface with `text.primary`, outlined and rounded like a menu.
 - `reduced-motion`: the chart animates only when the user hasn't asked for reduced motion.
 - `chart-card`: the chart sits straight in an outlined `Card` under a title-only `CardHeader` and pads itself 16px (`inset`).

@@ -3,12 +3,12 @@ import * as TruncatedTextStories from './TruncatedText.stories';
 
 <Meta
   of={TruncatedTextStories}
-  summary="Kilowatt's TruncatedText for text on one line, or a set number, that truncates with an ellipsis and shows the full text in a tooltip only when it's cut off: card titles, one-line labels and table cells."
+  summary="Kilowatt's TruncatedText for one line of text that truncates with an ellipsis and shows the full text in a tooltip only when it's cut off: card titles and one-line labels."
 />
 
 # TruncatedText
 
-`TruncatedText` keeps text on one line (or the number of `lines` it's given), cuts it off with an ellipsis when it doesn't fit, and shows the full text in MUI's `Tooltip` (`@mui/material`, Material UI v9) only while it's cut off. It's Kilowatt's own component, because MUI's `Typography` `noWrap` truncates but gives no way to see the rest (Rules → Content and layout). It renders a `Typography` with `variant="inherit"`, so it takes its parent's type.
+`TruncatedText` keeps text on one line, cuts it off with an ellipsis when it doesn't fit, and shows the full text in MUI's `Tooltip` (`@mui/material`, Material UI v9) only while it's cut off. It's Kilowatt's own component, because MUI's `Typography` `noWrap` truncates but gives no way to see the rest (Rules → Content and layout). It renders a `Typography` with `variant="inherit"`, so it takes its parent's type.
 
 <Canvas of={TruncatedTextStories.Truncated} />
 
@@ -16,7 +16,7 @@ import * as TruncatedTextStories from './TruncatedText.stories';
 
 - Use it for every `CardHeader` title, and for a subheader when a card has one. The theme already keeps them on one line (`card-header-layout`); `TruncatedText` adds the tooltip.
 - Use it for any other label that must stay on one line in a space it may not fit: a tab, a list row.
-- Use it with `lines={2}` for a table cell's text, which takes two lines at most.
+- For a table cell's text, use `CellText`, which cuts long text and fades it out rather than ending on an ellipsis (Rules → Content and layout, Truncation).
 - For body text, let it wrap; don't truncate sentences people need to read.
 - For a value people copy or compare (a meter ID, an address), give it room or show it in full elsewhere, not only in a tooltip.
 
@@ -31,12 +31,6 @@ import { TruncatedText } from 'src/components/TruncatedText';
 
 Pass the text as a string. `TruncatedText` measures itself as it resizes, so the tooltip and the tab stop appear only while the text is cut off.
 
-## Variants
-
-- **Lines** (`lines={2}`): the text wraps to that many lines before it's cut off. For a table cell, two lines at most.
-
-<Canvas of={TruncatedTextStories.TwoLines} />
-
 ## States
 
 - **Fits:** plain text, with no tooltip and no tab stop.
@@ -47,8 +41,8 @@ Pass the text as a string. `TruncatedText` measures itself as it resizes, so the
 - Do wrap card titles (and any subheader) in `TruncatedText`, so every card header can show its full text.
 - Don't set `noWrap` or `textOverflow` on text yourself; it truncates with no way to see the rest.
 - Do write titles short enough to fit a typical card, and let truncation handle the narrow cases.
-- Do let a table cell's text take two lines, with `lines={2}`.
-- Don't let a cell run to three lines, or clamp it yourself.
+- Do give a table cell's text `CellText`, which keeps it to one line.
+- Don't wrap or clamp a table cell's text to two lines; a cell holds one line (`table-cell-one-line`).
 - Don't put a `Tooltip` around `TruncatedText`; it brings its own, shown only when it's needed.
 
 ## MUI departures
@@ -66,6 +60,7 @@ Otherwise `TruncatedText` composes MUI's `Typography` and `Tooltip` as MUI docum
 ## Related
 
 - `Card` for the card headers it's mostly used in.
+- `CellText` for a table cell's text.
 - Rules → Content and layout, on giving truncated text a way to see the full value.
 
 <Stories includePrimary={false} />

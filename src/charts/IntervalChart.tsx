@@ -231,10 +231,12 @@ export function IntervalChart({
       // amCharts hides the XY scrollbar's thumb in code, where the theme can't reach; its look comes from `scrollbar-selection`.
       scrollbar.thumb.set('opacity', 1);
       scrollbar.thumb.states.create('hover', { opacity: 1 });
+      const spansMonths = data.length > 1 && data[data.length - 1][dateField] - data[0][dateField] > 90 * 86400000;
       const previewX = scrollbar.chart.xAxes.push(
         am5xy.DateAxis.new(root, {
           baseInterval,
-          groupData: true,
+          // A period of 90 days or less is too short to preview by the month, so it's previewed reading by reading.
+          groupData: spansMonths,
           groupIntervals: [{ timeUnit: 'month', count: 1 }],
           renderer: am5xy.AxisRendererX.new(root, {}),
         }),

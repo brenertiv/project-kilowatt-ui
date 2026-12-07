@@ -248,3 +248,29 @@ export const MissingPeriod: Story = {
     await expect(args.onMissingClick).not.toHaveBeenCalledWith(expect.objectContaining({ month: 'Mar' }));
   },
 };
+
+/** Synthetic demand readings of one week by 20 kW step: each row its step's range for the tooltip, and its lower end for the axis. */
+const demandSteps = [12, 31, 58, 74, 66, 41, 22, 9].map((readings, i) => ({ step: `s${i}`, range: `${i * 20}–${i * 20 + 20}`, from: String(i * 20), readings }));
+
+/**
+ * A histogram, whose categories are steps of a measure: `categoryUnit` names their unit at the axis's end and in the
+ * tooltip, and `categoryAxisField` puts a shorter label on the axis (each step's lower end) than the tooltip's range.
+ */
+export const Histogram: Story = {
+  parameters: { card: { title: 'Demand Readings' } },
+  args: {
+    unit: 'readings',
+    data: demandSteps,
+    categoryField: 'step',
+    categoryLabelField: 'range',
+    categoryAxisField: 'from',
+    categoryUnit: 'kW',
+    series: [{ field: 'readings', name: 'Readings' }],
+    integerValues: true,
+    summary: 'Most of the week’s 15-minute demand readings fall between 60 and 100 kW; 9 reach 140 to 160 kW.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /between 60 and 100 kW/ });
+    await waitFor(() => expect(hasColumns(figure)).toBe(true));
+  },
+};

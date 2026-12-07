@@ -26,6 +26,8 @@ export type ColumnChartProps = {
   categoryField: string;
   /** The field that holds the label to show on the axis and in the tooltip, where it differs from the key in `categoryField`: two buildings with one name stay two bars when `categoryField` holds their ids and this their names. Default: `categoryField`. */
   categoryLabelField?: string;
+  /** The field that holds a shorter label for the axis alone, where the tooltip's (`categoryLabelField`) is too long for columns close together. Default: `categoryLabelField`. */
+  categoryAxisField?: string;
   /** The series, in legend order. Up to six colored series, plus any `neutral` ones. Keep it stable, like `data`. */
   series: ColumnSeries[];
   /** The unit of the values, shown above the value axis and in the tooltip: `kWh`, `USD`. */
@@ -44,6 +46,8 @@ export type ColumnChartProps = {
   height?: number;
   /** The padding at the chart's sides and bottom, in theme spacing units (`ChartInset`): `2` (16px) to line up with `CardContent` and the card's title, `1` (8px) for a tighter fit, `0` to run edge to edge. Default `2`. */
   inset?: ChartInset;
+  /** The categories' own unit, where they are steps of a measure (a histogram's `kW`): at the category axis's end, under its labels, and after the category in the tooltip. A vertical chart's labels then keep 64px apart. Default none. */
+  categoryUnit?: string;
   /** Whole-number ticks on the value axis, for a count of records (work orders, alerts), where half of one means nothing. Default `false`. */
   integerValues?: boolean;
   /** Called with a category's row when one of its columns is clicked, so a page can narrow to the records behind it; the columns take a hand pointer. A grouped chart's row carries the summed `other` field. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
@@ -88,6 +92,7 @@ export function ColumnChart({
   data,
   categoryField,
   categoryLabelField = categoryField,
+  categoryAxisField = categoryLabelField,
   series,
   unit,
   summary,
@@ -98,6 +103,7 @@ export function ColumnChart({
   height = 240,
   inset = 2,
   integerValues = false,
+  categoryUnit,
   onCategoryClick,
   onMissingClick,
 }: ColumnChartProps) {
@@ -121,7 +127,7 @@ export function ColumnChart({
         categoryAxis.get('renderer').labels.template.setAll({ oversizedBehavior: 'truncate', maxWidth: Math.min(160, root.width() * 0.4), centerX: 0, paddingLeft: 0 });
       } else {
         categoryAxis = chart.xAxes.push(
-          am5xy.CategoryAxis.new(root, { categoryField, renderer: am5xy.AxisRendererX.new(root, { minGridDistance: 30, ...cells }) }),
+          am5xy.CategoryAxis.new(root, { categoryField, renderer: am5xy.AxisRendererX.new(root, { minGridDistance: categoryUnit ? 64 : 30, ...cells }) }),
         );
         // A chart's one value axis sits on the left.
         valueAxis = chart.yAxes.push(am5xy.ValueAxis.new(root, { min: 0, renderer: am5xy.AxisRendererY.new(root, { opposite: false }) }));
@@ -129,11 +135,13 @@ export function ColumnChart({
         // Long category names (building addresses) wrap under their column instead of running into the next one.
         categoryAxis.get('renderer').labels.template.setAll({ oversizedBehavior: 'wrap', maxWidth: 88, textAlign: 'center' });
       }
+      // The categories' unit sits at the category axis's end, under its labels, as the value axis's unit sits by its numbers.
+      if (categoryUnit) categoryAxis.children.push(am5.Label.new(root, { text: categoryUnit, x: am5.p100, centerX: am5.p100, paddingTop: 4, paddingRight: 0 }));
       // A count of records has no halves.
       if (integerValues) valueAxis.set('maxPrecision', 0);
       // The axis and the tooltip show the label, while the category stays keyed by `categoryField`.
       const labeled = categoryLabelField !== categoryField;
-      if (labeled) categoryAxis.get('renderer').labels.template.set('text', `{${categoryLabelField}}`);
+      if (categoryAxisField !== categoryField) categoryAxis.get('renderer').labels.template.set('text', `{${categoryAxisField}}`);
       const tooltipCategory = labeled ? categoryLabelField : horizontal ? 'categoryY' : 'categoryX';
       const { rows, sets: drawn } = grouped(data, series, otherLabel);
       const fills = seriesColors(drawn, colors);
@@ -157,7 +165,7 @@ export function ColumnChart({
           [horizontal ? 'height' : 'width']: am5.percent(stacked ? 70 : 90),
           strokeOpacity: 0,
           // Each column shows its full value on hover, since the axis rounds to compact numbers.
-          tooltipText: `{name}, {${tooltipCategory}}: {${horizontal ? 'valueX' : 'valueY'}.formatNumber('${tooltipNumberFormat}')} ${unit}`,
+          tooltipText: `{name}, {${tooltipCategory}}${categoryUnit ? ` ${categoryUnit}` : ''}: {${horizontal ? 'valueX' : 'valueY'}.formatNumber('${tooltipNumberFormat}')} ${unit}`,
         });
         if (onCategoryClick) {
           set.columns.template.set('cursorOverStyle', 'pointer');
@@ -201,7 +209,7 @@ export function ColumnChart({
         missingPeriodClicks(chart, rowAt, drawn.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, categoryField, categoryLabelField, series, unit, stacked, horizontal, stillBilling, otherLabel, integerValues, onCategoryClick, onMissingClick],
+    [data, categoryField, categoryLabelField, categoryAxisField, series, unit, stacked, horizontal, stillBilling, otherLabel, integerValues, categoryUnit, onCategoryClick, onMissingClick],
   );
   const ref = useChart(build);
   const caption = stillBillingCaption(stillBilling, String);

@@ -473,11 +473,24 @@ export const departures: Departure[] = [
     }),
   },
   {
+    id: 'table-cell-one-line',
+    area: 'Components',
+    components: ['Table'],
+    title: "A table's body cells hold one line",
+    why: "MUI's body cells wrap their text, so a narrow column stacks a value over two or three lines and rows grow uneven. Kilowatt keeps a body cell to one line (`white-space: nowrap`), so a column widens to show its data and the table scrolls sideways in its region when the columns don't fit. Text that can run long (past three or four words) goes in `CellText`, which cuts it past 28ch and fades it out, with the full text in a tooltip; a second value joins the first on the same line after `·`, in secondary text (Rules → Truncation).",
+    convention: {
+      muiDefault: 'Body cells wrap their text onto as many lines as the column width needs',
+      kilowatt: 'Body cells hold one line; long text is cut and faded by `CellText`, with the full text in a tooltip',
+      where: 'Every table body cell',
+    },
+    options: () => ({ components: { MuiTableCell: { styleOverrides: { body: { whiteSpace: 'nowrap' } } } } }),
+  },
+  {
     id: 'data-grid-surface',
     area: 'Components',
     components: ['DataGrid'],
     title: 'The Data Grid sits on the card surface, with no frame of its own',
-    why: "MUI X paints the Data Grid, its header and its pinned cells in `background.paper` and draws a border around it, which suits a grid sitting on the page. Kilowatt's grids sit straight in outlined cards, like its tables, on `background.level3`: the stock grid reads as a grey panel inside the card, with a second frame inside the card's. Kilowatt paints the grid, header and pinned cells `background.level3` and removes the grid's border and radius, so the card's frame is the only one (Rules → One border per edge). A grid on any other surface sets `--DataGrid-t-color-background-base` and its header and pinned variables to that surface.",
+    why: "MUI X paints the Data Grid, its header and its pinned cells in `background.paper` and draws a border around it, which suits a grid sitting on the page. Kilowatt's grids sit straight in outlined cards, like its tables, on `background.level3`: the stock grid reads as a grey panel inside the card, with a second frame inside the card's. Kilowatt paints the grid, header and pinned cells `background.level3` and removes the grid's border and radius, so the card's frame is the only one (Rules → One border per edge), and its cells take a table cell's 16px. A grid on any other surface sets `--DataGrid-t-color-background-base` and its header and pinned variables to that surface.",
     options: () => ({
       components: {
         MuiDataGrid: {
@@ -491,6 +504,8 @@ export const departures: Departure[] = [
               },
               border: 0,
               borderRadius: 0,
+              '& .MuiDataGrid-cell:not(.MuiDataGrid-cellCheckbox)': { paddingInline: 'calc(2 * var(--mui-spacing))' },
+              '& .MuiDataGrid-columnHeader:not(.MuiDataGrid-columnHeaderCheckbox)': { paddingInline: 'calc(2 * var(--mui-spacing))' },
             },
           },
         },
@@ -609,13 +624,13 @@ export const departures: Departure[] = [
     area: 'Components',
     components: ['Button', 'ButtonGroup', 'ToggleButton', 'TextField', 'Select', 'Autocomplete', 'OutlinedInput'],
     title: 'One outline color for every control',
-    why: "MUI outlines its controls in three different colors: inputs at 23% black (or white), outlined buttons in their intent color at half strength, toggle buttons in the divider color. Kilowatt gives them one outline per state from their own palette role, `palette.control`, kept apart from the surface border levels so either can change without moving the other. The outline is quiet at rest (slate 600 in light, navy 400 in dark; below 3:1, by design decision), a stronger one on hover (slate 800 in light, navy 200 in dark), the brand blue on keyboard focus (`focus-ring`) and navy 400 or slate 800 when pressed. Inputs show focus with a 2px outline in the same blue. Error and disabled keep MUI's. Outlined buttons in the other intents (secondary, error, warning, info, success) keep MUI's intent-colored outline on purpose: the color carries their meaning.",
+    why: "MUI outlines its controls in three different colors: inputs at 23% black (or white), outlined buttons in their intent color at half strength, toggle buttons in the divider color. Kilowatt gives them one outline per state from their own palette role, `palette.control`, kept apart from the surface border levels so either can change without moving the other. The outline is quiet at rest (slate 700 in light, navy 300 in dark; below 3:1, by design decision), a stronger one on hover (slate 800 in light, navy 200 in dark), the brand blue on keyboard focus (`focus-ring`) and navy 400 or slate 800 when pressed. Inputs show focus with a 2px outline in the same blue. Error and disabled keep MUI's. Outlined buttons in the other intents (secondary, error, warning, info, success) keep MUI's intent-colored outline on purpose: the color carries their meaning.",
     options: (scheme) => ({
       palette: {
         control:
           scheme === 'dark'
-            ? { border: navy[400], hover: navy[200], focus: brand[focusSteps.dark], pressed: slate[800] }
-            : { border: slate[600], hover: slate[800], focus: brand[focusSteps.light], pressed: navy[400] },
+            ? { border: navy[300], hover: navy[200], focus: brand[focusSteps.dark], pressed: slate[800] }
+            : { border: slate[700], hover: slate[800], focus: brand[focusSteps.light], pressed: navy[400] },
       },
       components: {
         MuiOutlinedInput: {
@@ -819,7 +834,8 @@ export const departures: Departure[] = [
                 paper: {
                   '*:where(.dark) &&&': {
                     backgroundColor: 'var(--mui-palette-background-level2)',
-                    border: '1px solid var(--mui-palette-divider)',
+                    // A drawer's edge is drawn by `drawer-edge`, on the one side that faces the page, in both schemes.
+                    ...(component !== 'MuiDrawer' && { border: '1px solid var(--mui-palette-divider)' }),
                   },
                 },
               },
@@ -828,6 +844,36 @@ export const departures: Departure[] = [
         ),
       },
     }),
+  },
+  {
+    id: 'drawer-edge',
+    components: ['Drawer'],
+    area: 'Components',
+    title: 'A drawer draws its edge with `divider`',
+    why: "MUI draws a border only on a docked drawer (`persistent` or `permanent`); a temporary drawer, the one that opens over the page, has a shadow alone, which in the light scheme barely parts a white drawer from the white page beneath it. Kilowatt draws `divider` on the side of every drawer that faces the page (the left of a right drawer, the top of a bottom sheet), in both schemes, so a drawer stands apart from what it opens over. The other three sides meet the viewport and stay bare. The light scheme keeps MUI's shadow with it, an exception to Rules → One border per edge (border plus shadow) made on purpose; in the dark scheme the drawer leaves `paper-surface-levels`' four-sided overlay border, which menus, popovers and dialogs keep.",
+    convention: {
+      muiDefault: 'A temporary drawer has a shadow and no border; a docked drawer has a border on its inner side',
+      kilowatt: 'Every drawer draws `divider` on the side facing the page, in both schemes; light keeps the shadow with it',
+      where: 'Every MUI Drawer, temporary or docked, and the bottom sheet',
+    },
+    options: () => {
+      const edge = '1px solid var(--mui-palette-divider)';
+      return {
+        components: {
+          MuiDrawer: {
+            // MUI puts the anchor's class on the root (docked or modal), not on the paper.
+            styleOverrides: {
+              paper: {
+                '.MuiDrawer-anchorLeft > &': { borderRight: edge },
+                '.MuiDrawer-anchorRight > &': { borderLeft: edge },
+                '.MuiDrawer-anchorTop > &': { borderBottom: edge },
+                '.MuiDrawer-anchorBottom > &': { borderTop: edge },
+              },
+            },
+          },
+        },
+      };
+    },
   },
   {
     id: 'soft-shadow',
