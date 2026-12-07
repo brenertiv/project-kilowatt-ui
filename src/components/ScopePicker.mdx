@@ -187,7 +187,7 @@ Theme-wide departures (the palette, the type scale, the corner radius) apply too
 - The dialog is named “Properties Scope”, focuses the search when it opens, closes on Escape and returns focus to the button (MUI's `Dialog`).
 - The count over the properties is a status region, so screen readers hear it as the search and the criteria change.
 - In the Group field's list, Right Arrow moves into a group's sub-groups and Left Arrow back.
-- A list row opens its property by click or Enter, and the one in scope is marked `aria-current` and with a check, so it doesn't depend on color. In select mode each row and card is a checkbox named by its property.
+- A list row opens its property by click or Enter, and the one in scope is marked `aria-current` and with a check, so it doesn't depend on color. In select mode each row's checkbox is its control, named by its property, and the row itself stays a plain row (a click on it ticks the checkbox for the pointer), so no control sits inside another; each card is a checkbox named by its property.
 - The filter's row is a region named “Property Filters”. Each chip's delete is named for what it removes (“Remove State: TX”).
 - A disabled group row shows why in its count (“0 properties”), so it doesn't rest on the dimmed text.
 - The S shortcut is ignored while focus is in a text field, a select or an editable region, while any dialog is open, or with a modifier held.

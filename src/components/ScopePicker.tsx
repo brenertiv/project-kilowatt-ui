@@ -1041,10 +1041,12 @@ function ScopeFilterView({ properties, value, onChange, compact, query, selectin
               const checked = picked.has(property.id);
               const labelId = `${captionId}-${property.id}`;
               const current = property.id === currentId;
-              // In select mode, MUI's selectable table rows (the whole row toggles its
-              // checkbox); otherwise the row opens its property as the scope, by click or Enter, the one in scope checked.
+              // In select mode the row's checkbox is the control: it takes the tab stop and is named by the property.
+              // A click anywhere on the row toggles it too, for the pointer, but the row stays a plain row (a row with a
+              // checkbox role around a checkbox nests one control in another). Otherwise the row opens its property as
+              // the scope, by click or Enter, the one in scope checked.
               const rowProps = selecting
-                ? { role: 'checkbox', 'aria-checked': checked, tabIndex: -1, selected: checked, onClick: () => toggle(property.id) }
+                ? { selected: checked, onClick: () => toggle(property.id) }
                 : {
                     tabIndex: 0,
                     selected: current,
@@ -1058,7 +1060,12 @@ function ScopeFilterView({ properties, value, onChange, compact, query, selectin
                 <TableRow key={property.id} hover {...rowProps} sx={{ cursor: 'pointer' }}>
                   {selecting && (
                     <TableCell padding="checkbox">
-                      <Checkbox checked={checked} slotProps={{ input: { 'aria-labelledby': labelId } }} />
+                      <Checkbox
+                        checked={checked}
+                        onChange={() => toggle(property.id)}
+                        onClick={(event) => event.stopPropagation()}
+                        slotProps={{ input: { 'aria-labelledby': labelId } }}
+                      />
                     </TableCell>
                   )}
                   <TableCell>

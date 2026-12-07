@@ -405,6 +405,23 @@ export const Filter: Story = {
   },
 };
 
+/** In select mode each row's checkbox is its control, named by the property; a click anywhere on the row ticks it too. */
+export const SelectProperties: Story = {
+  name: 'Select properties',
+  render: () => <FilterableScopePicker />,
+  play: async ({ canvas, userEvent }) => {
+    const dialog = await openScope(canvas, userEvent);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Select Properties' }));
+    const harbor = within(dialog).getByRole('checkbox', { name: 'Harbor Tower' });
+    await userEvent.click(within(dialog).getByText('Elm Plaza'));
+    await expect(within(dialog).getByRole('checkbox', { name: 'Elm Plaza' })).toBeChecked();
+    harbor.focus();
+    await userEvent.keyboard(' ');
+    await expect(harbor).toBeChecked();
+    await expect(within(dialog).getByRole('button', { name: 'View 2 Properties' })).toBeInTheDocument();
+  },
+};
+
 /** `filterBar` puts an active filter in a row under the header: the count, one chip per kind (never per value), each removed alone, and Clear all. */
 export const FilterRow: Story = {
   name: 'Filter row',
