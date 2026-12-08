@@ -67,8 +67,8 @@ export function chartColors(scheme: ColorScheme) {
     surface: color(card),
     /** Range bands (weekends, schedules): action.hover over the card. */
     band: color(palette.action.hover),
-    /** A named span's hatching (the time before a meter was connected; `bandFill`): `border.level2` in light, a step lighter than `hatch`, so it sits behind the data; `border.level3`, as `hatch`, in dark, where that step is lost on the card. */
-    bandHatch: color(scheme === 'dark' ? palette.border.level3 : palette.border.level2),
+    /** A named span's hatching (the time before a meter was connected; `bandFill`): `border.level1` in light, two steps lighter than `hatch`, so it sits behind the data; `text.disabled` in dark, where the border steps are lost on the card. */
+    bandHatch: color(scheme === 'dark' ? palette.text.disabled : palette.border.level1),
     /** Target and reference lines, drawn dashed. */
     reference: color(palette.text.secondary),
     /** The hatching of a mark with no value (a heatmap cell with no data): border.level3, the strongest surface border, so it shows in both schemes. */
@@ -150,6 +150,38 @@ export function bandFill(item: am5.DataItem<am5xy.IDateAxisDataItem>, colors: Re
 }
 
 /**
+ * A named span's name (`bandFill`), inside the band at the plot's top, against the band's right edge, in `reference`,
+ * on a plate of the card surface so the hatching doesn't run through it. Every named span is named this way. It is
+ * drawn in the plot, not as the axis's own range label, so it stays at the top however the plot settles, and it
+ * follows the band as the axis zooms: a band whose end is past the plot's right edge keeps its name inside the plot,
+ * one that ends before the plot's left edge has none, and a name wider than its band runs left over the plot.
+ *
+ * @param item - The range's data item, after `createAxisRange`.
+ * @param chart - The chart the band is drawn in.
+ * @param colors - The chart's colors, from `useChart`.
+ * @param text - The band's name.
+ */
+export function bandName(item: am5.DataItem<am5xy.IDateAxisDataItem>, chart: am5xy.XYChart, colors: ReturnType<typeof chartColors>, text: string) {
+  item.get('label')?.set('forceHidden', true);
+  const axis = item.component as am5xy.DateAxis<am5xy.AxisRenderer> | undefined;
+  const end = item.get('endValue');
+  if (!text || !axis || end === undefined) return;
+  // Inset from the band's top and right edges.
+  const name = chart.plotContainer.children.push(
+    am5.Label.new(chart.root, { text, fill: colors.reference, y: 4, dx: -4, centerX: am5.p100, paddingTop: 2, paddingRight: 4, paddingBottom: 2, paddingLeft: 4, populateText: false, background: am5.Rectangle.new(chart.root, { fill: colors.surface, fillOpacity: 1 }) }),
+  );
+  const place = () => {
+    const width = chart.plotContainer.width();
+    const at = axis.toGlobalPosition(axis.valueToPosition(end));
+    name.setAll({ x: Math.min(width, at * width), visible: at > 0 });
+  };
+  axis.on('start', place);
+  axis.on('end', place);
+  chart.plotContainer.events.on('boundschanged', place);
+  place();
+}
+
+/**
  * A chart's padding at its sides and bottom, in theme spacing units, when it sits straight in a `Card`:
  * `2` (16px) by default, in line with `CardContent` and the card's title; `1` (8px) for a tighter fit;
  * `0` to run edge to edge.
@@ -158,7 +190,7 @@ export type ChartInset = 0 | 1 | 2;
 
 /** How a series asks for its color: a fixed `slot` for a product meaning, `neutral` for what isn't the focus, `negative` for the other part of a positive-and-negative pair, or none of them for the next free slot. */
 export type SeriesColor = {
-  /** The `chart.series` slot, 0 to 5, for a product meaning (`meaningColor` from `src/charts/meanings`), so it's one color on every chart. Default: the next free slot. */
+  /** The `chart.series` slot for a product meaning (`meaningColor` from `src/charts/meanings`), so it's one color on every chart: 0 to 5, or a utility's own slot, 6 to 8 (`utilitySlots`). Default: the next free slot of the six. */
   slot?: number;
   /** Draws it in `chart.neutral`: context, such as a baseline or the previous period, rather than the point. Default `false`. */
   neutral?: boolean;
@@ -170,6 +202,11 @@ export type SeriesColor = {
   negative?: boolean;
 };
 
+/** The `chart.series` slots any chart hands out, 0 to 5 (Rules → Charts: six at most). */
+export const sharedSlots = 6;
+/** Every `chart.series` slot: the six, then the utility-only slots 6 to 8, which a series takes only by asking (`utilitySlots`). */
+export const totalSlots = 9;
+
 /**
  * The color for each series, in order (Rules → Charts): `negative` series take `chart.seriesShade`
  * and `neutral` series `chart.neutral`; a series with a `slot` takes that series color; the rest
@@ -177,21 +214,22 @@ export type SeriesColor = {
  * past six colored series, where the rules say to group or use a table instead.
  */
 export function seriesColors(series: SeriesColor[], colors: ReturnType<typeof chartColors>): am5.Color[] {
-  return seriesSlots(series, colors.series.length).map((slot) => (slot === 'negative' ? colors.negative : slot === 'neutral' ? colors.neutral : colors.series[slot]));
+  return seriesSlots(series).map((slot) => (slot === 'negative' ? colors.negative : slot === 'neutral' ? colors.neutral : colors.series[slot]));
 }
 
 /**
  * The `chart.series` slot each series takes, or `'neutral'` or `'negative'`, by the rules `seriesColors` follows: for
  * HTML beside a chart (a swatch) that repeats a series' color from the palette.
  */
-export function seriesSlots(series: SeriesColor[], count = 6): (number | 'neutral' | 'negative')[] {
+export function seriesSlots(series: SeriesColor[], count = sharedSlots): (number | 'neutral' | 'negative')[] {
   const taken = new Set(series.flatMap(({ slot, neutral, negative }) => (neutral || negative || slot === undefined ? [] : [slot])));
   const free = Array.from({ length: count }, (_, slot) => slot).filter((slot) => !taken.has(slot));
   const colored = series.filter(({ neutral, negative }) => !neutral && !negative).length;
   if (colored > count) {
     console.warn(`A chart has ${colored} colored series; past ${count}, group the smallest or show a table (Rules → Charts).`);
   }
-  return series.map(({ slot, neutral, negative }) => (negative ? 'negative' : neutral ? 'neutral' : (slot ?? free.shift() ?? 0) % count));
+  // A slot asked for is kept, a utility's own (6 to 8) among them; the rest take the six in turn.
+  return series.map(({ slot, neutral, negative }) => (negative ? 'negative' : neutral ? 'neutral' : slot !== undefined && slot < totalSlots ? slot : (free.shift() ?? 0) % count));
 }
 
 /** A legend below the plot that wraps into up to three columns, so six series don't squeeze the plot. */

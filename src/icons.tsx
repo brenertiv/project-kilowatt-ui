@@ -126,6 +126,7 @@ export const iconNames = [
   'restart_alt',
   'right_panel_close',
   'right_panel_open',
+  'rocket_launch',
   'save',
   'savings',
   'schedule',

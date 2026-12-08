@@ -8,6 +8,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableRow from '@mui/material/TableRow';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
+import { EnertivAvatar } from 'src/components/EnertivAvatar';
 import { PersonAvatar } from 'src/components/PersonAvatar';
 import { members } from 'src/fixtures/people';
 import highpoint1 from 'src/fixtures/images/highpoint-1.jpg';
@@ -71,5 +72,54 @@ export const Person: Story = {
   ),
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('rowheader', { name: members[0].name })).toBeVisible();
+  },
+};
+
+/** A synthetic task list, assigned to people and to Enertiv Team. */
+const assignees = [
+  { task: 'Upload the March bill', assignee: 'Enertiv Team' },
+  { task: 'Confirm the floor area', assignee: members[0].name },
+];
+
+/** The assignee column of a task list: Enertiv Team takes `EnertivAvatar`, people take `PersonAvatar`. */
+const AssigneeTable = () => (
+  <Card variant="outlined" sx={{ maxWidth: 400 }}>
+    <TableContainer>
+      <Table aria-label="Tasks">
+        <TableBody>
+          {assignees.map(({ task, assignee }) => (
+            <TableRow key={task}>
+              <TableCell component="th" scope="row">
+                {task}
+              </TableCell>
+              <TableCell>
+                <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+                  {assignee === 'Enertiv Team' ? <EnertivAvatar /> : <PersonAvatar name={assignee} />}
+                  {assignee}
+                </Stack>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  </Card>
+);
+
+/** Enertiv Team where a person would be: `EnertivAvatar`, Enertiv's mark in black on light, beside the team's name. */
+export const EnertivTeam: Story = {
+  render: () => <AssigneeTable />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('cell', { name: 'Enertiv Team' })).toBeVisible();
+  },
+};
+
+/** In dark, `EnertivAvatar` draws Enertiv's mark in white, so it holds its contrast on the dark surfaces. */
+export const EnertivTeamDark: Story = {
+  name: 'Enertiv Team, dark',
+  globals: { scheme: 'dark' },
+  render: () => <AssigneeTable />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('cell', { name: 'Enertiv Team' })).toBeVisible();
   },
 };

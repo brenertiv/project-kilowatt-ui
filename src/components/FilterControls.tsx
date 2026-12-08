@@ -4,7 +4,6 @@ import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormGroup from '@mui/material/FormGroup';
 import InputAdornment from '@mui/material/InputAdornment';
-import Link from '@mui/material/Link';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
@@ -45,7 +44,7 @@ export type ChecklistFilterProps<T extends string> = {
 
 /**
  * Pick several, the default control: a checklist, with a search over it past eight options. Nothing ticked is every
- * option, said over the list; Clear sets it back. An option with no rows is disabled, not hidden.
+ * option, said over the list; the popover's Clear (`FilterBar`) sets it back. An option with no rows is disabled, not hidden.
  *
  * @summary A filter's checklist, with a count per option.
  * @import import { ChecklistFilter } from 'src/components/FilterControls';
@@ -66,16 +65,10 @@ export function ChecklistFilter<T extends string>({ label, options, value, onCha
           slotProps={{ htmlInput: { 'aria-label': `Search ${label}` }, input: { startAdornment: <InputAdornment position="start"><Icon name="search" /></InputAdornment> } }}
         />
       )}
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <Typography variant="body2" color="textSecondary">
-          {value.length ? `${whole.format(value.length)} of ${whole.format(options.length)} chosen` : allLabel}
-        </Typography>
-        {value.length > 0 && (
-          <Link component="button" type="button" variant="body2" onClick={() => onChange([])}>
-            Clear
-          </Link>
-        )}
-      </Stack>
+      {/* The popover's footer holds the one Clear, so the list doesn't say it twice. */}
+      <Typography variant="body2" color="textSecondary">
+        {value.length ? `${whole.format(value.length)} of ${whole.format(options.length)} chosen` : allLabel}
+      </Typography>
       <Box role="group" aria-label={label} sx={{ maxHeight: (t) => t.spacing(36), overflowY: 'auto', mx: -1 }}>
         {!query &&
           groups.map((group, index) => {

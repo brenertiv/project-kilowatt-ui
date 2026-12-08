@@ -75,3 +75,27 @@ export function hoverPlot(figure: HTMLElement, across: number, down = 0.5) {
   if (!plot || !cursor || !plot.width()) throw new Error('The chart has no plot or cursor yet.');
   cursor.handleMove(plot.toGlobal({ x: plot.width() * across, y: plot.height() * down }));
 }
+
+/**
+ * Zooms the chart's first horizontal axis to a part of its range, as a scrollbar or a page's own zoom would.
+ *
+ * @param figure - The chart's `figure`.
+ * @param start - Where the view starts, from 0 (the axis's start) to 1.
+ * @param end - Where the view ends, from 0 to 1 (the axis's end).
+ */
+export function zoomPlot(figure: HTMLElement, start: number, end: number) {
+  const axis = xyChartIn(figure)?.xAxes.getIndex(0);
+  if (!axis) throw new Error('The chart has no horizontal axis yet.');
+  axis.zoom(start, end, 0);
+}
+
+/**
+ * The text of the labels drawn in the chart's plot that are showing (a named span's name, from `bandName`).
+ *
+ * @param figure - The chart's `figure`.
+ */
+export function plotLabels(figure: HTMLElement): string[] {
+  const plot = xyChartIn(figure)?.plotContainer;
+  if (!plot) return [];
+  return plot.children.values.filter((child): child is am5.Label => child instanceof am5.Label && child.get('visible') !== false).map((label) => label.get('text') ?? '');
+}

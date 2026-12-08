@@ -274,3 +274,30 @@ export const Histogram: Story = {
     await waitFor(() => expect(hasColumns(figure)).toBe(true));
   },
 };
+
+/** Synthetic share of scheduled meter reads done, by month, in percent. */
+const readsDone = [
+  { month: 'May', done: 62 },
+  { month: 'Jun', done: 71 },
+  { month: 'Jul', done: 78 },
+  { month: 'Aug', done: 74 },
+  { month: 'Sep', done: 86 },
+  { month: 'Oct', done: 91 },
+];
+
+/** A share of a whole, which runs from 0 to 100 %: `max` fixes the top of the value axis at 100, so a month's column reads against the whole rather than against the best month. */
+export const Share: Story = {
+  parameters: { card: { title: '% Done by Period' } },
+  args: {
+    unit: '%',
+    data: readsDone,
+    categoryField: 'month',
+    series: [{ field: 'done', name: 'Done' }],
+    max: 100,
+    summary: 'Share of scheduled meter reads done by month, May to October: from 62% in May to 91% in October.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /from 62% in May to 91% in October/ });
+    await waitFor(() => expect(hasColumns(figure)).toBe(true));
+  },
+};

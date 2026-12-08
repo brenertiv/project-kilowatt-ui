@@ -37,7 +37,7 @@ const meta = {
   subcomponents: { SegmentFilter, RadioListFilter, TogglesFilter },
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Checkbox', 'TextField', 'Link', 'ToggleButton', 'ToggleButtonGroup', 'Radio', 'Select', 'FormControlLabel'] },
+  parameters: { muiComponents: ['Checkbox', 'TextField', 'ToggleButton', 'ToggleButtonGroup', 'Radio', 'Select', 'FormControlLabel'] },
   args: { label: 'Property Types', options: types, value: [], onChange: () => {}, allLabel: 'All Property Types' },
   decorators: [
     (Story) => (
@@ -60,7 +60,9 @@ export const ChecklistStory: Story = {
     await expect(canvas.getByRole('checkbox', { name: /Hotel/ })).toBeDisabled();
     await userEvent.click(canvas.getByRole('checkbox', { name: /Office/ }));
     await expect(canvas.getByText('1 of 4 chosen')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    // The list has no Clear of its own: the popover's footer holds the one Clear (FilterBar).
+    await expect(canvas.queryByRole('button', { name: 'Clear' })).toBeNull();
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Office/ }));
     await expect(canvas.getByText('All Property Types')).toBeVisible();
   },
 };

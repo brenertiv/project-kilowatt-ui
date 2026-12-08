@@ -451,7 +451,7 @@ function LockedSegment({ type, name, reason, menu }: { type: string; name: strin
 
 /**
  * The scope control for AppShell's `headerStart`. One button: it
- * names the group in scope (or All properties) and opens the Properties Scope dialog; at property scope it names the
+ * names the group in scope (or All Properties) and opens the Properties Scope dialog; at property scope it names the
  * property with its photo and address, after a back button to the portfolio the property was chosen through. A
  * single-property account shows the property and opens nothing, and `locked` fixes the scope for an item that keeps its
  * own: one crumb with a lock, which is a menu button for the item's owner when `locked.menu` lists actions. In a form,
@@ -507,7 +507,7 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
   if (locked) {
     const name =
       value.level === 'portfolio'
-        ? 'All properties'
+        ? 'All Properties'
         : ((value.level === 'group' ? groupById.get(value.id) : propertyById.get(value.id))?.name ?? '');
     return <LockedSegment type={locked.type} name={name} reason={locked.reason} menu={locked.menu} />;
   }
@@ -546,7 +546,7 @@ export function ScopePicker({ groups, properties, value, onChange, recent = [], 
   // A group reads Group under its name, as a property reads its address.
   const here = property
     ? { type: 'Property', name: property.name, icon: levelIcon.property, surface: 'background.level3', lead: <PropertyAvatar property={property} header />, parent: group?.name, detail: [property.address, property.city].filter(Boolean).join(', ') || undefined }
-    : { type: 'Portfolio', name: group ? group.name : 'All properties', icon: portfolioIcon, lead: <LevelBadge name={portfolioIcon} />, surface: undefined, parent: undefined, detail: group ? 'Group' : undefined };
+    : { type: 'Portfolio', name: group ? group.name : 'All Properties', icon: portfolioIcon, lead: <LevelBadge name={portfolioIcon} />, surface: undefined, parent: undefined, detail: group ? 'Group' : undefined };
 
   const dialog = (
     <ScopeDialog
@@ -945,7 +945,7 @@ function ScopeFilterView({ properties, value, onChange, compact, query, selectin
           value={locationValue}
           onChange={(_, next) => onChange({ ...value, states: next.filter((l) => l.kind === 'State').map((l) => l.value), cities: next.filter((l) => l.kind === 'City').map((l) => l.value) })}
           noOptionsText="No state or city matches. Check the spelling."
-          renderInput={(params) => <TextField {...params} label="Location" />}
+          renderInput={(params) => <TextField {...params} label="State or City" />}
           sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}
         />
         <TextField
@@ -1193,10 +1193,10 @@ function PropertyCards({ rows, labelledBy, compact, selecting, picked, currentId
 
 /**
  * The Group field, before the search, and the portfolio the scope is
- * in. A select whose list is: All properties, then the Company's
+ * in. A select whose list is: All Properties, then the Company's
  * top-level groups, each with its icon and count. A group with sub-groups ends in a chevron; hovering or focusing it
  * opens a second column of its sub-groups (two levels at most; Right Arrow moves into it, Left Arrow back). Choosing sets
- * the scope to that group or sub-group, or All properties. A group with no properties is listed, disabled. On phones,
+ * the scope to that group or sub-group, or All Properties. A group with no properties is listed, disabled. On phones,
  * with no hover and no room for two columns, one column lists each group's sub-groups indented under it.
  */
 function GroupField({ groups, selectedId, onChoose, compact }: { groups: ScopeGroup[]; selectedId: string | null; onChoose: (group?: ScopeGroup) => void; compact: boolean }) {
@@ -1228,7 +1228,7 @@ function GroupField({ groups, selectedId, onChoose, compact }: { groups: ScopeGr
         <ListItemIcon sx={{ minWidth: 36 }}>
           <Icon name={icon} />
         </ListItemIcon>
-        <ListItemText primary={group ? group.name : 'All properties'} secondary={group ? countGroup(group) : undefined} />
+        <ListItemText primary={group ? group.name : 'All Properties'} secondary={group ? countGroup(group) : undefined} />
         {(group ? selectedId === group.id : !selectedId) && <Icon name="check" />}
       </>
     );
@@ -1293,12 +1293,12 @@ function GroupField({ groups, selectedId, onChoose, compact }: { groups: ScopeGr
               setParentId(!compact && selected?.parentId && known.has(selected.parentId) ? selected.parentId : null);
               setOpen(true);
             },
-            renderValue: () => selected?.name ?? 'All properties',
+            renderValue: () => selected?.name ?? 'All Properties',
           },
         }}
         sx={{ width: { xs: '100%', sm: 280 }, flexShrink: 0 }}
       >
-        <MenuItem value="all">All properties</MenuItem>
+        <MenuItem value="all">All Properties</MenuItem>
         {groups.map((group) => (
           <MenuItem key={group.id} value={group.id}>
             {group.name}

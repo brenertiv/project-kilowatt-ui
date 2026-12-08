@@ -465,6 +465,19 @@ export const chartDepartures: ChartDeparture[] = [
     check: /referenceLines\(/,
   },
   {
+    id: 'named-spans',
+    kind: 'convention',
+    title: 'Named spans hatched and named at their top',
+    why: "amCharts fills an axis range with a tint and names it among the axis labels, where a zoomed axis can push the name out of view or onto the value axis. A named span (Before Enertiv, a finding's window) is context, not data, so Kilowatt hatches it lightly behind the gridlines (`bandHatch`: `border.level1` in light, `text.disabled` in dark, where the border steps are lost on the card) and always names it inside the plot at the band's top, against its right edge, on a plate of the card surface, in `text.secondary`. The name follows the band as the axis zooms: it stays inside the plot while any of the band is in view, and a name wider than its band runs left over the plot.",
+    charts: ['LineChart'],
+    convention: {
+      amchartsDefault: "An axis range: a tinted fill, its label among the axis labels",
+      kilowatt: '`ranges`, drawn by `bandFill` and `bandName` from `src/charts/theme`: diagonal lines in `bandHatch` with no tint, the name a label in the plot at the band\'s top right on the card surface, placed again as the axis zooms',
+      where: 'Every named stretch of time on a date axis',
+    },
+    check: /bandName\(/,
+  },
+  {
     id: 'projected-segments',
     kind: 'convention',
     title: 'Projections continue their line, dashed',

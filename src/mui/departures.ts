@@ -138,6 +138,13 @@ export const secondarySteps: Record<ColorScheme, { main: keyof typeof brand; lig
  * means the same step of aquaverde and parchment never sit together, and lightness does much of the
  * work. `neutral` is a mid step of the neutral ramp not in the series (aquaverde in light,
  * parchment in dark), at 3:1 and apart from the six.
+ * Three more slots follow the six, for utility types alone (`utilitySlots` in src/charts/meanings),
+ * and no series takes them unasked (`seriesSlots` hands out only the six): 6 is electricity, brand a
+ * step darker than slot 0 (700 light, 500 dark); 7 natural gas, a lighter blue (brand 400 light, 200
+ * dark); 8 water, a lighter aquaverde (400 light, 300 dark). They are a utility chart's own colors, so
+ * electricity, gas and water read alike on every chart. Light gas (about 2.3:1 on the card) and light
+ * water (about 3:1) fall short of the six's contrast, and dark water of their separation from the
+ * neutral, so a utility chart names each utility in its legend and tooltip (departures.test.ts).
  * `sequential` is the brand ramp, from the step nearest the surface to the one furthest from it,
  * so it runs light to dark in light and dark to light in dark.
  * `seriesShade` is the negative part of a positive-and-negative pair (vacant beside leased, unsold
@@ -170,6 +177,11 @@ export const chartSteps: Record<
       { ramp: 'brand', step: '800' },
       { ramp: 'aquaverde', step: '950' },
       { ramp: 'violet', step: '500' },
+      // Utility-only slots, which no series takes unasked (`utilitySlots` in src/charts/meanings): 6 electricity, slot 0's
+      // color a step darker; 7 natural gas, a lighter blue; 8 water, a lighter aquaverde.
+      { ramp: 'brand', step: '700' },
+      { ramp: 'brand', step: '400' },
+      { ramp: 'aquaverde', step: '400' },
     ],
     seriesShade: { ramp: 'slate', step: 800 },
     neutral: { ramp: 'blueGrey', step: '600' },
@@ -184,6 +196,10 @@ export const chartSteps: Record<
       { ramp: 'brand', step: '100' },
       { ramp: 'aquaverde', step: '400' },
       { ramp: 'violet', step: '300' },
+      // Utility-only slots: 6 electricity, 7 natural gas, 8 water.
+      { ramp: 'brand', step: '500' },
+      { ramp: 'brand', step: '200' },
+      { ramp: 'aquaverde', step: '300' },
     ],
     seriesShade: { ramp: 'navy', step: 200 },
     neutral: { ramp: 'blueGrey', step: '300' },
@@ -787,7 +803,7 @@ export const departures: Departure[] = [
     id: 'chart-palette',
     area: 'Palette',
     title: 'Chart colors',
-    why: "MUI's palette has no colors for data. Charts get three roles. `chart.series` is six colors in a fixed order for telling categories apart: slots 0 to 2 are the go-to ramps, brand, aquaverde and parchment, one step each, so every chart opens with the same colors in the same order; slots 3 and 4 are second steps of brand and aquaverde and slot 5 is violet, the reach for the rare six-series chart, where violet gives the separation the dark steps that pass on white can't. Navy left the series: it's the dark scheme's surface ramp and has no step at 3:1 there. `chart.neutral`, for what isn't the focus, is a gray lighter than secondary text (MUI's blue grey, 600 in light and 300 in dark, the ramp the tertiary text already reads from; light stops at 600, the lightest step that holds white text at 4.5:1 in a full-strength heatmap cell), so a baseline recedes behind every series and shares no ramp with a slot; it's held to a smaller separation from the series than they keep from each other, since it's context and usually dashed (Rules → Charts → Contrast). `chart.sequential`, the brand ramp, is for magnitude. Each series color reaches 3:1 on every surface and stays apart from the others under simulated color-vision deficiencies. Red, yellow and green are signals: status reuses the intents, a deviation's worse side takes `error` and its better side `chart.neutral`, and no series slot is red, yellow or green. Product meanings (a utility type) map to a series slot in product code, not to a palette color. Two more roles serve particular marks. `chart.seriesShade` is the negative part of a positive-and-negative pair (vacant beside leased, unsold beside sold, not metered beside metered), whose positive part takes brand blue or aquaverde (slot 0 or 1): a shade of the surface the chart sits on, darker than the card in light (slate 800) and lighter than it in dark (navy 200), the steps `border.level3` takes, so the negative reads as what's left over and only the positive reads as data. It's a chart role of its own, so a chart never fills a mark with a border role. And `chart.diverging`, for a comparison where neither side is worse (this month against a year earlier): one end color a side, `below` on brand (800 in light, 200 in dark) and `above` on parchment (800 in light, 200 in dark), two ramps with nothing in common, with `contrastText` (slate 50 in light, navy 950 in dark) for text where `text.primary` no longer passes over the end color.",
+    why: "MUI's palette has no colors for data. Charts get three roles. `chart.series` is six colors in a fixed order for telling categories apart: slots 0 to 2 are the go-to ramps, brand, aquaverde and parchment, one step each, so every chart opens with the same colors in the same order; slots 3 and 4 are second steps of brand and aquaverde and slot 5 is violet, the reach for the rare six-series chart, where violet gives the separation the dark steps that pass on white can't. Navy left the series: it's the dark scheme's surface ramp and has no step at 3:1 there. Three utility-only slots follow the six, which no series takes unasked: 6 electricity (brand 700 in light, 500 in dark, a step darker than slot 0), 7 natural gas (brand 400 and 200, a lighter blue) and 8 water (aquaverde 400 and 300, a lighter aquaverde), so the utilities, the product's most common categories, are one color each on every chart; a chart by utility takes only the utilities' slots, so those are kept apart from each other. They fall short where the rest of the palette doesn't: light gas is about 2.3:1 on the card and light water about 3:1, and dark water sits closer to the neutral than a series color does, so a utility chart always names each utility in its legend and tooltip and never rests on the color (departures.test.ts lists the shortfalls). `chart.neutral`, for what isn't the focus, is a gray lighter than secondary text (MUI's blue grey, 600 in light and 300 in dark, the ramp the tertiary text already reads from; light stops at 600, the lightest step that holds white text at 4.5:1 in a full-strength heatmap cell), so a baseline recedes behind every series and shares no ramp with a slot; it's held to a smaller separation from the series than they keep from each other, since it's context and usually dashed (Rules → Charts → Contrast). `chart.sequential`, the brand ramp, is for magnitude. Each series color reaches 3:1 on every surface and stays apart from the others under simulated color-vision deficiencies. Red, yellow and green are signals: status reuses the intents, a deviation's worse side takes `error` and its better side `chart.neutral`, and no series slot is red, yellow or green. Product meanings (a utility type) map to a series slot in product code, not to a palette color. Two more roles serve particular marks. `chart.seriesShade` is the negative part of a positive-and-negative pair (vacant beside leased, unsold beside sold, not metered beside metered), whose positive part takes brand blue or aquaverde (slot 0 or 1): a shade of the surface the chart sits on, darker than the card in light (slate 800) and lighter than it in dark (navy 200), the steps `border.level3` takes, so the negative reads as what's left over and only the positive reads as data. It's a chart role of its own, so a chart never fills a mark with a border role. And `chart.diverging`, for a comparison where neither side is worse (this month against a year earlier): one end color a side, `below` on brand (800 in light, 200 in dark) and `above` on parchment (800 in light, 200 in dark), two ramps with nothing in common, with `contrastText` (slate 50 in light, navy 950 in dark) for text where `text.primary` no longer passes over the end color.",
     options: (scheme) => ({ palette: { chart: chartPalette(scheme) } }),
   },
   {

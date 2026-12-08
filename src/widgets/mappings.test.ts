@@ -172,7 +172,7 @@ describe('tenant billing and tickets', () => {
     const breakdown = utilityCostBreakdown(logs)!;
     expect(breakdown.month).toBe('2026-10');
     expect(breakdown.slices.map(({ category }) => category).sort()).toEqual(['Electricity', 'Water']);
-    expect(breakdown.slices.find(({ category }) => category === 'Electricity')).toEqual(expect.objectContaining({ slot: 0 }));
+    expect(breakdown.slices.find(({ category }) => category === 'Electricity')).toEqual(expect.objectContaining({ slot: 6 }));
     expect(breakdown.buildings).toBeLessThan(breakdown.buildingsBefore!);
     expect(breakdown.net).toBe(breakdown.billables - breakdown.utilities);
     expect(utilityCostBreakdown([])).toBeUndefined();
@@ -233,7 +233,7 @@ describe('data coverage', () => {
   it('draws one line per utility, in its slot, and leaves out the month still being billed', () => {
     const { rows, series } = coverage();
     expect(series.map(({ name }) => name)).toEqual(['Electricity', 'Steam', 'Water', 'Natural Gas']);
-    expect(series[0]).toEqual(expect.objectContaining({ slot: 0 }));
+    expect(series[0]).toEqual(expect.objectContaining({ slot: 6 }));
     expect(rows).toHaveLength(12);
     expect(rows[rows.length - 1]!.date).toBe(Date.UTC(2026, 8, 1));
   });

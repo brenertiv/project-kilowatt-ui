@@ -48,6 +48,8 @@ export type ColumnChartProps = {
   inset?: ChartInset;
   /** The categories' own unit, where they are steps of a measure (a histogram's `kW`): at the category axis's end, under its labels, and after the category in the tooltip. A vertical chart's labels then keep 64px apart. Default none. */
   categoryUnit?: string;
+  /** The top of the value range, for a measure with fixed bounds: `100` for a share. The axis then runs from 0 to it whatever the data (`strictMinMax`). Default: it fits the data. */
+  max?: number;
   /** Whole-number ticks on the value axis, for a count of records (work orders, alerts), where half of one means nothing. Default `false`. */
   integerValues?: boolean;
   /** Called with a category's row when one of its columns is clicked, so a page can narrow to the records behind it; the columns take a hand pointer. A grouped chart's row carries the summed `other` field. Pointer only: offer the same way through as a control or a table row. Keep it stable (`useCallback`). Default none. */
@@ -104,6 +106,7 @@ export function ColumnChart({
   inset = 2,
   integerValues = false,
   categoryUnit,
+  max,
   onCategoryClick,
   onMissingClick,
 }: ColumnChartProps) {
@@ -118,7 +121,7 @@ export function ColumnChart({
         categoryAxis = chart.yAxes.push(
           am5xy.CategoryAxis.new(root, { categoryField, renderer: am5xy.AxisRendererY.new(root, { inversed: true, minGridDistance: 16, ...cells }) }),
         );
-        valueAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { min: 0, renderer: am5xy.AxisRendererX.new(root, { minGridDistance: 60 }) }));
+        valueAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { min: 0, ...(max !== undefined && { max, strictMinMax: true }), renderer: am5xy.AxisRendererX.new(root, { minGridDistance: 60 }) }));
         // A number at the plot's right edge would sit half outside the chart, so none is drawn there.
         valueAxis.get('renderer').labels.template.set('maxPosition', 0.97);
         // The unit sits at the value axis's end, under its numbers, as it sits above a vertical one.
@@ -130,7 +133,7 @@ export function ColumnChart({
           am5xy.CategoryAxis.new(root, { categoryField, renderer: am5xy.AxisRendererX.new(root, { minGridDistance: categoryUnit ? 64 : 30, ...cells }) }),
         );
         // A chart's one value axis sits on the left.
-        valueAxis = chart.yAxes.push(am5xy.ValueAxis.new(root, { min: 0, renderer: am5xy.AxisRendererY.new(root, { opposite: false }) }));
+        valueAxis = chart.yAxes.push(am5xy.ValueAxis.new(root, { min: 0, ...(max !== undefined && { max, strictMinMax: true }), renderer: am5xy.AxisRendererY.new(root, { opposite: false }) }));
         axisUnit(root, chart, valueAxis, unit);
         // Long category names (building addresses) wrap under their column instead of running into the next one.
         categoryAxis.get('renderer').labels.template.setAll({ oversizedBehavior: 'wrap', maxWidth: 88, textAlign: 'center' });
@@ -209,7 +212,7 @@ export function ColumnChart({
         missingPeriodClicks(chart, rowAt, drawn.map(({ field }) => field), onMissingClick);
       }
     },
-    [data, categoryField, categoryLabelField, categoryAxisField, series, unit, stacked, horizontal, stillBilling, otherLabel, integerValues, categoryUnit, onCategoryClick, onMissingClick],
+    [data, categoryField, categoryLabelField, categoryAxisField, series, unit, stacked, horizontal, stillBilling, otherLabel, integerValues, categoryUnit, max, onCategoryClick, onMissingClick],
   );
   const ref = useChart(build);
   const caption = stillBillingCaption(stillBilling, String);

@@ -1,0 +1,56 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as HintStories from './Hint.stories';
+
+<Meta of={HintStories} summary="Kilowatt's Hint: a term the reader may not know, underlined dotted and focusable, that says what it means in a one-sentence tooltip." />
+
+# Hint
+
+`Hint` marks a term the reader may not know (Before Enertiv, Data Sources, EUI) and says what it means in a tooltip of one sentence. The term is underlined dotted and takes keyboard focus, so the tooltip opens on hover and on focus. It's Kilowatt's own, built on MUI's `Tooltip` (`@mui/material`, Material UI v9): see the [Tooltip API](https://mui.com/material-ui/api/tooltip/).
+
+<Canvas of={HintStories.Basic} />
+
+## When to use
+
+- Use `Hint` on a term in a figure's label, a legend or a sentence that a reader may not know.
+- For a table's column header, use the Data Grid's own `description`, which the header shows as its tooltip.
+- For more than a sentence (how a figure is worked out, where its data comes from), use the figure's explanation (`SourceFigure`, `ProvenancePopover`).
+- To name an icon-only control or give a mark's exact value, use `Tooltip` itself.
+
+## Usage
+
+```tsx
+import { Hint } from 'src/components/Hint';
+
+<Hint title="The months before Enertiv began collecting this property’s data.">Before Enertiv</Hint>;
+```
+
+`title` is one sentence that describes the term rather than repeating it. `children` is the term as the page shows it; the text around it keeps its own type.
+
+## Do and don't
+
+- Do keep the tooltip to one sentence.
+- Don't explain a method or a source in it; put that in the figure's explanation.
+- Do write the sentence so it says what the term means, not its name again.
+- Don't hint every term on a page; hint the ones a reader may not know.
+- Do give a column header the Data Grid's `description`.
+- Don't put a `Hint` inside a column header or a control; the control's own tooltip or label says it.
+
+## MUI departures
+
+- `tooltip-boundary`: the tooltip stays inside its term's clipping parents, 8px in, and hides while the term is covered or scrolled out of view.
+
+Theme-wide departures (the type scale, the theme radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The term is a tab stop, so a keyboard reaches the tooltip; MUI opens it on focus and closes it on Escape.
+- The sentence is the term's description (`describeChild`), so a screen reader reads the term as its name and the sentence after it.
+- The dotted underline is the only mark of a hint, and the term's text and color don't change, so nothing rests on color.
+
+## Related
+
+- `Tooltip` for an icon-only control's name or a mark's value.
+- `SourceFigure` for a figure's explanation.
+- `DataMark` for a value that isn't there.
+
+<Stories includePrimary={false} />
