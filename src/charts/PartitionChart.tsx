@@ -77,7 +77,7 @@ export function PartitionChart({ data, unit, summary, height = 320, inset = 2 }:
       const branches = data.children ?? [];
       // Branches with a slot keep it, so a meaning is one color on every chart; the rest take the free slots in order.
       const fills = seriesColors(branches, colors);
-      const slots = seriesSlots(branches, colors.series.length);
+      const slots = seriesSlots(branches);
       const total = sum(data);
       const share = (node: PartitionNode) => (total ? percent.format(sum(node) / total) : '–');
       // A branch's descendants keep its color: color names the branch, and the column the level.

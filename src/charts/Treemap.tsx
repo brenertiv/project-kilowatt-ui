@@ -111,7 +111,7 @@ export function Treemap({ data, unit, summary, otherLabel = 'Other', height = 16
       const share = (value: number) => (total ? percent.format(value / total) : '–');
       // Parts with a slot keep it, so a meaning is one color on every chart; the rest take the free slots, largest first.
       const fills = seriesColors(kept, colors);
-      const slots = seriesSlots(kept, colors.series.length);
+      const slots = seriesSlots(kept);
       const label = (slot: number | 'neutral' | 'negative') => (typeof slot === 'string' ? colors.contrast[slot] : colors.contrast.series[slot]);
       series.data.setAll([
         {

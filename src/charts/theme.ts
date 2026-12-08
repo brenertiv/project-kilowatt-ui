@@ -190,7 +190,7 @@ export type ChartInset = 0 | 1 | 2;
 
 /** How a series asks for its color: a fixed `slot` for a product meaning, `neutral` for what isn't the focus, `negative` for the other part of a positive-and-negative pair, or none of them for the next free slot. */
 export type SeriesColor = {
-  /** The `chart.series` slot, 0 to 5, for a product meaning (`meaningColor` from `src/charts/meanings`), so it's one color on every chart. Default: the next free slot. */
+  /** The `chart.series` slot for a product meaning (`meaningColor` from `src/charts/meanings`), so it's one color on every chart: 0 to 5, or a utility's own slot, 6 to 8 (`utilitySlots`). Default: the next free slot of the six. */
   slot?: number;
   /** Draws it in `chart.neutral`: context, such as a baseline or the previous period, rather than the point. Default `false`. */
   neutral?: boolean;
@@ -202,6 +202,11 @@ export type SeriesColor = {
   negative?: boolean;
 };
 
+/** The `chart.series` slots any chart hands out, 0 to 5 (Rules → Charts: six at most). */
+export const sharedSlots = 6;
+/** Every `chart.series` slot: the six, then the utility-only slots 6 to 8, which a series takes only by asking (`utilitySlots`). */
+export const totalSlots = 9;
+
 /**
  * The color for each series, in order (Rules → Charts): `negative` series take `chart.seriesShade`
  * and `neutral` series `chart.neutral`; a series with a `slot` takes that series color; the rest
@@ -209,21 +214,22 @@ export type SeriesColor = {
  * past six colored series, where the rules say to group or use a table instead.
  */
 export function seriesColors(series: SeriesColor[], colors: ReturnType<typeof chartColors>): am5.Color[] {
-  return seriesSlots(series, colors.series.length).map((slot) => (slot === 'negative' ? colors.negative : slot === 'neutral' ? colors.neutral : colors.series[slot]));
+  return seriesSlots(series).map((slot) => (slot === 'negative' ? colors.negative : slot === 'neutral' ? colors.neutral : colors.series[slot]));
 }
 
 /**
  * The `chart.series` slot each series takes, or `'neutral'` or `'negative'`, by the rules `seriesColors` follows: for
  * HTML beside a chart (a swatch) that repeats a series' color from the palette.
  */
-export function seriesSlots(series: SeriesColor[], count = 6): (number | 'neutral' | 'negative')[] {
+export function seriesSlots(series: SeriesColor[], count = sharedSlots): (number | 'neutral' | 'negative')[] {
   const taken = new Set(series.flatMap(({ slot, neutral, negative }) => (neutral || negative || slot === undefined ? [] : [slot])));
   const free = Array.from({ length: count }, (_, slot) => slot).filter((slot) => !taken.has(slot));
   const colored = series.filter(({ neutral, negative }) => !neutral && !negative).length;
   if (colored > count) {
     console.warn(`A chart has ${colored} colored series; past ${count}, group the smallest or show a table (Rules → Charts).`);
   }
-  return series.map(({ slot, neutral, negative }) => (negative ? 'negative' : neutral ? 'neutral' : (slot ?? free.shift() ?? 0) % count));
+  // A slot asked for is kept, a utility's own (6 to 8) among them; the rest take the six in turn.
+  return series.map(({ slot, neutral, negative }) => (negative ? 'negative' : neutral ? 'neutral' : slot !== undefined && slot < totalSlots ? slot : (free.shift() ?? 0) % count));
 }
 
 /** A legend below the plot that wraps into up to three columns, so six series don't squeeze the plot. */

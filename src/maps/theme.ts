@@ -155,7 +155,8 @@ export function mapColors(scheme: ColorScheme) {
     return [r, g, b, 255];
   };
   return {
-    series: palette.chart.series.map(rgba),
+    // The six series colors any chart shares; the utility-only slots (6 to 8) don't reach 3:1 on the land.
+    series: palette.chart.series.slice(0, 6).map(rgba),
     neutral: rgba(palette.chart.neutral),
     sequential: palette.chart.sequential.map(rgba),
     /**

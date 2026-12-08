@@ -1,6 +1,7 @@
 import { alpha, decomposeColor, getContrastRatio, getLuminance, type CssVarsPalette } from '@mui/material/styles';
 import { describe, expect, it } from 'vitest';
 import { deviationSteps } from '../charts/deviation';
+import { utilitySlots } from '../charts/meanings';
 import { navy, slate } from './colors';
 import { departures, type ColorScheme } from './departures';
 import { createKilowattTheme, createSchemeTheme } from './theme';
@@ -208,11 +209,26 @@ const minSeparation = 0.05;
 const neutralSeparation = 0.04;
 const faintestStepSeparation = 0.035;
 
+/** The series slots any chart shares; three utility-only slots (6 to 8) follow them. */
+const shared = 6;
+
+/**
+ * Where the utility-only slots fall short of the rules every other chart color meets, by Brandon's choice of colors
+ * (prototype 04, 2026-11-29 and 2026-12-07; sync 2026-12-08). Light gas (brand 400) is about 2.3:1 on the card and
+ * light water (aquaverde 400) about 3.02:1, under 3:1 with the margin; dark water is 0.038 from the neutral, under its
+ * 0.04. Listed so a change to these colors shows here: one that fixes a shortfall fails until it leaves the list.
+ */
+const utilityShortfalls: Record<ColorScheme, { contrast: number[]; neutral: number[] }> = {
+  light: { contrast: [7, 8], neutral: [] },
+  dark: { contrast: [], neutral: [8] },
+};
+
 describe('chart palette', () => {
   it.each(schemes)('gives the %s scheme six series colors and a neutral at 3:1 on every surface', (scheme) => {
     const { palette } = createSchemeTheme(scheme);
-    const { series, neutral } = palette.chart;
-    expect(series).toHaveLength(6);
+    const { neutral } = palette.chart;
+    expect(palette.chart.series).toHaveLength(shared + 3);
+    const series = palette.chart.series.slice(0, shared);
     for (const level of ['level0', 'level1', 'level2', 'level3', 'level4', 'level5'] as const) {
       for (const color of [...series, neutral]) {
         expect(getContrastRatio(color, palette.background[level]), `${color} on ${level}`).toBeGreaterThanOrEqual(graphic);
@@ -221,11 +237,30 @@ describe('chart palette', () => {
   });
 
   it.each(schemes)('keeps every pair of %s-scheme series colors, and the neutral, apart under color-vision deficiencies', (scheme) => {
-    const { series, neutral } = createSchemeTheme(scheme).palette.chart;
+    const { neutral } = createSchemeTheme(scheme).palette.chart;
+    const series = createSchemeTheme(scheme).palette.chart.series.slice(0, shared);
     series.forEach((a, i) =>
       series.slice(i + 1).forEach((b) => expect(apart(a, b), `${a} and ${b}`).toBeGreaterThanOrEqual(minSeparation)),
     );
     series.forEach((a) => expect(apart(a, neutral), `${a} and the neutral ${neutral}`).toBeGreaterThanOrEqual(neutralSeparation));
+  });
+
+  it.each(schemes)('keeps the %s-scheme utility-only slots on the card and apart from a utility chart\'s other colors', (scheme) => {
+    const { palette } = createSchemeTheme(scheme);
+    const { series, neutral } = palette.chart;
+    const card = palette.background.level3;
+    const short = utilityShortfalls[scheme];
+    for (const slot of [6, 7, 8]) {
+      const ratio = getContrastRatio(series[slot], card);
+      if (short.contrast.includes(slot)) expect(ratio, `slot ${slot} on the card, a listed shortfall`).toBeLessThan(graphic);
+      else expect(ratio, `slot ${slot} on the card`).toBeGreaterThanOrEqual(graphic);
+      const fromNeutral = apart(series[slot], neutral);
+      if (short.neutral.includes(slot)) expect(fromNeutral, `slot ${slot} and the neutral, a listed shortfall`).toBeLessThan(neutralSeparation);
+      else expect(fromNeutral, `slot ${slot} and the neutral`).toBeGreaterThanOrEqual(neutralSeparation);
+    }
+    // A chart by utility takes only the utilities' slots, so those are the colors that sit together.
+    const together = Object.values(utilitySlots).map((slot) => series[slot]);
+    together.forEach((a, i) => together.slice(i + 1).forEach((b) => expect(apart(a, b), `${a} and ${b}`).toBeGreaterThanOrEqual(minSeparation)));
   });
 
   it.each(schemes)('keeps a %s-scheme deviation readable: error against the neutral, step by step, apart from no change', (scheme) => {

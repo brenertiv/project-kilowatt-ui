@@ -3,7 +3,7 @@ import Link from '@mui/material/Link';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import { DonutChart } from 'src/charts/DonutChart';
-import { meaningColor, workOrderTypeSlots } from 'src/charts/meanings';
+import { meaningColor, utilitySlots, workOrderTypeSlots } from 'src/charts/meanings';
 import { utilityCost, workOrdersByType } from 'src/fixtures/charts';
 import { inCard } from 'src/stories/decorators';
 
@@ -81,6 +81,44 @@ export const Meanings: Story = {
     data: byType,
     unit: 'work orders',
     summary: `${openTotal} work orders are open; ${workOrdersByType[0].count} of them (${share(byType, workOrdersByType[0].count)}) are reactive.`,
+  },
+};
+
+/** A portfolio's utility cost for one month by utility type, keyed on the API's names: synthetic, in US dollars. */
+const costByUtility = [
+  { utility: 'Electricity', cost: 41800 },
+  { utility: 'Natural Gas', cost: 11600 },
+  { utility: 'Steam', cost: 8200 },
+  { utility: 'Water', cost: 3400 },
+  { utility: 'Sanitation', cost: 1100 },
+].map(({ utility, cost }) => ({ category: utility, value: cost, ...meaningColor(utilitySlots, utility) }));
+
+/**
+ * Utility types keep their own colors: each takes its `slot` from `utilitySlots`, and electricity, natural gas and water
+ * take the palette's utility-only slots (6, 7 and 8), which no other chart is given. Each is named in the legend, so
+ * nothing rests on the color.
+ */
+export const UtilityMeanings: Story = {
+  name: 'Utility meanings',
+  parameters: { card: { title: 'Cost by Utility' } },
+  args: {
+    data: costByUtility,
+    unit: 'USD',
+    summary: `Electricity was ${share(costByUtility, costByUtility[0].value)} of the portfolio's utility cost this month, natural gas ${share(costByUtility, costByUtility[1].value)} and water ${share(costByUtility, costByUtility[3].value)}.`,
+  },
+  play: async ({ canvas }) => {
+    const dot = (label: HTMLElement) => label.closest('li')!.querySelector('[aria-hidden]') as HTMLElement;
+    const entry = (name: string) => canvas.getByText((_, element) => element?.tagName === 'P' && (element.textContent ?? '').startsWith(name));
+    const paletteColor = (name: string) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.color = `var(--mui-palette-${name})`;
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    };
+    await expect(getComputedStyle(dot(entry('Electricity'))).backgroundColor).toBe(paletteColor('chart-series-6'));
+    await expect(getComputedStyle(dot(entry('Natural Gas'))).backgroundColor).toBe(paletteColor('chart-series-7'));
+    await expect(getComputedStyle(dot(entry('Water'))).backgroundColor).toBe(paletteColor('chart-series-8'));
   },
 };
 

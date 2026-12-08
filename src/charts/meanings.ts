@@ -12,11 +12,13 @@ import type { ChartStatus } from './theme';
 
 /** A utility type's series slot, by its API name. A utility not listed here is drawn `neutral`. */
 export const utilitySlots: Record<string, number> = {
-  Electricity: 0,
+  // Electricity, natural gas and water take the palette's utility-only slots (6 to 8), so they keep their colors on
+  // every chart and no other series is ever drawn in them.
+  Electricity: 6,
   Steam: 1,
-  Water: 2,
+  Water: 8,
   Sanitation: 4,
-  'Natural Gas': 5,
+  'Natural Gas': 7,
 };
 
 /**

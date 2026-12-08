@@ -460,9 +460,11 @@ export function coverageByMonth(meters: PmMeterCoverage[], accounts: UtilityAcco
       byMonth.set(month, shares);
     }
   }
-  const utilities = [...new Set([...units.values()].map(({ utility }) => utility))].sort(
-    (a, b) => (utilitySlots[a] ?? 9) - (utilitySlots[b] ?? 9) || a.localeCompare(b),
-  );
+  // In the order `utilitySlots` lists them, electricity first, so the lines and the legend keep the product's order
+  // whatever slot each utility's color is in; a utility not listed goes last.
+  const order = Object.keys(utilitySlots);
+  const rank = (utility: string) => (order.includes(utility) ? order.indexOf(utility) : order.length);
+  const utilities = [...new Set([...units.values()].map(({ utility }) => utility))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const rows = [...byMonth.keys()].sort().map((month) => {
     const shares = byMonth.get(month)!;
     return {
