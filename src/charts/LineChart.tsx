@@ -8,6 +8,7 @@ import { stillBillingCaption, stillBillingDash, stillBillingNote, type StillBill
 import {
   axisUnit,
   bandFill,
+  bandName,
   legend,
   referenceLines,
   selectedOpacity,
@@ -208,12 +209,8 @@ export function LineChart({
         } else bandFill(item, colors);
         item.get('grid')?.set('forceHidden', true);
         item.get('tick')?.set('forceHidden', true);
-        // The name sits at the top of the band, against its right edge, so a band that ends at the plot's edge keeps its
-        // name inside the plot rather than over the value axis; a name wider than its band runs left over the plot.
-        // An inside label hangs from its own foot (amCharts' `inside` rule), so it comes down by its height.
-        const name = item.get('label');
-        name?.setAll({ text: label, fill: colors.reference, inside: true, location: 1, centerX: am5.p100, paddingRight: 8, paddingTop: 4, rotation: 0 });
-        name?.adapters.add('y', () => name.height() - chart.plotContainer.height());
+        // The name sits at the top of the band, against its right edge, and follows it as the axis zooms.
+        bandName(item, chart, colors, label);
       }
 
       const last = data.length ? data[data.length - 1][dateField] : 0;

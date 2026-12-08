@@ -17,7 +17,7 @@ import {
   scoreBenchmark,
   yearlyPathways,
 } from 'src/fixtures/charts';
-import { clickPlot, hasPlot, hoverPlot } from 'src/stories/chartClicks';
+import { clickPlot, hasPlot, hoverPlot, plotLabels, zoomPlot } from 'src/stories/chartClicks';
 import { inCard } from 'src/stories/decorators';
 
 const kWh = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -391,6 +391,32 @@ export const ShownMonths: Story = {
   play: async ({ canvas }) => {
     const figure = canvas.getByRole('figure', { name: /the last 12 months are the ones shown/ });
     await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
+/**
+ * A named span's name sits at the band's top, against its right edge, on the card surface (`bandName`), and follows the
+ * band as the axis zooms: zoomed into the months after metering began, with only the end of Before Enertiv in view, the
+ * name stays inside the plot at the band's edge; zoomed past the band, it has none.
+ */
+export const NamedSpanZoomed: Story = {
+  name: 'Named span, zoomed',
+  parameters: { card: { title: 'Data Coverage' } },
+  args: {
+    unit: '%',
+    data: longCoverage,
+    series: coverageSeries,
+    interval: 'month',
+    step: true,
+    max: 100,
+    ranges: [coverageSpans[0]],
+    summary: 'Data coverage by month over two years, zoomed to the end of the time before Enertiv and the year after it: none before metering began in May 2025, rising to 100% by November 2026.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /zoomed to the end of the time before Enertiv/ });
+    await waitFor(() => expect(hasPlot(figure)).toBe(true));
+    zoomPlot(figure, 0.15, 1);
+    await waitFor(() => expect(plotLabels(figure)).toContain('Before Enertiv'));
   },
 };
 

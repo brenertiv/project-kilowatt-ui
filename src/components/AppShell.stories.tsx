@@ -694,15 +694,15 @@ export const NarrowHeader: Story = {
   play: async ({ canvas, userEvent }) => {
     const header = canvas.getByRole('banner');
     await expect(within(header).queryByRole('combobox', { name: 'Search' })).toBeNull();
-    const scope = within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' });
-    await expect(scope).not.toHaveTextContent('All properties');
+    const scope = within(header).getByRole('button', { name: 'Portfolio All Properties. Change Scope' });
+    await expect(scope).not.toHaveTextContent('All Properties');
     await userEvent.hover(scope);
     // Another segment's tooltip may still be fading out, so look for this one by its text.
-    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All properties'));
+    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All Properties'));
     await userEvent.unhover(scope);
     await waitFor(() => expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Close Ask Enertiv' }));
-    await waitFor(() => expect(within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' })).toHaveTextContent('All properties'));
+    await waitFor(() => expect(within(header).getByRole('button', { name: 'Portfolio All Properties. Change Scope' })).toHaveTextContent('All Properties'));
   },
 };
 
@@ -935,7 +935,7 @@ export const PhoneScope: Story = {
   globals: phoneViewport,
   play: async ({ canvas, userEvent }) => {
     const header = canvas.getByRole('banner');
-    await userEvent.click(within(header).getByRole('button', { name: 'Portfolio All properties. Change Scope' }));
+    await userEvent.click(within(header).getByRole('button', { name: 'Portfolio All Properties. Change Scope' }));
     const dialog = await screen.findByRole('dialog', { name: 'Properties Scope' });
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Group' }));
     await userEvent.click(await screen.findByRole('button', { name: /^East Region/ }));

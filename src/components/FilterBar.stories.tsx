@@ -130,6 +130,10 @@ export const Full: Story = {
     await expect(within(popover).getByRole('checkbox', { name: /Retail/ })).toBeDisabled();
     await userEvent.click(within(popover).getByRole('checkbox', { name: /Office/ }));
     await expect(field).toHaveValue('Office');
+    // One Clear, the popover's, which sets the filter back to its all-value.
+    await expect(within(popover).getAllByRole('button', { name: 'Clear' })).toHaveLength(1);
+    await userEvent.click(within(popover).getByRole('button', { name: 'Clear' }));
+    await expect(field).toHaveValue('All Types');
     await userEvent.click(within(popover).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },

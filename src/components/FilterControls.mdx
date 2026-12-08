@@ -55,7 +55,7 @@ Count an option's rows over the rows in scope, before the page's other filters, 
 ## States
 
 - **All:** in a checklist nothing chosen is every option, and nothing is ticked; `allLabel` says so (“All Types”). Choosing every option is the same as choosing none, so it comes back as none.
-- **Chosen:** the checklist says “2 of 6 chosen”, with Clear. On the row it reads one name, two names, or the first and how many more (“Office +2”).
+- **Chosen:** the checklist says “2 of 6 chosen”. Its one Clear is the popover's, beside Done (`FilterBar`), not a link in the list. On the row it reads one name, two names, or the first and how many more (“Office +2”).
 - **Empty option:** an option with no rows is disabled, not hidden, unless it's chosen, so it can be unchosen.
 - **No match:** a search that keeps no option says so.
 - **Can't apply:** `disabled` on a toggle or a radio option that has no meaning for what's shown.
@@ -73,7 +73,6 @@ Count an option's rows over the rows in scope, before the page's other filters, 
 
 - `button-text-case`: segments show their names as written.
 - `button-text-weight`: segments are at the regular weight.
-- `link-underline`: Clear isn't underlined.
 - `control-outlines`: the search field and the segments are outlined in the control color.
 - `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
 - `small-size`: every control is at the default small size.

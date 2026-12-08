@@ -67,8 +67,8 @@ export function chartColors(scheme: ColorScheme) {
     surface: color(card),
     /** Range bands (weekends, schedules): action.hover over the card. */
     band: color(palette.action.hover),
-    /** A named span's hatching (the time before a meter was connected; `bandFill`): `border.level2` in light, a step lighter than `hatch`, so it sits behind the data; `border.level3`, as `hatch`, in dark, where that step is lost on the card. */
-    bandHatch: color(scheme === 'dark' ? palette.border.level3 : palette.border.level2),
+    /** A named span's hatching (the time before a meter was connected; `bandFill`): `border.level1` in light, two steps lighter than `hatch`, so it sits behind the data; `text.disabled` in dark, where the border steps are lost on the card. */
+    bandHatch: color(scheme === 'dark' ? palette.text.disabled : palette.border.level1),
     /** Target and reference lines, drawn dashed. */
     reference: color(palette.text.secondary),
     /** The hatching of a mark with no value (a heatmap cell with no data): border.level3, the strongest surface border, so it shows in both schemes. */
@@ -147,6 +147,38 @@ export function bandFill(item: am5.DataItem<am5xy.IDateAxisDataItem>, colors: Re
   // `angle`, not `rotation`: it fits the lines to the tile amCharts repeats, so they run on across its edges.
   fill.setAll({ fill: undefined, fillPattern: am5.LinePattern.new(fill.root, { color: colors.bandHatch, angle: -45, strokeWidth: 1, gap: 8 }), fillOpacity: 1, visible: true });
   fill.toBack();
+}
+
+/**
+ * A named span's name (`bandFill`), inside the band at the plot's top, against the band's right edge, in `reference`,
+ * on a plate of the card surface so the hatching doesn't run through it. Every named span is named this way. It is
+ * drawn in the plot, not as the axis's own range label, so it stays at the top however the plot settles, and it
+ * follows the band as the axis zooms: a band whose end is past the plot's right edge keeps its name inside the plot,
+ * one that ends before the plot's left edge has none, and a name wider than its band runs left over the plot.
+ *
+ * @param item - The range's data item, after `createAxisRange`.
+ * @param chart - The chart the band is drawn in.
+ * @param colors - The chart's colors, from `useChart`.
+ * @param text - The band's name.
+ */
+export function bandName(item: am5.DataItem<am5xy.IDateAxisDataItem>, chart: am5xy.XYChart, colors: ReturnType<typeof chartColors>, text: string) {
+  item.get('label')?.set('forceHidden', true);
+  const axis = item.component as am5xy.DateAxis<am5xy.AxisRenderer> | undefined;
+  const end = item.get('endValue');
+  if (!text || !axis || end === undefined) return;
+  // Inset from the band's top and right edges.
+  const name = chart.plotContainer.children.push(
+    am5.Label.new(chart.root, { text, fill: colors.reference, y: 4, dx: -4, centerX: am5.p100, paddingTop: 2, paddingRight: 4, paddingBottom: 2, paddingLeft: 4, populateText: false, background: am5.Rectangle.new(chart.root, { fill: colors.surface, fillOpacity: 1 }) }),
+  );
+  const place = () => {
+    const width = chart.plotContainer.width();
+    const at = axis.toGlobalPosition(axis.valueToPosition(end));
+    name.setAll({ x: Math.min(width, at * width), visible: at > 0 });
+  };
+  axis.on('start', place);
+  axis.on('end', place);
+  chart.plotContainer.events.on('boundschanged', place);
+  place();
 }
 
 /**

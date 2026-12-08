@@ -159,7 +159,9 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
           pointerEvents: pinned ? 'auto' : 'none',
           bgcolor: pinned ? 'background.level2' : 'transparent',
           borderBottom: pinned ? 1 : 0,
-          borderColor: 'divider',
+          // The strongest surface border, so the band's edge shows over the cards passing under it, in dark too, and
+          // they don't read as overlapping the filters.
+          borderColor: 'border.level3',
         }}
       >
         {/* It goes at once, so it never draws over the title and period it stood in for. */}

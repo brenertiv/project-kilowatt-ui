@@ -3,18 +3,19 @@ import * as AvatarStories from './Avatar.stories';
 
 <Meta
   of={AvatarStories}
-  summary="MUI's Avatar for a person's initials or a thing's picture, and Kilowatt's PersonAvatar for a person's initials beside their name."
+  summary="MUI's Avatar for a person's initials or a thing's picture, Kilowatt's PersonAvatar for a person's initials beside their name, and EnertivAvatar for Enertiv Team."
 />
 
 # Avatar
 
-An avatar stands for a person or a thing in a small square or circle: initials, an icon or a picture. Kilowatt uses MUI's `Avatar` from `@mui/material` (Material UI v9), with a theme that makes initials readable; see the [Avatar API](https://mui.com/material-ui/api/avatar/). `PersonAvatar` is Kilowatt's own: a person's initials, 32px, beside their name.
+An avatar stands for a person or a thing in a small square or circle: initials, an icon or a picture. Kilowatt uses MUI's `Avatar` from `@mui/material` (Material UI v9), with a theme that makes initials readable; see the [Avatar API](https://mui.com/material-ui/api/avatar/). `PersonAvatar` is Kilowatt's own: a person's initials, 32px, beside their name. So is `EnertivAvatar`: Enertiv's mark, black on light and white on dark, for Enertiv Team where a person would be.
 
 <Canvas of={AvatarStories.Person} />
 
 ## When to use
 
 - Use `PersonAvatar` beside a person's name in a table cell or a list row.
+- Use `EnertivAvatar` for Enertiv Team where a person's avatar would be: an assignee, an author.
 - Use `Avatar` with an image for a property's photo or a company's logo.
 - For a workspace's type, use `TypeChip`; for a status, use a `Chip`.
 
@@ -30,6 +31,17 @@ import { PersonAvatar } from 'src/components/PersonAvatar';
 </Stack>;
 ```
 
+For Enertiv Team, `EnertivAvatar` in its place:
+
+```tsx
+import { EnertivAvatar } from 'src/components/EnertivAvatar';
+
+<Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+  <EnertivAvatar />
+  Enertiv Team
+</Stack>;
+```
+
 ## Variants
 
 - `circular` (MUI's default) for people, `rounded` for things.
@@ -41,17 +53,19 @@ import { PersonAvatar } from 'src/components/PersonAvatar';
 - Don't use initials alone for a person; two people can share them.
 - Do leave an avatar's color to the theme.
 - Don't give each person a color; it would be a color with no meaning.
+- Do give Enertiv Team `EnertivAvatar` beside its name.
+- Don't draw Enertiv's mark in an `Avatar` of your own; `EnertivAvatar` switches it with the scheme.
 
 ## MUI departures
 
 - `image-aspect-ratios`: an avatar's image is 1:1, as in MUI; its `width` and `height` stay equal.
-- `avatar-contrast`: an avatar with no image takes `background.level0` under `text.primary`, instead of MUI's grey under the page color, which reads 1.7:1 on Kilowatt's surfaces.
+- `avatar-contrast`: an avatar with no image takes `background.level0` under `text.primary`, instead of MUI's grey under the page color, which reads 1.7:1 on Kilowatt's surfaces. `EnertivAvatar` takes the paper surface with a `divider` edge instead, so its white circle holds its shape on a card.
 
 Theme-wide departures (the type scale, the theme radius on `rounded`) apply too; see Foundations → MUI departures.
 
 ## Accessibility
 
-- `PersonAvatar` is hidden from screen readers (`aria-hidden`): the name beside it is what's read.
+- `PersonAvatar` and `EnertivAvatar` are hidden from screen readers (`aria-hidden`): the name beside them is what's read.
 - An image takes an `alt`, or an empty one where a name is beside it.
 - Initials pass 4.5:1 on their surface in both schemes.
 

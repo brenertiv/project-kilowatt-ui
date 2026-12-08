@@ -73,7 +73,7 @@ Inside `AppShell` the bar reads the page's width through `usePageWidth` (AppShel
 
 ## Variants
 
-- **A filter on the row:** a field naming the filter and showing what's chosen, which opens its control in a popover with Clear and Done. Text past the field's width fades out, and its popover shows it in full.
+- **A filter on the row:** a field naming the filter and showing what's chosen, which opens its control in a popover with Clear and Done. That Clear is the filter's only one: a checklist has none of its own beside its count. Text past the field's width fades out, and its popover shows it in full.
 - **Menu:** one choice from a plain list is a select.
 - **Toggle:** a yes or no is a toggle button, set in one click, ticked while it's on.
 - **View:** an outlined icon button, as tall as the fields, showing the chosen view's icon, with the tooltip and name “View: Dashboard”, which opens a menu of every view. A menu rather than a toggle, so there can be more than two.
@@ -106,6 +106,8 @@ Four of these are defaults that use may still change: the Filters field holds on
 - Don't put a second filter or a button in `before`; it holds one control that can take the row's free width.
 - Do put a page's own buttons in `actions`, so every page's controls are on one row with the view last.
 - Don't put the page's buttons in the page header above a filters bar, or after the view.
+- Do write a filter's all-value in Title Case, as its label is (All Utilities, All Properties, Every State, Any Status).
+- Don't write it as a sentence (“All utilities”); it's a control's text, not prose.
 - Do show the view as this menu, so a third view has somewhere to go.
 - Don't use a `ToggleButtonGroup` for the view; it can't take a third without growing.
 

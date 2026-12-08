@@ -158,7 +158,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The whole portfolio: “All properties”. The button opens Properties Scope, on the search. */
+/** The whole portfolio: “All Properties”. The button opens Properties Scope, on the search. */
 export const Portfolio: Story = {
   play: async ({ canvas, userEvent }) => {
     const dialog = await openScope(canvas, userEvent);
@@ -184,7 +184,7 @@ export const Property: Story = {
   },
 };
 
-/** A property reached without a group (a deep link, a recent scope) goes back to All properties, never a guessed group. */
+/** A property reached without a group (a deep link, a recent scope) goes back to All Properties, never a guessed group. */
 export const PropertyWithoutGroup: Story = {
   name: 'Property without a group',
   args: { value: { level: 'property', id: 'harbor-point' } },
@@ -499,11 +499,11 @@ export const IconOnly: Story = {
     );
   },
   play: async ({ canvas, userEvent }) => {
-    const button = canvas.getByRole('button', { name: 'Portfolio All properties. Change Scope' });
-    await expect(button).not.toHaveTextContent('All properties');
+    const button = canvas.getByRole('button', { name: 'Portfolio All Properties. Change Scope' });
+    await expect(button).not.toHaveTextContent('All Properties');
     await userEvent.hover(button);
     // Another segment's tooltip may still be fading out, so look for this one by its text.
-    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All properties'));
+    await waitFor(() => expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toContain('Portfolio All Properties'));
   },
 };
 
