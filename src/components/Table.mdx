@@ -83,7 +83,7 @@ import { TruncatedText } from 'src/components/TruncatedText';
 
 <Canvas of={TableStories.Selectable} />
 
-- **Active filters.** Show every filter in force as a `Chip` above the table, its words the filter and its value (“City: New York”), with `onDelete` clearing that one filter, and a text `Button` Clear All with the `filter_alt_off` icon beside them. Put them in a `role="group"` named “Active filters”. With no filter set, show nothing. The filters themselves are chosen in `FilterBar`.
+- **Active filters.** Show every filter in force as a `Chip` above the table, its words the filter and its value (“City: New York”), with `onDelete` clearing that one filter, and a text `Button` Clear All with the `filter_alt_off` icon beside them. Put them in a `role="group"` named “Active filters”. With no filter set, show nothing. The filters themselves are chosen in `FilterBar`, which shows these chips under its row on its own, so a table under a bar adds none.
 
 <Canvas of={TableStories.ActiveFilters} />
 

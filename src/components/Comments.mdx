@@ -1,0 +1,90 @@
+import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
+import * as CommentsStories from './Comments.stories';
+
+<Meta
+  of={CommentsStories}
+  summary="Kilowatt's Comments, a work item's comments as the last section of its drawer: a composer with Mention @ and Files, then the thread, newest first."
+/>
+
+# Comments
+
+`Comments` is a work item's comments (an alert, an insight, a data issue, a meter read, an onboarding task), the last section of its drawer. It's a heading with the count, a composer (the comment, the people it mentions with Mention @, its files, with Cancel and Save), then the thread, newest first: each comment's text, whom it mentions, its files, and who wrote it and when. A mention notifies the person mentioned. `CommentComposer` and `CommentList` are its two parts, for a drawer that lays them out itself. It's Kilowatt's own component, composed from MUI's `TextField`, `Autocomplete`, `Button`, `Chip` and `Typography` (`@mui/material`, Material UI v9; MUI documents their props).
+
+<Canvas of={CommentsStories.Default} />
+
+## When to use
+
+- Use it last in a work item's drawer, so the people working an item talk about it where it is.
+- For an object's history of changes, use `RecordDrawer`'s Activity tab; comments are what people say, not what changed.
+- For a note on the page itself, use `PageNote`.
+- For a message that appears on its own after an action, use a `Snackbar`.
+
+## Usage
+
+```tsx
+import { Comments } from 'src/components/Comments';
+
+<Comments
+  comments={comments}
+  people={team}
+  me={user.id}
+  busy={saving}
+  onSave={async (text, mentions, files) => {
+    try {
+      await addComment(item.id, { text, mentions, files });
+      notify('Your comment is added.');
+      return true;
+    } catch {
+      notify('Couldn’t add your comment. Try again.');
+      return false;
+    }
+  }}
+/>
+```
+
+`people` are everyone Mention @ offers; `me`, the person writing, is left out. `onSave` is the write: return `true` when it went through, which clears the composer, and `false` to keep what was written. Pass the thread in any order; it shows newest first. Mark a comment the system wrote `automated`.
+
+## States
+
+- **Empty:** the thread says “No comments yet.”, and Save is disabled until there's text or a file.
+- **Saving:** `busy` disables Save while the write is under way.
+- **Failed:** the composer keeps the text, the mentions and the files, so the comment can be tried again.
+- **Automated:** an entry the system wrote is in secondary text, signed “Automated Message”.
+
+## Do and don't
+
+- Do put it last in the drawer, after the item's facts and its actions.
+- Don't put it in a tab of its own; it's read with the item.
+- Do say in a `Snackbar` whether the comment was added, as any write does.
+- Don't clear the composer when a save fails; return `false` so it keeps what was written.
+- Do pass everyone who can see the item as `people`, so Mention @ can reach them.
+- Don't list people the item's scope hides; a mention notifies only someone who can open the item.
+
+## MUI departures
+
+- `button-text-case`: Files, Cancel and Save are written in Title Case.
+- `button-text-weight`: their labels are at the regular weight.
+- `control-outlines`: the comment and Mention @ fields are outlined in the control color, stronger on hover.
+- `flat-buttons`: Save is contained and flat.
+- `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
+- `icons`: any icon on its buttons is a Material Symbol through `Icon`.
+- `small-size`: the fields, buttons and chips stay at `small`, the default.
+- `control-text`: the fields' and chips' text is 14px, instead of MUI's 16px for fields and 13px for chips; fields are 16px on a touch screen so iOS doesn't zoom on focus.
+- `tabular-numerals`: figures in a chip, such as a file's date, are tabular.
+
+Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
+
+## Accessibility
+
+- The comments are a `section` named by their heading, and the thread an ordered list named “Comments”.
+- The comment field is named “Add Comment”, and Mention @ is MUI's `Autocomplete`, a combobox with its listbox; each person mentioned is a chip whose delete removes them, by click or by Backspace.
+- Files is a button that opens the file picker; each file is a chip whose delete removes it.
+- Each comment's time is a `time` element with its ISO date.
+- Say whether a save went through in a `Snackbar`, so the result is announced.
+
+## Related
+
+- `RecordDrawer` and `DrawerSurface`, the drawers it ends.
+- `Autocomplete` for Mention @.
+
+<Stories includePrimary={false} />

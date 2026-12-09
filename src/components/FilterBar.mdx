@@ -3,12 +3,12 @@ import * as FilterBarStories from './FilterBar.stories';
 
 <Meta
   of={FilterBarStories}
-  summary="Kilowatt's FilterBar, the one filters bar every page uses: the page's filters in one priority order, as many as fit on the row and the rest folded into the Filters field by the page's width, with the view at its right."
+  summary="Kilowatt's FilterBar, the one filters bar every page uses: the page's search and filters in one priority order, as many as fit on the row and the rest folded into the Filters field by the page's width, a chip for every set filter, and the page's buttons and view at its right."
 />
 
 # FilterBar
 
-`FilterBar` is the one bar for a page's filters. A page gives them in order of importance; as many as fit the page's width sit on the row, most important first, and the rest fold into the Filters field in the same order. The view sits at its right, and a bar inside a page may hold a period. It's Kilowatt's own component, composed from MUI's `TextField`, `IconButton`, `ToggleButton`, `Menu`, `Popover`, `Drawer`, `Switch` and `Tooltip` (`@mui/material`, Material UI v9; MUI documents their props) and Kilowatt's `PeriodPicker`.
+`FilterBar` is the one bar for a page's filters. A page gives them in order of importance; as many as fit the page's width sit on the row, most important first, and the rest fold into the Filters field in the same order. Under the row every set filter is a chip, with Clear All. The page's search sits at the row's start, its buttons and the view at its right, and a bar inside a page may hold a period. It's Kilowatt's own component, composed from MUI's `TextField`, `IconButton`, `ToggleButton`, `Menu`, `Popover`, `Drawer`, `Switch`, `Chip` and `Tooltip` (`@mui/material`, Material UI v9; MUI documents their props) and Kilowatt's `PeriodPicker`.
 
 <Canvas of={FilterBarStories.Full} />
 
@@ -16,6 +16,7 @@ import * as FilterBarStories from './FilterBar.stories';
 
 - Use it for every filter set on a page, so filters read the same way everywhere.
 - Use it for a page's view (Dashboard, Table) as well, even with no filters beside it.
+- Use it for the page's one search, `search`, and its buttons, `actions` and `more`.
 - For the page's period, use `PageHeader`'s `period`, on the title's row. `period` here is for a bar inside a page, with a period of its own.
 - For narrowing the scope itself, use `ScopePicker`'s filter; a filter here narrows what one page shows.
 - For switching between a page's sub-lists, use `Tabs`, not a filter.
@@ -44,29 +45,39 @@ import { listItem, menuItem, toggleItem } from 'src/components/filterItems';
 />
 ```
 
-Every part is optional. List the filters in order of importance, and build each with `src/components/filterItems` (FilterControls), which picks its control by what kind of filter it is. An item can also be written by hand, with its `summary`, `set`, `onClear` and its own `control`. A filter is 200px wide on the row unless its `width` says less. The bar sets 24px under itself (none with `before`), and `PageHeader` takes it as `filters`, so it pins with the page's title.
+Every part is optional. List the filters in order of importance, and build each with `src/components/filterItems` (FilterControls), which picks its control by what kind of filter it is. An item can also be written by hand, with its `summary`, `set`, `onClear` and its own `control`. A filter is 200px wide on the row unless its `width` says less. The bar sets 24px under itself (none with `before`), with its chips inside that, and `PageHeader` takes it as `filters`, so it pins with the page's title.
 
-To keep the row for a search field, pass it as `before`: it takes the row's free width, every filter folds into the Filters field beside it, and the bar leaves no margin under itself, so the page sets the space to what follows. Give it `beforeWidth`, its least width, and the filters that fit beside it stay on the row instead. `fold` alone folds every filter at any width:
+A page has one search, and it's in the bar: `search` puts it at the row's start, 240px least (`searchWidth`), so the filters that fit stay beside it, and 400px most (`searchMaxWidth`), so a page with few filters doesn't stretch it across the row; the free width past it sits between the filters and the period. A grid under the bar reads the bar's search rather than having its own.
+
+```tsx
+<FilterBar search={{ label: 'Search Meters', value: query, onChange: setQuery }} items={items} />
+```
+
+A page whose search is its own control passes it as `before`: it takes the row's free width up to 400px, every filter folds into the Filters field beside it, and the bar leaves no margin under itself, so the page sets the space to what follows. Give it `beforeWidth`, its least width, and the filters that fit beside it stay on the row instead:
 
 ```tsx
 <FilterBar before={<TextField fullWidth placeholder="Search" slotProps={{ htmlInput: { 'aria-label': 'Search' } }} />} items={items} />
 <FilterBar before={search} beforeWidth={240} items={items} />
-<FilterBar fold items={items} />
 ```
 
-A page's own buttons (Import CSV, Invite) go in `actions`, not in the page header: they sit at the row's right end, after the period and before the view.
+A page's main button (Invite) goes in `actions`, not in the page header: it sits at the row's right end, after the period and before the view. The page's other buttons go in `more`, one More Actions menu after it; an item that can't be used now is `disabled`, with `disabledReason` as its tooltip.
 
 ```tsx
 <FilterBar
   items={items}
   view={view}
-  actions={
-    <>
-      <Button variant="outlined">Import CSV</Button>
-      <Button variant="contained">Invite</Button>
-    </>
-  }
+  actions={<Button variant="contained">Invite</Button>}
+  more={[
+    { label: 'Export CSV', icon: 'download', onClick: exportCsv },
+    { label: 'Duplicate Meters', icon: 'content_copy', onClick: duplicate, disabled: !chosen, disabledReason: 'Choose a meter to duplicate.' },
+  ]}
 />
+```
+
+Every set filter shows as a chip under the row on its own. A filter that has no control in the bar, such as a URL parameter set from another page, goes in `chips`, a chip each after the bar's own:
+
+```tsx
+<FilterBar items={items} chips={attached ? [{ id: 'attached', label: `Attached To: ${attached}`, onClear: clearAttached }] : []} />
 ```
 
 Inside `AppShell` the bar reads the page's width through `usePageWidth` (AppShell → Columns by the page's width). Outside it, it reads the window's width when it renders, and doesn't follow a resize.
@@ -78,19 +89,21 @@ Inside `AppShell` the bar reads the page's width through `usePageWidth` (AppShel
 - **Toggle:** a yes or no is a toggle button, set in one click, ticked while it's on.
 - **View:** an outlined icon button, as tall as the fields, showing the chosen view's icon, with the tooltip and name “View: Dashboard”, which opens a menu of every view. A menu rather than a toggle, so there can be more than two.
 - **Period:** at the row's right, before the view, for a bar inside a page.
-- **Always folded:** `fold` shows the Filters field at any width, for a page whose row is better spent on something else.
-- **With a control before:** `before` holds one control, a search field, at the row's start, taking its free width. With `beforeWidth` the filters that fit beside it stay on the row.
-- **With page actions:** `actions` holds the page's buttons at the row's right end, after the period; the view always ends the row. They never fold, their width is taken before the filters fit, and they stand 40px tall, as the fields and the view do. Where the row can't hold them, they wrap with the view to a row of their own.
+- **Set filters:** under the row, a chip for every set filter, on the row or folded, in the bar's order (“Utility: Water”; a yes or no by its name), then `chips`, then Clear All. A chip's × clears its filter; Clear All clears every one.
+- **With a search:** `search` is the page's search at the row's start, 240px to 400px wide. `before` holds a search of the page's own instead, up to 400px; with `beforeWidth` the filters that fit beside it stay on the row.
+- **With page actions:** `actions` holds the page's main button at the row's right end, after the period; the view always ends the row. It never folds, its width is taken before the filters fit, and it stands 40px tall, as the fields and the view do. Where the row can't hold it, it wraps with the view to a row of their own.
+- **More Actions:** `more` puts the page's other buttons in one menu behind an outlined icon button after `actions`, as tall as the view.
 
 ## States
 
 - **One row:** while every filter fits beside the period and the view, there's no Filters field.
 - **Partly folded:** the least important filters fold first. A filter never jumps ahead of a more important one to fill a gap, and nothing moves when a filter is set. The fit is by the page's width, not the window's.
-- **The Filters field:** says how many of the filters inside it are set (“None”, “2 set”). From `sm` up (the window's width) it opens a popover, one filter to a row in order, with Clear All and Done; on a phone it opens a bottom sheet. A filter is a section there, its name over its control, and a yes or no is a switch. Changes apply as they're made.
-- **Folded:** on a phone, with `fold`, and with `before` but no `beforeWidth`, every filter is in the Filters field, which is at most 200px wide.
+- **The Filters field:** says how many of the filters inside it are set (“None”, “2 set”). From `sm` up (the window's width) it opens a popover, one filter to a row in order, with Clear All, which clears every filter in the bar, and Done; on a phone it opens a bottom sheet. A filter is a section there, its name over its control, and a yes or no is a switch. Changes apply as they're made.
+- **Folded:** every bar folds by its width. On a phone, and with `before` but no `beforeWidth`, every filter is in the Filters field, which is at most 200px wide.
+- **Search on its own row:** on a phone the search takes a row of its own whenever a button or the view shares the bar, so it never shrinks to a sliver.
 - **Period on its own row:** below about 412px of page, the period takes the row at full width, and the Filters field sits in the row under it.
 
-Four of these are defaults that use may still change: the Filters field holds only what's folded, it is named Filters, the row has no cap on how many filters it shows, and a page's search sits before the bar.
+Three of these are defaults that use may still change: the Filters field holds only what's folded, it is named Filters, and the row has no cap on how many filters it shows.
 
 ## Do and don't
 
@@ -102,9 +115,13 @@ Four of these are defaults that use may still change: the Filters field holds on
 - Don't build a second row of filters; past what fits, the bar folds into the Filters field.
 - Do build each filter with `filterItems`, so one kind of filter works the same way on every page.
 - Don't wrap the bar in your own flex row; it lays out its own parts.
-- Do pass a page's search field as `before`, so search and filters share one row.
+- Do give a page one search, the bar's `search`, so search and filters share one row.
+- Don't give a grid under the bar a search or Filters of its own; it reads the bar's.
 - Don't put a second filter or a button in `before`; it holds one control that can take the row's free width.
-- Do put a page's own buttons in `actions`, so every page's controls are on one row with the view last.
+- Do put a page's main button in `actions` and the rest in `more`, so every page's controls are on one row with the view last.
+- Don't line up several buttons in `actions`; past the main one, they go in More Actions.
+- Do pass a filter that has no control in the bar as `chips`, so the page says everything it's filtered to.
+- Don't add a row of chips of your own under the bar; it shows every set filter already.
 - Don't put the page's buttons in the page header above a filters bar, or after the view.
 - Do write a filter's all-value in Title Case, as its label is (All Utilities, All Properties, Every State, Any Status).
 - Don't write it as a sentence (“All utilities”); it's a control's text, not prose.
@@ -118,12 +135,13 @@ Four of these are defaults that use may still change: the Filters field holds on
 - `control-outlines`: the fields and the view's button are outlined in the control color, stronger on hover.
 - `drawer-edge`: the phone's bottom sheet draws a `divider` line along its top edge, the side that faces the page.
 - `flat-buttons`: Done, and any contained button in `actions`, is contained and flat.
-- `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
-- `icon-button-radius`: the view button and the popover's and sheet's close buttons take the theme radius.
+- `focus-ring`: keyboard focus, on the chips as on the fields, is a 2px ring in `palette.control.focus`, the brand blue (brand 700 in light, brand 200 in dark), 2px outside the control, instead of MUI's background tint alone.
+- `icon-button-radius`: the view and More Actions buttons and the popover's and sheet's close buttons take the theme radius.
 - `icons`: every icon is a Material Symbol through `Icon`.
-- `small-size`: the fields stay at `small`, the default, so the bar sits at 40px. The view's icon button is drawn 40px square, and the buttons in `actions` 40px tall, as tall as the fields beside them.
+- `small-size`: the fields and chips stay at `small`, the default, so the bar sits at 40px. The view's and More Actions' icon buttons are drawn 40px square, and the buttons in `actions` 40px tall, as tall as the fields beside them.
 - `control-text`: the text in its controls, fields and the view menu is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the menu, the popover and the sheet take their surface from their elevation.
+- `tabular-numerals`: a chip's figures (“Floor Area: 10K–50K sq ft”) are tabular.
 - `selected-fills-icons`: the chosen view's icon is filled in the menu.
 - `toggle-button-text`: a yes or no that's off is in `text.secondary`.
 - `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
@@ -136,6 +154,9 @@ Theme-wide departures (the palette, the type scale, the corner radius) apply too
 - A filter's field and the Filters field are read-only comboboxes, and say they open a dialog (`aria-haspopup`) and whether it's open (`aria-expanded`); Enter, Space and the down arrow open them, as a click does. Their value says what's chosen, or how many filters are set.
 - A toggle says whether it's on with `aria-pressed`, and with a check as well as its color.
 - Each popover is MUI's `Popover` with the `dialog` role, and the sheet MUI's `Drawer`; each is named by its heading, traps focus, closes on Escape and returns focus to the field.
+- The set filters are a `group` named “Active filters”; each chip's × is a delete button MUI names, and Backspace or Delete on a focused chip clears it too.
+- The search is named by its `label`.
+- More Actions is an icon button named “More Actions” that opens MUI's `Menu`. A disabled item stays focusable, so its reason, a tooltip that describes it, reaches the keyboard as well as the pointer.
 - Buttons passed as `actions` bring their own names; they follow the filters and the period in the tab order, and the view comes last.
 - A control passed as `before` brings its own accessible name: a search field with only a placeholder needs an `aria-label`.
 - The view button's name says what's chosen (“View: Dashboard”), says it opens a menu, and has its tooltip. MUI's `Menu` moves focus into the menu and closes on Escape.
