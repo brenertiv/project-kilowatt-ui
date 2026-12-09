@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { useContentWidth } from 'src/components/contentWidth';
 import { FilterBar, type FilterBarView } from 'src/components/FilterBar';
 import { listItem, menuItem, toggleItem } from 'src/components/filterItems';
@@ -30,7 +30,7 @@ function AtPageWidth({ width, children }: { width: number; children: ReactNode }
   );
 }
 
-type Parts = { filters?: boolean; period?: boolean; view?: boolean; fold?: boolean; search?: boolean; searchWidth?: number; actions?: boolean };
+type Parts = { filters?: boolean; period?: boolean; view?: boolean; search?: boolean; ownSearch?: boolean; searchWidth?: number; actions?: boolean; more?: boolean; chip?: boolean; onExport?: () => void };
 
 const types = [
   { value: 'office' as const, label: 'Office', count: 9 },
@@ -44,8 +44,9 @@ const utilities = [
 ];
 
 /** A page's bar, holding its choices in state as a page would: three filters in order of importance. */
-function Bar({ filters, period, view, fold, search, searchWidth, actions }: Parts) {
+function Bar({ filters, period, view, search, ownSearch, searchWidth, actions, more, chip, onExport }: Parts) {
   const [query, setQuery] = useState('');
+  const [attached, setAttached] = useState(chip);
   const [type, setType] = useState<('office' | 'industrial' | 'retail')[]>([]);
   const [utility, setUtility] = useState<'all' | 'electricity' | 'water'>('all');
   const [estimated, setEstimated] = useState(false);
@@ -64,8 +65,17 @@ function Bar({ filters, period, view, fold, search, searchWidth, actions }: Part
       }
       period={period ? { presets, value: chosen, onChange: setChosen, firstMonth: '2024-01', lastMonth: '2026-09' } : undefined}
       view={view ? { value: layout, options: views, onChange: setLayout } : undefined}
-      fold={fold}
+      search={search ? { label: 'Search Meters', value: query, onChange: setQuery } : undefined}
       beforeWidth={searchWidth}
+      more={
+        more
+          ? [
+              { label: 'Export CSV', icon: 'download', onClick: onExport ?? (() => {}) },
+              { label: 'Duplicate Meters', icon: 'content_copy', onClick: () => {}, disabled: true, disabledReason: 'Choose a meter to duplicate.' },
+            ]
+          : undefined
+      }
+      chips={chip && attached ? [{ id: 'attached', label: 'Attached To: Boiler 2', onClear: () => setAttached(false) }] : undefined}
       actions={
         actions ? (
           <>
@@ -77,7 +87,7 @@ function Bar({ filters, period, view, fold, search, searchWidth, actions }: Part
         ) : undefined
       }
       before={
-        search ? (
+        ownSearch ? (
           <TextField
             fullWidth
             placeholder="Search"
@@ -109,7 +119,7 @@ const meta = {
   component: FilterBar,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['TextField', 'IconButton', 'Menu', 'MenuItem', 'Popover', 'Drawer', 'Tooltip', 'Button', 'ToggleButton', 'Select', 'Switch'] },
+  parameters: { muiComponents: ['TextField', 'IconButton', 'Menu', 'MenuItem', 'Popover', 'Drawer', 'Tooltip', 'Button', 'ToggleButton', 'Select', 'Switch', 'Chip'] },
 } satisfies Meta<typeof FilterBar>;
 
 export default meta;
@@ -221,27 +231,77 @@ export const FoldedOnPhone: Story = {
   },
 };
 
-/** `fold` folds every filter into the Filters field at any width, at most 200px wide. */
-export const AlwaysFolded: Story = {
-  name: 'Always folded',
+/**
+ * Every set filter, on the row or folded, is a chip under the row that clears it, then Clear All, which clears every
+ * filter. With none set there are no chips.
+ */
+export const SetFilters: Story = {
+  name: 'Set filters as chips',
   render: () => (
-    <AtPageWidth width={1000}>
-      <Bar filters fold />
+    <AtPageWidth width={720}>
+      <Bar filters period view />
     </AtPageWidth>
   ),
-  play: async ({ canvas }) => {
-    const field = canvas.getByRole('combobox', { name: 'Filters' });
-    await expect(field.closest('.MuiTextField-root')!.getBoundingClientRect().width).toBeLessThanOrEqual(200);
-    await expect(canvas.queryByRole('combobox', { name: 'Property Type' })).toBeNull();
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Filters' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+    await userEvent.click(within(sheet).getByRole('switch', { name: 'Estimated Only' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull());
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Utility' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Water/ }));
+    const chips = canvas.getByRole('group', { name: 'Active filters' });
+    await expect(within(chips).getByText('Utility: Water')).toBeVisible();
+    await expect(within(chips).getByText('Estimated Only')).toBeVisible();
+    await userEvent.click(within(chips).getByRole('button', { name: 'Clear All' }));
+    await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+    await expect(canvas.getByRole('combobox', { name: 'Utility' })).toHaveTextContent('Energy');
   },
 };
 
-/** `before` puts a control, a search field, at the row's start, taking its free width; every filter folds beside it and the bar leaves no margin under itself. */
+/** `chips` adds a filter with no control in the bar, such as a URL parameter set from another page, after the bar's own. */
+export const OtherFilters: Story = {
+  name: 'Filters with no control',
+  render: () => (
+    <AtPageWidth width={1000}>
+      <Bar filters chip />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const chips = canvas.getByRole('group', { name: 'Active filters' });
+    await expect(within(chips).getByText('Attached To: Boiler 2')).toBeVisible();
+    await userEvent.click(within(chips).getByRole('button', { name: 'Clear All' }));
+    await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+  },
+};
+
+/**
+ * `search` is the page's one search, at the row's start: 240px least, so the filters that fit stay beside it, and
+ * 400px most, the free width past it sitting between the filters and the period.
+ */
 export const WithSearch: Story = {
-  name: 'With a search field',
+  name: 'With a search',
+  render: () => (
+    <AtPageWidth width={1200}>
+      <Bar filters search period />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const search = canvas.getByRole('textbox', { name: 'Search Meters' });
+    await userEvent.type(search, 'boiler');
+    await expect(search).toHaveValue('boiler');
+    await expect(search.closest('.MuiTextField-root')!.getBoundingClientRect().width).toBeLessThanOrEqual(400);
+    await expect(canvas.getByRole('combobox', { name: 'Utility' })).toBeVisible();
+  },
+};
+
+/** `before` puts a search of the page's own at the row's start; without `beforeWidth` every filter folds beside it, and the bar leaves no margin under itself. */
+export const WithOwnSearch: Story = {
+  name: 'With a search of its own',
   render: () => (
     <AtPageWidth width={880}>
-      <Bar filters search />
+      <Bar filters ownSearch />
     </AtPageWidth>
   ),
   play: async ({ canvas, userEvent }) => {
@@ -255,17 +315,33 @@ export const WithSearch: Story = {
   },
 };
 
-/** `beforeWidth` gives the search field a least width: the filters that fit beside it stay on the row, the rest fold. */
+/** `beforeWidth` gives a search of the page's own a least width: the filters that fit beside it stay on the row, the rest fold. */
 export const WithSearchAndFilters: Story = {
-  name: 'With a search field and filters on the row',
+  name: 'With a search of its own and filters on the row',
   render: () => (
     <AtPageWidth width={1000}>
-      <Bar filters search searchWidth={240} />
+      <Bar filters ownSearch searchWidth={240} />
     </AtPageWidth>
   ),
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Search' })).toBeVisible();
     await expect(canvas.getByRole('combobox', { name: 'Utility' })).toBeVisible();
+  },
+};
+
+/** On a phone the search takes a row of its own when a button or the view shares the bar, so it never shrinks to a sliver. */
+export const SearchOnPhone: Story = {
+  name: 'With a search on a phone',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: () => (
+    <AtPageWidth width={343}>
+      <Bar filters search view actions />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas }) => {
+    const search = canvas.getByRole('textbox', { name: 'Search Meters' });
+    const filters = canvas.getByRole('combobox', { name: 'Filters' });
+    await expect(filters.getBoundingClientRect().top).toBeGreaterThan(search.getBoundingClientRect().bottom);
   },
 };
 
@@ -311,4 +387,26 @@ export const PeriodOwnRow: Story = {
       <Bar filters period view />
     </AtPageWidth>
   ),
+};
+
+const onExport = fn();
+
+/** `more` puts the page's other buttons in one More Actions menu after the main button; a disabled item gives its reason as a tooltip. */
+export const MoreActions: Story = {
+  name: 'With More Actions',
+  render: () => (
+    <AtPageWidth width={1100}>
+      <Bar filters view actions more onExport={onExport} />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    onExport.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: 'More Actions' }));
+    const duplicate = await screen.findByRole('menuitem', { name: 'Duplicate Meters' });
+    await expect(duplicate).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.hover(duplicate);
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent('Choose a meter to duplicate.');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Export CSV' }));
+    await expect(onExport).toHaveBeenCalledOnce();
+  },
 };

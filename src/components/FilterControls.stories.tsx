@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, screen, within } from 'storybook/test';
 import { ChecklistFilter, RadioListFilter, SegmentFilter, TogglesFilter } from 'src/components/FilterControls';
 import { FilterBar } from 'src/components/FilterBar';
-import { menuItem, toggleItem } from 'src/components/filterItems';
+import { listItem, menuItem, toggleItem } from 'src/components/filterItems';
 import type { FilterGroup, FilterOption } from 'src/components/filterModel';
 
 const types: FilterOption[] = [
@@ -167,8 +167,9 @@ export const Toggle: Story = {
     return <FilterBar items={[toggleItem({ id: 'late', label: 'Late Only', checked: late, onChange: setLate })]} />;
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Late Only' }));
-    await expect(canvas.getByRole('button', { name: 'Late Only' })).toHaveAttribute('aria-pressed', 'true');
+    const toggle = canvas.getByRole('button', { name: 'Late Only', pressed: false });
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   },
 };
 
@@ -195,5 +196,40 @@ export const MenuStory: Story = {
         ]}
       />
     );
+  },
+};
+
+const statuses: FilterOption<'active' | 'invited' | 'deactivated'>[] = [
+  { value: 'active', label: 'Active', count: 18 },
+  { value: 'invited', label: 'Invited', count: 4 },
+  { value: 'deactivated', label: 'Deactivated', count: 3 },
+];
+
+/**
+ * A checklist whose default isn't all (`listItem`'s `fallback`): set only away from its default, which Clear returns
+ * it to, and named on the row by `fallbackSummary`.
+ */
+export const Defaulted: Story = {
+  render: function Render() {
+    const [status, setStatus] = useState<('active' | 'invited' | 'deactivated')[]>(['active', 'invited']);
+    return (
+      <FilterBar
+        items={[
+          listItem({ id: 'status', label: 'Status', options: statuses, value: status, onChange: setStatus, allLabel: 'All Statuses', fallback: ['active', 'invited'], fallbackSummary: 'All but Deactivated' }),
+        ]}
+      />
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole('combobox', { name: 'Status' });
+    await expect(field).toHaveValue('All but Deactivated');
+    // At its default nothing is set, so there's no chip.
+    await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+    await userEvent.click(field);
+    const popover = await screen.findByRole('dialog', { name: 'Status' });
+    await userEvent.click(within(popover).getByRole('checkbox', { name: /Invited/ }));
+    await expect(field).toHaveValue('Active');
+    await userEvent.click(within(popover).getByRole('button', { name: 'Clear' }));
+    await expect(field).toHaveValue('All but Deactivated');
   },
 };

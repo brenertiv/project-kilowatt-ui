@@ -10,15 +10,22 @@ import { listSummary, type FilterGroup, type FilterOption } from './filterModel'
 
 type Base = { id: string; label: string; width?: number };
 
-/** Pick several, as a checklist, searchable past eight options; nothing chosen is all. */
-export function listItem<T extends string>({ id, label, width, options, value, onChange, allLabel, search, groups }: Base & { options: readonly FilterOption<T>[]; value: readonly T[]; onChange: (next: T[]) => void; allLabel: string; search?: boolean; groups?: readonly FilterGroup<T>[] }): FilterBarItem {
+const sameSet = <T,>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((v) => b.includes(v));
+
+/**
+ * Pick several, as a checklist, searchable past eight options; nothing chosen is all. `fallback` is a default other
+ * than nothing chosen (everyone but the deactivated): the filter counts as set only away from it, Clear returns it
+ * there, and `fallbackSummary` names it on the row ("All but Deactivated").
+ */
+export function listItem<T extends string>({ id, label, width, options, value, onChange, allLabel, search, groups, fallback, fallbackSummary }: Base & { options: readonly FilterOption<T>[]; value: readonly T[]; onChange: (next: T[]) => void; allLabel: string; search?: boolean; groups?: readonly FilterGroup<T>[]; fallback?: readonly T[]; fallbackSummary?: string }): FilterBarItem {
+  const atFallback = fallback ? sameSet(value, fallback) : value.length === 0;
   return {
     id,
     label,
     width,
-    summary: groups?.find((g) => g.values.length === value.length && g.values.every((v) => value.includes(v)))?.label ?? listSummary(value, options, allLabel),
-    set: value.length > 0,
-    onClear: () => onChange([]),
+    summary: (atFallback && fallbackSummary) || (groups?.find((g) => g.values.length === value.length && g.values.every((v) => value.includes(v)))?.label ?? listSummary(value, options, allLabel)),
+    set: !atFallback,
+    onClear: () => onChange(fallback ? [...fallback] : []),
     control: <ChecklistFilter label={label} options={options} value={value} onChange={onChange} allLabel={allLabel} search={search} groups={groups} />,
   };
 }
