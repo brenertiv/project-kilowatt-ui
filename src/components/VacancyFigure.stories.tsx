@@ -8,9 +8,9 @@ const updated = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone
 
 /** A made-up figure's source, one short line each. */
 const source: FigureSource = {
-  source: 'Each property’s spaces and the tenant in each today',
+  source: 'Each property’s areas and the tenant in each today',
   period: 'As of today; the page’s period doesn’t apply',
-  calculation: 'The floor area of the spaces with no tenant today, as a share of the floor area of every space',
+  calculation: 'The floor area of the areas with no tenant today, as a share of the floor area of every area',
   scope: 'Every property in the current scope with floors and tenants on record',
   coverage: '3 of 4 properties have floors and tenants on record; the other 1 is left out',
   updated: updated.format(Date.UTC(2026, 10, 12)),

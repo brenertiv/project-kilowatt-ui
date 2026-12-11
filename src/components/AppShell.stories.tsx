@@ -471,6 +471,15 @@ export const Missing: Story = {
   },
 };
 
+/** On a section with no panel, nothing is docked, though the panel was left docked: hovering a rail item floats that section's panel, as undocked. */
+export const NothingDocked: Story = {
+  args: { section: 'tenant-billing' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole('button', { name: 'Data Sources' }));
+    await expect(await canvas.findByRole('navigation', { name: 'Data Sources' })).toBeVisible();
+  },
+};
+
 /** The panel undocked, for more room: hovering a rail item floats that section's panel inside the frame. The header keeps no panel buttons; clicking the current section's rail item opens its panel, whose Dock Navigation puts it back. */
 export const PanelUndocked: Story = {
   args: { defaultPanelOpen: false },

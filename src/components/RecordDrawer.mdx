@@ -8,7 +8,7 @@ import * as RecordDrawerStories from './RecordDrawer.stories';
 
 # RecordDrawer
 
-`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. It's the object's name with its kind, a Record tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Tabs`, `Accordion`, `Table`, `TextField`, `Button`, `Dialog`, `Link` and `Switch` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
+`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. It's the object's name with its kind, a Record tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Tabs`, `Accordion`, `Table`, `TextField`, `Button`, `Dialog`, `Link`, `Switch`, `Alert` and `List` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
 
 <Canvas of={RecordDrawerStories.Fields} />
 
@@ -44,7 +44,7 @@ import { RecordDrawer } from 'src/components/RecordDrawer';
 </AppShell>
 ```
 
-Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer never knows which page it serves. Format each field's `display` and `provenance` for the locale. After `onSave`, pass the updated record back, with the new values and their new provenance, and say in a `Snackbar` what the save reaches elsewhere.
+Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer never knows which page it serves. Format each field's `display` and `provenance` for the locale. After `onSave`, pass the updated record back, with the new values and their new provenance, and say in a `Snackbar` what the save reaches elsewhere. A group whose fields are another record's (a property's areas are records of their own) gives its own `save`, which Save calls with the changes in place of `onSave`.
 
 ## Variants
 
@@ -52,14 +52,20 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - **A notice** (`notice`): an `Alert` over the groups, such as that edits are a demo.
 - **An action** (`action`): a text button in the header to where the object's figures are shown, or to the object's own page.
 - **A main action** (`mainAction`): the object's main action (Fix Login, Open PDF) as an outlined button above the groups, under any `notice`. Use it when the header's `action` is the way through to the object's page, so the main action doesn't go into `notice`. The drawer asks about unsaved changes before it runs.
-- **A value that links** (`link`, `links`): a field's `link` makes its value a link that opens what it names (a meter's page, the bill behind a charge), and `links` list the objects a value names under it (a space's accounts and meters, its tenant), each opening another record in the same drawer or a page. The drawer asks about unsaved changes before following one.
+- **A value that links** (`link`, `links`): a field's `link` makes its value a link that opens what it names (a meter's page, the bill behind a charge), and `links` list the objects a value names under it (an area's accounts and meters, its tenant), each opening another record in the same drawer or a page. The drawer asks about unsaved changes before following one.
 - **Images under a value** (`media`): the property's photos or a logo, each with its `alt`, 128px wide at 4:3 under the value.
 - **The weekly hours** (`input: { kind: 'hours' }`): a building's standing week as a row per day, each a switch for open or closed with its opening and closing times. The value is `WeeklyHours`, a day's hours or `null` for closed under each of `mon` to `sun`; `display` is the app's own text for the week.
 - **Exceptions to the weekly hours** (`input: { kind: 'exceptions' }`): the one-off exceptions to a building's standing hours (a holiday, a closure) as rows of a date, a reason and the hours that day or closed, with Add Exception and a Remove on each. The value is `HoursException[]`.
+- **Linked records** (`input: { kind: 'links' }`): the records linked to this one (the meters mapped to an area) as a list, each with a `remove` button (Unmap), then a search, labelled `search`, over the rest, each with an `add` button (Map). An option's `detail` is its second line, such as where a meter is mapped now; `empty` reads while none is chosen. The value is the chosen options' values; nothing is saved until the group is.
+- **Areas** (`input: { kind: 'areas' }`): a property's areas, floor by floor under each floor's heading, a row each of Name, Type and Sq Ft with a remove button. Type lists `types` under their groups. A row `locked` names keeps a disabled remove with the reason in its tooltip (an area with a tenant, a meter or equipment in it). Add an Area adds a row under New that also takes its floor. A name is required and can't repeat on a floor; the form doesn't save until both hold. The value is `RecordAreaRow[]`.
+- **A group that saves itself** (`group.save`): for a group whose fields are another record's, Save calls the group's `save` with the changes instead of `onSave`.
+- **A field warning** (`warning`): a warning `Alert` under the field's input, given the value typed and the rest of the form, for what a change will do (a floor area under what its units add up to, a change of tenant). It shows once the field changes and while the function returns text, and doesn't stop the save.
 - **Accordions** (`record.accordions`): each group is an accordion instead of a plain section, the first open, for a record with many groups. A group being edited stays open.
 - **A deep link** (`initialEdit`): a group's id opens it ready to edit, once per record, for a link that goes straight to a value to fix.
 
 <Canvas of={RecordDrawerStories.ConfirmAValue} />
+
+<Canvas of={RecordDrawerStories.AreasInput} />
 
 <Canvas of={RecordDrawerStories.Accordions} />
 
@@ -67,6 +73,7 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 
 - **Editing**: one group is a form; the other groups stay as they are.
 - **Edit warning**: a group with `editWarning` opens a destructive dialog before its form, with Cancel first and the confirm in `error`.
+- **Warning**: a changed field whose `warning` returns text shows it under its input; Save still saves.
 - **Unsaved changes**: Close, Escape, a tab or another group's Edit asks "Discard unsaved changes?", with Keep Editing first.
 - **Read only**: a group the person can't edit keeps a disabled Edit with `cannotEditReason` in its tooltip.
 - **No activity**: the Activity tab says nothing has happened to the record yet.
@@ -85,6 +92,8 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - Don't warn on every edit; keep the dialog for values an edit overwrites.
 - Do keep the header to one `action`, and give the object's main action to `mainAction` when the header's is the way to its page.
 - Don't put a button in `notice`; it is for a note, and `mainAction` holds the button.
+- Do warn in the form, with `warning`, when a change reaches past its field: a floor area under its units', a new tenant.
+- Don't block a save with a warning; it says what will happen, and the person decides.
 - Do say after a save what it reaches elsewhere, in a `Snackbar`.
 - Don't close the drawer on Save; the person may want the next group.
 
@@ -117,6 +126,9 @@ Theme-wide departures (the surface levels, the intents, the theme radius) apply 
 - Each day's switch in the weekly hours is named for its day ("Monday open"), and the week is a `fieldset` named by the field's label.
 - Each exception's open switch is named for its date ("Open on 2026-11-26"), and its Remove names the date too.
 - Each Edit is named for its group ("Edit Building details"); a disabled one's reason is in a tooltip on a wrapper, since a disabled button fires no events.
+- A field's warning is an `Alert` with `role="status"`, so it's announced as it appears.
+- A linked record's Map and Unmap are named for the record ("Unmap Electricity · Main"); the chosen ones and the search results are lists named by the field and the search.
+- An area's fields are named for the area ("Type of Suite 1201", "Name of the new area"), its remove too ("Remove Suite 1201"); a locked row's reason is in a tooltip on a wrapper. The areas are a `fieldset` named by the field's label, each floor under an `h4`.
 - The dialogs are named by their titles and described by their text.
 - Name the `AppShell` `detail` with `detailLabel`, such as the object's name.
 

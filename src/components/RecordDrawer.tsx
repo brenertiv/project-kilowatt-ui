@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import Accordion from '@mui/material/Accordion';
+import Alert from '@mui/material/Alert';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
@@ -18,6 +19,7 @@ import Link from '@mui/material/Link';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
+import ListSubheader from '@mui/material/ListSubheader';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
@@ -32,7 +34,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Icon } from '../icons';
 
-/** How a field is edited, when it is: a text, number or date field, a select, a multiple select, a building's standing weekly hours, or the exceptions to them. */
+/** How a field is edited, when it is: a text, number or date field, a select, a multiple select, a building's standing weekly hours, the exceptions to them, records linked to this one, or a property's areas. */
 export type RecordFieldInput =
   | { kind: 'text' }
   | { kind: 'number'; unit?: string; min?: number }
@@ -40,7 +42,18 @@ export type RecordFieldInput =
   | { kind: 'select'; options: { value: string; label: string }[] }
   | { kind: 'multi'; options: { value: string; label: string }[] }
   | { kind: 'hours' }
-  | { kind: 'exceptions' };
+  | { kind: 'exceptions' }
+  /**
+   * Records linked to this one, as a list: each chosen one with a `remove` button, then a search (`search` is its
+   * label) over the rest, each with an `add` button. `detail` is an option's second line (where a meter is mapped
+   * now); `empty` reads while none is chosen. The value is the chosen options' values.
+   */
+  | { kind: 'links'; options: { value: string; label: string; detail?: string }[]; add: string; remove: string; search: string; empty: string }
+  /** A property's areas, a row each, floor by floor: `types` are the Type select's options under their groups; `locked` says, by row id, why a row can't be removed. The value is `RecordAreaRow[]`. */
+  | { kind: 'areas'; types: { value: string; label: string; group: string }[]; locked: Record<string, string> };
+
+/** One area in an `areas` input: `floor` is the heading its row sits under; a row being added has no `id` and takes a `floorNumber`; `area` is its size in sq ft, `null` for none on record. */
+export type RecordAreaRow = { id?: string; name: string; floor: string; floorNumber?: number; type: string; area: number | null };
 
 /** A day's opening and closing times, as `HH:MM`. */
 export type HoursSpan = { open: string; close: string };
@@ -51,8 +64,8 @@ export type WeeklyHours = Record<Weekday, HoursSpan | null>;
 /** A one-off exception to the weekly hours: a date (`YYYY-MM-DD`), what it is ("Thanksgiving"), and the hours that day, `null` closed. */
 export type HoursException = { date: string; name: string; hours: HoursSpan | null };
 
-/** A field's value as recorded: a string (a date as `YYYY-MM-DD`), a number, the chosen values of a multiple select, the standing weekly hours, the exceptions to them, or `null` for nothing on record. */
-export type RecordFieldValue = string | number | string[] | HoursException[] | WeeklyHours | null;
+/** A field's value as recorded: a string (a date as `YYYY-MM-DD`), a number, the chosen values of a multiple select or links, the standing weekly hours, the exceptions to them, a property's areas, or `null` for nothing on record. */
+export type RecordFieldValue = string | number | string[] | HoursException[] | WeeklyHours | RecordAreaRow[] | null;
 
 /** A link from a field's value: another record, which opens in the same drawer, or a page. */
 export type RecordLink = {
@@ -77,10 +90,16 @@ export type RecordField = {
   confirm?: boolean;
   /** Makes the value a link that opens what it names: a meter's page, the bill behind a charge. Default none: the value is text. */
   link?: RecordLink;
-  /** Objects the value names, each a link under it that opens its own record or page: a space's accounts and meters, its tenant. Default none. */
+  /** Objects the value names, each a link under it that opens its own record or page: an area's accounts and meters, its tenant. Default none. */
   links?: RecordLink[];
   /** Images the value is, shown under it: the property's photos, a logo. Each needs its `alt`. Default none. */
   media?: { src: string; alt: string }[];
+  /**
+   * A warning under the field's input in the group's form, given the value typed and the rest of the form (field id to
+   * value): what the change will do, such as a floor area past the building's. Shown once the field changes and while
+   * it returns text; it doesn't stop the save. Default none.
+   */
+  warning?: (value: RecordFieldValue, draft: Record<string, RecordFieldValue>) => string | undefined;
 };
 
 export type RecordGroup = {
@@ -94,6 +113,8 @@ export type RecordGroup = {
   cannotEditReason?: string;
   /** A destructive warning before the form opens, for a group whose values editing replaces (values recorded on a survey). */
   editWarning?: { title: string; text: string; confirmLabel: string };
+  /** Saves the group itself, for a group whose fields are another record's (a property's areas are records of their own): Save calls it with the changes in place of the drawer's `onSave`. Default none. */
+  save?: (changes: RecordChange[]) => void;
 };
 
 export type RecordActivityEntry = {
@@ -126,7 +147,7 @@ export type RecordDrawerProps = {
   record: RecordDrawerRecord;
   /** Called by Close, and by Escape, after the person decides about unsaved changes. */
   onClose: () => void;
-  /** Called with a group and the fields that changed, none if nothing did. Say what the save reaches elsewhere in a `Snackbar`. */
+  /** Called with a group and the fields that changed, none if nothing did, unless the group has its own `save`. Say what the save reaches elsewhere in a `Snackbar`. */
   onSave: (group: RecordGroup, changes: RecordChange[]) => void;
   /** Called by a field's Confirm. Default none: fields marked `confirm` show no Confirm and Correct. */
   onConfirm?: (field: RecordField) => void;
@@ -215,7 +236,8 @@ export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainA
   const save = (group: RecordGroup) => {
     const changes = group.fields.filter((f) => f.input && !same(draft[f.id] ?? null, f.value)).map((f) => ({ fieldId: f.id, value: draft[f.id] ?? null }));
     cancel();
-    onSave(group, changes);
+    if (group.save) group.save(changes);
+    else onSave(group, changes);
   };
   const requestClose = () => guard(onClose);
 
@@ -419,7 +441,7 @@ function GroupView({ group, editing, draft, setDraft, onEdit, onSave, onCancel, 
         >
           {group.fields.map((field) =>
             field.input ? (
-              <FieldInput key={field.id} field={field} input={field.input} value={draft[field.id] ?? null} onChange={(value) => setDraft({ ...draft, [field.id]: value })} />
+              <FieldForm key={field.id} field={field} input={field.input} draft={draft} setDraft={setDraft} />
             ) : (
               <div key={field.id}>
                 <Typography variant="caption" component="p" color="textSecondary">
@@ -498,6 +520,22 @@ function GroupView({ group, editing, draft, setDraft, onEdit, onSave, onCancel, 
   );
 }
 
+/** A field's input in the group's form, and its `warning` under it once the field has changed. */
+function FieldForm({ field, input, draft, setDraft }: { field: RecordField; input: RecordFieldInput; draft: Draft; setDraft: (draft: Draft) => void }) {
+  const value = draft[field.id] ?? null;
+  const warning = !same(value, field.value) ? field.warning?.(value, draft) : undefined;
+  return (
+    <Stack sx={{ gap: 1 }}>
+      <FieldInput field={field} input={input} value={value} onChange={(next) => setDraft({ ...draft, [field.id]: next })} />
+      {warning && (
+        <Alert severity="warning" role="status">
+          {warning}
+        </Alert>
+      )}
+    </Stack>
+  );
+}
+
 function FieldInput({ field, input, value, onChange }: { field: RecordField; input: RecordFieldInput; value: RecordFieldValue; onChange: (value: RecordFieldValue) => void }) {
   switch (input.kind) {
     case 'text':
@@ -555,6 +593,10 @@ function FieldInput({ field, input, value, onChange }: { field: RecordField; inp
       return <HoursInput label={field.label} value={isWeek(value) ? value : emptyWeek} onChange={onChange} />;
     case 'exceptions':
       return <ExceptionsInput label={field.label} value={isExceptions(value) ? value : []} onChange={onChange} />;
+    case 'links':
+      return <LinksInput label={field.label} input={input} value={Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []} onChange={onChange} />;
+    case 'areas':
+      return <AreasInput label={field.label} input={input} value={isAreaRows(value) ? value : []} onChange={onChange} />;
   }
 }
 
@@ -625,6 +667,221 @@ function ExceptionsInput({ label, value, onChange }: { label: string; value: Hou
       <Box>
         <Button startIcon={<Icon name="add" />} onClick={() => onChange([...value, { date: firstOfNextMonth(), name: '', hours: null }])}>
           Add Exception
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
+/**
+ * Records linked to this one (the meters mapped to an area): the chosen ones, each with its remove button, then a
+ * search over the rest, each with its add button. Nothing is saved until the group is.
+ */
+function LinksInput({ label, input, value, onChange }: { label: string; input: Extract<RecordFieldInput, { kind: 'links' }>; value: string[]; onChange: (value: string[]) => void }) {
+  const [term, setTerm] = useState('');
+  const chosen = value.map((v) => input.options.find((o) => o.value === v)).filter((o) => o !== undefined);
+  const words = term.trim().toLowerCase();
+  const rest = input.options.filter((o) => !value.includes(o.value) && (!words || `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(words)));
+  const row = (option: { value: string; label: string; detail?: string }, action: string, onClick: () => void, last: boolean) => (
+    <ListItem
+      key={option.value}
+      disableGutters
+      divider={!last}
+      secondaryAction={
+        <Button onClick={onClick} aria-label={`${action} ${option.label}`}>
+          {action}
+        </Button>
+      }
+    >
+      <ListItemText primary={option.label} secondary={option.detail} slotProps={{ primary: { variant: 'body2' }, secondary: { variant: 'caption' } }} />
+    </ListItem>
+  );
+  return (
+    <Stack component="fieldset" sx={{ gap: 1, border: 0, p: 0, m: 0, minWidth: 0 }}>
+      <Typography component="legend" variant="caption" color="textSecondary" sx={{ mb: 1 }}>
+        {label}
+      </Typography>
+      {chosen.length > 0 ? (
+        <List disablePadding aria-label={label}>
+          {chosen.map((o, i) => row(o, input.remove, () => onChange(value.filter((v) => v !== o.value)), i === chosen.length - 1))}
+        </List>
+      ) : (
+        <Typography variant="body2" color="textSecondary">
+          {input.empty}
+        </Typography>
+      )}
+      <TextField
+        label={input.search}
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+        fullWidth
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Icon name="search" />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      <List disablePadding aria-label={input.search} sx={{ maxHeight: (t) => t.spacing(30), overflowY: 'auto' }}>
+        {rest.map((o, i) => row(o, input.add, () => onChange([...value, o.value]), i === rest.length - 1))}
+        {rest.length === 0 && (
+          <ListItem disableGutters>
+            <ListItemText primary="No match" slotProps={{ primary: { variant: 'body2', color: 'textSecondary' } }} />
+          </ListItem>
+        )}
+      </List>
+    </Stack>
+  );
+}
+
+const isAreaRows = (value: RecordFieldValue): value is RecordAreaRow[] => Array.isArray(value) && value.every((row) => typeof row === 'object' && row !== null && 'floor' in row);
+
+/**
+ * A property's areas, floor by floor: each row's Name, Type and Sq Ft, and a remove button, disabled with its reason on
+ * a row the input locks. Add an Area adds a row under New, which also takes its floor. A name is required, and two
+ * areas on a floor can't share one; the form doesn't save until both hold.
+ */
+function AreasInput({ label, input, value, onChange }: { label: string; input: Extract<RecordFieldInput, { kind: 'areas' }>; value: RecordAreaRow[]; onChange: (value: RecordAreaRow[]) => void }) {
+  const set = (index: number, next: Partial<RecordAreaRow>) => onChange(value.map((row, i) => (i === index ? { ...row, ...next } : row)));
+  const floorOf = (row: RecordAreaRow) => (row.id ? row.floor : `Floor ${row.floorNumber ?? ''}`);
+  const clash = (row: RecordAreaRow, index: number) =>
+    Boolean(row.name.trim()) && value.some((other, i) => i !== index && floorOf(other) === floorOf(row) && other.name.trim().toLowerCase() === row.name.trim().toLowerCase());
+  const groups = [...new Set(input.types.map((t) => t.group))];
+  const floors = [...new Set(value.filter((row) => row.id).map((row) => row.floor))];
+  const fields = (row: RecordAreaRow, index: number) => {
+    const named = row.name.trim() || 'the new area';
+    const taken = clash(row, index);
+    const reason = row.id ? input.locked[row.id] : undefined;
+    const remove = (
+      <IconButton aria-label={`Remove ${named}`} disabled={Boolean(reason)} onClick={() => onChange(value.filter((_, i) => i !== index))}>
+        <Icon name="delete" />
+      </IconButton>
+    );
+    const floorField = (
+      <TextField
+        label="Floor"
+        type="number"
+        required
+        value={row.floorNumber ?? ''}
+        onChange={(event) => set(index, { floorNumber: event.target.value === '' ? undefined : Number(event.target.value) })}
+        slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric', 'aria-label': `Floor of ${named}` } }}
+        sx={{ flex: 1, minWidth: 0 }}
+      />
+    );
+    const nameField = (
+      <TextField
+        label="Name"
+        required
+        value={row.name}
+        error={taken}
+        helperText={taken ? 'Already on this floor' : undefined}
+        onChange={(event) => set(index, { name: event.target.value })}
+        slotProps={{
+          htmlInput: {
+            'aria-label': row.id ? `Name of ${named}` : 'Name of the new area',
+            // The form's own validation holds the save while a name repeats on its floor.
+            ref: (el: HTMLInputElement | null) => el?.setCustomValidity(taken ? 'Another area on this floor has this name.' : ''),
+          },
+        }}
+        sx={{ flex: 2, minWidth: 0 }}
+      />
+    );
+    const typeField = (
+      <TextField
+        select
+        label="Type"
+        required
+        value={row.type}
+        onChange={(event) => set(index, { type: event.target.value })}
+        slotProps={{ htmlInput: { 'aria-label': `Type of ${named}` } }}
+        sx={{ flex: 2, minWidth: 0 }}
+      >
+        {groups.flatMap((group) => [
+          <ListSubheader key={`group-${group}`}>{group}</ListSubheader>,
+          ...input.types
+            .filter((t) => t.group === group)
+            .map((t) => (
+              <MenuItem key={t.value} value={t.value}>
+                {t.label}
+              </MenuItem>
+            )),
+        ])}
+      </TextField>
+    );
+    const sizeField = (
+      <TextField
+        label="Sq Ft"
+        type="number"
+        value={row.area ?? ''}
+        onChange={(event) => set(index, { area: event.target.value === '' ? null : Number(event.target.value) })}
+        slotProps={{ htmlInput: { min: 0, inputMode: 'numeric', 'aria-label': `Square feet of ${named}` } }}
+        sx={{ flex: 1.5, minWidth: 0 }}
+      />
+    );
+    // A disabled button fires no events, so the tooltip wraps it (MUI → Tooltip → Disabled elements).
+    const removeButton = reason ? (
+      <Tooltip title={reason}>
+        <span>{remove}</span>
+      </Tooltip>
+    ) : (
+      remove
+    );
+    const line = { gap: 1, alignItems: 'flex-start' };
+    // An area on record reads on one line under its floor; a new one also takes its floor, so it has two.
+    return row.id ? (
+      <Stack key={row.id} direction="row" sx={line}>
+        {nameField}
+        {typeField}
+        {sizeField}
+        {removeButton}
+      </Stack>
+    ) : (
+      <Stack key={`new-${index}`} sx={{ gap: 1.5 }}>
+        <Stack direction="row" sx={line}>
+          {floorField}
+          {nameField}
+          {removeButton}
+        </Stack>
+        <Stack direction="row" sx={line}>
+          {typeField}
+          {sizeField}
+        </Stack>
+      </Stack>
+    );
+  };
+  const added = value.map((row, index) => ({ row, index })).filter(({ row }) => !row.id);
+  return (
+    <Stack component="fieldset" sx={{ gap: 2, border: 0, p: 0, m: 0, minWidth: 0 }}>
+      <Typography component="legend" variant="caption" color="textSecondary" sx={{ mb: 1 }}>
+        {label}
+      </Typography>
+      {value.length === 0 && (
+        <Typography variant="body2" color="textSecondary">
+          No areas on record.
+        </Typography>
+      )}
+      {floors.map((floor) => (
+        <Stack key={floor} sx={{ gap: 1.5 }}>
+          <Typography variant="subtitle2" component="h4">
+            {floor}
+          </Typography>
+          {value.map((row, index) => (row.id && row.floor === floor ? fields(row, index) : null))}
+        </Stack>
+      ))}
+      {added.length > 0 && (
+        <Stack sx={{ gap: 1.5 }}>
+          <Typography variant="subtitle2" component="h4">
+            New
+          </Typography>
+          {added.map(({ row, index }) => fields(row, index))}
+        </Stack>
+      )}
+      <Box>
+        <Button startIcon={<Icon name="add" />} onClick={() => onChange([...value, { name: '', floor: '', floorNumber: 1, type: '', area: null }])}>
+          Add an Area
         </Button>
       </Box>
     </Stack>
