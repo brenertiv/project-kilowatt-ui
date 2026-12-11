@@ -5,7 +5,7 @@ import Snackbar from '@mui/material/Snackbar';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import highpoint1 from 'src/fixtures/images/highpoint-1.jpg';
-import { RecordDrawer, type HoursException, type RecordChange, type RecordDrawerProps, type RecordDrawerRecord, type RecordGroup, type WeeklyHours } from 'src/components/RecordDrawer';
+import { RecordDrawer, type HoursException, type RecordAreaRow, type RecordChange, type RecordDrawerProps, type RecordDrawerRecord, type RecordGroup, type WeeklyHours } from 'src/components/RecordDrawer';
 import { sampleRecord } from 'src/fixtures/records';
 
 /** Applies a group's changes to the record, as the app would after saving, with the new provenance. */
@@ -33,15 +33,15 @@ function applied(record: RecordDrawerRecord, group: RecordGroup, changes: Record
 /** Stands in for opening another record or a page; the Field links story's play function checks it. */
 const follow = fn();
 
-/** A synthetic space's record: values that link to other records and a page, and the property's photos under a value. */
+/** A synthetic area's record: values that link to other records and a page, and the property's photos under a value. */
 const spaceRecord: RecordDrawerRecord = {
-  id: 'space-1201',
+  id: 'area-1201',
   name: 'Suite 1201',
-  kind: 'Space',
+  kind: 'Area',
   groups: [
     {
       id: 'details',
-      label: 'Space details',
+      label: 'Area details',
       editable: false,
       fields: [
         { id: 'property', label: 'Property', value: 'Harbor Point', display: 'Harbor Point', provenance: 'Recorded at setup, Feb 3, 2025', link: { label: 'Harbor Point', onOpen: () => follow('prop-harbor-point') }, media: [{ src: highpoint1, alt: 'Harbor Point from the street' }] },
@@ -100,6 +100,113 @@ const weekRecord: RecordDrawerRecord = {
   activity: [],
 };
 
+/** A synthetic property's size, whose floor area warns once it's changed to less than its units add up to. */
+const sizeRecord: RecordDrawerRecord = {
+  id: 'prop-alder-court',
+  name: 'Alder Court',
+  kind: 'Property',
+  groups: [
+    {
+      id: 'size',
+      label: 'Size',
+      editable: true,
+      fields: [
+        {
+          id: 'area',
+          label: 'Gross floor area',
+          value: 96000,
+          display: '96,000 sq ft',
+          provenance: 'Recorded at setup, Apr 14, 2025',
+          input: { kind: 'number', unit: 'sq ft', min: 0 },
+          warning: (value) => (typeof value === 'number' && value < 82000 ? 'Less than the 82,000 sq ft its units add up to.' : undefined),
+        },
+      ],
+    },
+  ],
+  activity: [],
+};
+
+/** A synthetic area's record whose meters are mapped from it: the chosen ones to unmap, a search over the property's others to map. */
+const linksRecord: RecordDrawerRecord = {
+  id: 'area-mech-b1',
+  name: 'Mechanical Room B1',
+  kind: 'Area',
+  groups: [
+    {
+      id: 'meters',
+      label: 'Meters',
+      editable: true,
+      fields: [
+        {
+          id: 'meters',
+          label: 'Meters located here',
+          value: ['m-main'],
+          display: 'Electricity · Main',
+          provenance: 'Changed by Avery Lin, Oct 2, 2025, 3:14 PM',
+          input: {
+            kind: 'links',
+            options: [
+              { value: 'm-main', label: 'Electricity · Main', detail: 'Mechanical Room B1' },
+              { value: 'm-gas', label: 'Gas · Boiler Plant', detail: 'Roof' },
+              { value: 'm-water', label: 'Water · Domestic', detail: 'Not mapped' },
+            ],
+            add: 'Map',
+            remove: 'Unmap',
+            search: 'Search Meters',
+            empty: 'No meters mapped here.',
+          },
+        },
+      ],
+    },
+  ],
+  activity: [],
+};
+
+const areaRows: RecordAreaRow[] = [
+  { id: 'a-1201', name: 'Suite 1201', floor: 'Floor 12', type: 'suite', area: 9400 },
+  { id: 'a-1202', name: 'Suite 1202', floor: 'Floor 12', type: 'suite', area: 6100 },
+  { id: 'a-b1', name: 'Mechanical Room B1', floor: 'Basement', type: 'mechanical', area: 1800 },
+];
+
+/** Stands in for the areas' own store, which saves the Areas group; the Areas story's play function checks it. */
+const saveAreas = fn();
+
+/** A synthetic property whose areas are records of their own, so its Areas group saves itself. */
+const areasRecord: RecordDrawerRecord = {
+  id: 'prop-harbor-point',
+  name: 'Harbor Point',
+  kind: 'Property',
+  groups: [
+    {
+      id: 'areas',
+      label: 'Areas',
+      editable: true,
+      save: saveAreas,
+      fields: [
+        {
+          id: 'areas',
+          label: 'Areas',
+          value: areaRows,
+          display: '3 areas on 2 floors',
+          provenance: 'Recorded at setup, Feb 3, 2025',
+          input: {
+            kind: 'areas',
+            types: [
+              { value: 'suite', label: 'Suite', group: 'Tenant Space' },
+              { value: 'office', label: 'Office', group: 'Tenant Space' },
+              { value: 'lobby', label: 'Lobby', group: 'Common Area' },
+              { value: 'mechanical', label: 'Mechanical Room', group: 'Base Building' },
+              { value: 'storage', label: 'Storage', group: 'Base Building' },
+            ],
+            locked: { 'a-1201': 'Northwind Logistics leases it' },
+          },
+        },
+      ],
+    },
+  ],
+  activity: [],
+};
+
 /** The drawer as an app holds it: the record in state, updated on Save, with a snackbar saying what was saved. */
 function Stateful(props: RecordDrawerProps) {
   const [record, setRecord] = useState(props.record);
@@ -129,7 +236,7 @@ const meta = {
   component: RecordDrawer,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Tabs', 'Tab', 'Accordion', 'Table', 'TextField', 'Dialog', 'Link', 'Switch'] },
+  parameters: { muiComponents: ['Tabs', 'Tab', 'Accordion', 'Table', 'TextField', 'Dialog', 'Link', 'Switch', 'Alert', 'List'] },
   decorators: [
     (Story) => (
       <Paper component="aside" elevation={2} aria-label="Harbor Point" sx={{ display: 'flex', width: 440, height: 640, borderRadius: 1, overflow: 'hidden' }}>
@@ -265,6 +372,65 @@ export const WeeklyHoursInput: Story = {
     await userEvent.click(saturday);
     await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
     await expect(args.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'hours' }), [expect.objectContaining({ fieldId: 'weekly', value: expect.objectContaining({ sat: { open: '08:00', close: '18:00' }, sun: null }) })]);
+  },
+};
+
+/** A field's `warning`: once the field changes, a warning under its input says what the change will do, such as a floor area under what its units add up to. It doesn't stop the save. */
+export const FieldWarning: Story = {
+  name: 'Field warning',
+  args: { record: sizeRecord },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Size' }));
+    await expect(canvas.queryByRole('status')).toBeNull();
+    const area = canvas.getByRole('spinbutton', { name: 'Gross floor area' });
+    await userEvent.clear(area);
+    await userEvent.type(area, '78000');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Less than the 82,000 sq ft its units add up to.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'size' }), [{ fieldId: 'area', value: 78000 }]);
+  },
+};
+
+/** Linked records (`input: { kind: 'links' }`): the meters mapped to an area, each with Unmap, then a search over the rest, each with Map. Nothing is saved until the group is. */
+export const LinksInput: Story = {
+  name: 'Linked records',
+  args: { record: linksRecord },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Meters' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Unmap Electricity · Main' }));
+    await expect(canvas.getByText('No meters mapped here.')).toBeVisible();
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Search Meters' }), 'gas');
+    await expect(canvas.queryByRole('button', { name: 'Map Water · Domestic' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Map Gas · Boiler Plant' }));
+    await expect(within(canvas.getByRole('list', { name: 'Meters located here' })).getByText('Gas · Boiler Plant')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(args.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'meters' }), [{ fieldId: 'meters', value: ['m-gas'] }]);
+  },
+};
+
+/**
+ * A property's areas (`input: { kind: 'areas' }`), floor by floor: Name, Type and Sq Ft, and a remove button, disabled
+ * with its reason on a locked row. Add an Area adds a row that also takes its floor. The areas are records of their
+ * own, so the group's `save` saves them, in place of `onSave`.
+ */
+export const AreasInput: Story = {
+  name: 'Areas, saved by the group',
+  args: { record: areasRecord },
+  play: async ({ args, canvas, userEvent }) => {
+    saveAreas.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Areas' }));
+    await expect(canvas.getByRole('heading', { level: 4, name: 'Floor 12' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Remove Suite 1201' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove Suite 1202' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add an Area' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Name of the new area' }), 'Bike Room');
+    await userEvent.click(canvas.getAllByRole('combobox', { name: /Type/ }).at(-1)!);
+    await userEvent.click(await screen.findByRole('option', { name: 'Storage' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(saveAreas).toHaveBeenCalledWith([
+      { fieldId: 'areas', value: [areaRows[0], areaRows[2], { name: 'Bike Room', floor: '', floorNumber: 1, type: 'storage', area: null }] },
+    ]);
+    await expect(args.onSave).not.toHaveBeenCalled();
   },
 };
 

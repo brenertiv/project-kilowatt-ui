@@ -10,17 +10,17 @@ import { TruncatedText } from './TruncatedText';
 import { useSlotColor } from './TypeChip';
 import { chartRadius } from '../charts/shape';
 
-/** One space on a floor: a tenant space (leased or vacant) or a common area. */
+/** One area on a floor: a tenant area (leased or vacant) or a common area. */
 export type StackingSpace = {
   /** Unique within the plan. */
   id: string;
-  /** The space's name, shown first: `Suite 1201`, `Lobby`. */
+  /** The area's name, shown first: `Suite 1201`, `Lobby`. */
   name: string;
-  /** Floor area in sq ft, which sizes the space on its row. Default: none, “No area on record”, and the space takes a third of the row's smallest sized space. */
+  /** Floor area in sq ft, which sizes the area on its row. Default: none, “No area on record”, and the area takes a third of the row's smallest sized area. */
   area?: number;
-  /** The tenant's name, which marks the space leased. Default: none, and a tenant space reads “Vacant”. */
+  /** The tenant's name, which marks the area leased. Default: none, and a tenant area reads “Vacant”. */
   tenant?: string;
-  /** `'tenant'` for a leasable space, `'common'` for a common area, which is never leased or vacant. Default `'tenant'`. */
+  /** `'tenant'` for a leasable area, `'common'` for a common area, which is never leased or vacant. Default `'tenant'`. */
   kind?: 'tenant' | 'common';
   /** What a common area is, shown in place of a tenant: `Lobby`, `Mechanical`. Default: none. */
   type?: string;
@@ -32,22 +32,22 @@ export type StackingFloor = {
   key: string;
   /** The row's label at the left: `Roof`, `12`. */
   label: string;
-  /** The floor's spaces, in the order they're drawn left to right. */
+  /** The floor's areas, in the order they're drawn left to right. */
   spaces: StackingSpace[];
 };
 
 export type StackingPlanCardProps = {
   /** The building's name: the card's title, and part of the plan's accessible name. */
   name: string;
-  /** The floors, top down. `null` when the building has no floors or spaces on record, and the card says so under its title. */
+  /** The floors, top down. `null` when the building has no floors or areas on record, and the card says so under its title. */
   floors: StackingFloor[] | null;
-  /** Opens a space's record. Default: none, and the spaces aren't controls. */
+  /** Opens an area's record. Default: none, and the areas aren't controls. */
   onOpen?: (space: StackingSpace) => void;
 };
 
 const whole = new Intl.NumberFormat();
 
-/** What a space says under its name: its tenant, “Vacant”, or its type for a common area. */
+/** What an area says under its name: its tenant, “Vacant”, or its type for a common area. */
 export const occupantOf = (space: StackingSpace) => (space.kind === 'common' ? (space.type ?? 'Common area') : (space.tenant ?? 'Vacant'));
 
 /** The leased tint: the first series slot at MUI's `action.selectedOpacity`, as `TypeChip` tints its square, read from the scheme on screen. */
@@ -69,19 +69,19 @@ function Swatch({ tint, label }: { tint?: (theme: Theme) => string; label: strin
 }
 
 /**
- * One building's stacking plan: its floors from the roof down, each a row of its spaces sized by floor area,
- * every space naming itself, its occupant (the tenant, “Vacant”, or its type for a common area) and its area.
- * The header counts the floors that hold tenant spaces and the spaces leased. A common area has no area on
- * record, so it takes a third of its row's smallest sized space and says so. With `onOpen`, each space is a
+ * One building's stacking plan: its floors from the roof down, each a row of its areas sized by floor area,
+ * every area naming itself, its occupant (the tenant, “Vacant”, or its type for a common area) and its size.
+ * The header counts the floors that hold tenant areas and the areas leased. A common area has no area on
+ * record, so it takes a third of its row's smallest sized area and says so. With `onOpen`, each area is a
  * button that opens its record.
  *
  * Leased and vacant are a positive and its negative, so they don't take two colors (Rules → Charts): a leased
- * space is tinted with the first `chart.series` slot at `action.selectedOpacity`, as `TypeChip` tints its square,
- * and a vacant space or common area is the bare card surface. Every space has the same `border.level2` outline
- * and a hard corner, and the spaces sit 4px apart, so no edge is drawn twice. The words carry the state, so
+ * area is tinted with the first `chart.series` slot at `action.selectedOpacity`, as `TypeChip` tints its square,
+ * and a vacant area or common area is the bare card surface. Every area has the same `border.level2` outline
+ * and a hard corner, and the areas sit 4px apart, so no edge is drawn twice. The words carry the state, so
  * nothing rests on the tint (Rules → Accessibility), and the legend names both.
  *
- * @summary A building's floors as rows of spaces sized by area, leased spaces tinted, each naming its occupant.
+ * @summary A building's floors as rows of areas sized by floor area, leased areas tinted, each naming its occupant.
  * @import import { StackingPlanCard } from 'src/components/StackingPlan';
  */
 export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps) {
@@ -95,8 +95,8 @@ export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps
         title={<TruncatedText>{name}</TruncatedText>}
         subheader={
           floors
-            ? `${whole.format(tenantFloors)} ${tenantFloors === 1 ? 'floor' : 'floors'} · ${whole.format(leased)} of ${whole.format(tenantSpaces.length)} spaces leased`
-            : 'No floors or spaces recorded.'
+            ? `${whole.format(tenantFloors)} ${tenantFloors === 1 ? 'floor' : 'floors'} · ${whole.format(leased)} of ${whole.format(tenantSpaces.length)} areas leased`
+            : 'No floors or areas recorded.'
         }
       />
       {floors && (
@@ -104,8 +104,8 @@ export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps
           <Stack component="figure" aria-label={`${name} stacking plan`} spacing={0.5} sx={{ m: 0 }}>
             {floors.map((floor) => {
               const sized = floor.spaces.filter((space) => space.area);
-              // A common area has no area on record: beside sized spaces it takes a third of the smallest, so it never
-              // crowds them; on a row with no sized space the spaces share the row evenly.
+              // A common area has no area on record: beside sized areas it takes a third of the smallest, so it never
+              // crowds them; on a row with no sized area the areas share the row evenly.
               const unsized = sized.length ? Math.min(...sized.map((space) => space.area ?? 0)) / 3 : 1;
               return (
                 <Stack key={floor.key} direction="row" spacing={1} sx={{ alignItems: 'stretch' }}>
@@ -128,7 +128,7 @@ export function StackingPlanCard({ name, floors, onOpen }: StackingPlanCardProps
                           </Typography>
                         </>
                       );
-                      // One outline per space, a hard corner, and the leased tint; a vacant space or common area keeps the card surface.
+                      // One outline per area, a hard corner, and the leased tint; a vacant area or common area keeps the card surface.
                       const box = {
                         width: '100%',
                         height: '100%',

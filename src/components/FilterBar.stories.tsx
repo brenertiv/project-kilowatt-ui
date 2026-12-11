@@ -128,7 +128,7 @@ type Story = StoryObj<typeof meta>;
 /** Every filter on one row in order of importance, the period and the view at its right. A filter opens its own control under it. */
 export const Full: Story = {
   render: () => (
-    <AtPageWidth width={1000}>
+    <AtPageWidth width={1120}>
       <Bar filters period view />
     </AtPageWidth>
   ),
@@ -191,7 +191,7 @@ export const View: Story = {
 export const PartlyFolded: Story = {
   name: 'Partly folded',
   render: () => (
-    <AtPageWidth width={720}>
+    <AtPageWidth width={840}>
       <Bar filters period view />
     </AtPageWidth>
   ),
@@ -232,18 +232,21 @@ export const FoldedOnPhone: Story = {
 };
 
 /**
- * Every set filter, on the row or folded, is a chip under the row that clears it, then Clear All, which clears every
- * filter. With none set there are no chips.
+ * Every set filter, on the row or folded, is a chip under the row that clears it. Clear All, which clears every
+ * filter, stands on the row after the filters and the Filters field while one is set; its room is kept either way, so
+ * setting a filter folds nothing more. With none set there are no chips and no Clear All.
  */
 export const SetFilters: Story = {
   name: 'Set filters as chips',
   render: () => (
-    <AtPageWidth width={720}>
+    <AtPageWidth width={840}>
       <Bar filters period view />
     </AtPageWidth>
   ),
   play: async ({ canvas, userEvent }) => {
     await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Clear All' })).toBeNull();
+    const onRow = canvas.getAllByRole('combobox').length;
     await userEvent.click(canvas.getByRole('combobox', { name: 'Filters' }));
     const sheet = await screen.findByRole('dialog', { name: 'Filters' });
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Estimated Only' }));
@@ -254,8 +257,11 @@ export const SetFilters: Story = {
     const chips = canvas.getByRole('group', { name: 'Active filters' });
     await expect(within(chips).getByText('Utility: Water')).toBeVisible();
     await expect(within(chips).getByText('Estimated Only')).toBeVisible();
-    await userEvent.click(within(chips).getByRole('button', { name: 'Clear All' }));
+    await expect(within(chips).queryByRole('button', { name: 'Clear All' })).toBeNull();
+    await expect(canvas.getAllByRole('combobox')).toHaveLength(onRow);
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear All' }));
     await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Clear All' })).toBeNull();
     await expect(canvas.getByRole('combobox', { name: 'Utility' })).toHaveTextContent('Energy');
   },
 };
@@ -271,7 +277,7 @@ export const OtherFilters: Story = {
   play: async ({ canvas, userEvent }) => {
     const chips = canvas.getByRole('group', { name: 'Active filters' });
     await expect(within(chips).getByText('Attached To: Boiler 2')).toBeVisible();
-    await userEvent.click(within(chips).getByRole('button', { name: 'Clear All' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear All' }));
     await expect(canvas.queryByRole('group', { name: 'Active filters' })).toBeNull();
   },
 };
@@ -329,7 +335,7 @@ export const WithSearchAndFilters: Story = {
   },
 };
 
-/** On a phone the search takes a row of its own when a button or the view shares the bar, so it never shrinks to a sliver. */
+/** On a phone the search takes a row of its own when a button, the view or Clear All shares the bar, so it never shrinks to a sliver. */
 export const SearchOnPhone: Story = {
   name: 'With a search on a phone',
   globals: { viewport: { value: 'phone', isRotated: false } },
@@ -342,6 +348,22 @@ export const SearchOnPhone: Story = {
     const search = canvas.getByRole('textbox', { name: 'Search Meters' });
     const filters = canvas.getByRole('combobox', { name: 'Filters' });
     await expect(filters.getBoundingClientRect().top).toBeGreaterThan(search.getBoundingClientRect().bottom);
+  },
+};
+
+/** On a phone Clear All counts beside the search as a button does: once a filter is set, the search takes a row of its own. */
+export const ClearAllOnPhone: Story = {
+  name: 'With a search and Clear All on a phone',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: () => (
+    <AtPageWidth width={343}>
+      <Bar filters search chip />
+    </AtPageWidth>
+  ),
+  play: async ({ canvas }) => {
+    const search = canvas.getByRole('textbox', { name: 'Search Meters' });
+    const clearAll = canvas.getByRole('button', { name: 'Clear All' });
+    await expect(clearAll.getBoundingClientRect().top).toBeGreaterThan(search.getBoundingClientRect().bottom);
   },
 };
 

@@ -143,6 +143,8 @@ const toggleWidth = (label: string) => Math.min(itemMaxWidth, 56 + label.length 
 const periodWidth = 260;
 const viewWidth = 40;
 const filtersFieldWidth = 140;
+/** The room kept for Clear All to the right of the filters, set or not, so the row doesn't refold when a filter is set. */
+const clearAllWidth = 96;
 /** The most the Filters field takes where it has the row to itself, as any filter's. */
 const filtersFieldMax = itemMaxWidth;
 const barGap = 16;
@@ -447,7 +449,7 @@ function itemChipText(item: FilterBarItem): string {
 
 /**
  * Every set filter as a chip under the row, on the row or folded, in the bar's priority order, then `chips`; each
- * chip's × clears its filter, and Clear All clears them all. Nothing while no filter is set.
+ * chip's × clears its filter. Clear All stands in the bar, to the right of the filters. Nothing while no filter is set.
  */
 function SetChips({ items, chips }: { items: FilterBarItem[]; chips: FilterBarChip[] }) {
   const set = items.filter((item) => item.set);
@@ -460,16 +462,28 @@ function SetChips({ items, chips }: { items: FilterBarItem[]; chips: FilterBarCh
       {chips.map((chip) => (
         <Chip key={chip.id} label={chip.label} onDelete={chip.onClear} />
       ))}
-      <Button
-        startIcon={<Icon name="filter_alt_off" />}
-        onClick={() => {
-          chips.forEach((chip) => chip.onClear());
-          set.forEach((item) => item.onClear());
-        }}
-      >
-        Clear All
-      </Button>
     </Stack>
+  );
+}
+
+/**
+ * Clear All, to the right of the filters: clears every filter, on the row and folded, and `chips`. Its room is kept on
+ * the row while nothing is set (`clearAllWidth`); the button shows once something is.
+ */
+function ClearAll({ items, chips }: { items: FilterBarItem[]; chips: FilterBarChip[] }) {
+  const set = items.filter((item) => item.set);
+  if (set.length === 0 && chips.length === 0) return null;
+  return (
+    <Button
+      startIcon={<Icon name="filter_alt_off" />}
+      onClick={() => {
+        chips.forEach((chip) => chip.onClear());
+        set.forEach((item) => item.onClear());
+      }}
+      sx={{ flexShrink: 0, whiteSpace: 'nowrap', boxSizing: 'border-box', height: viewWidth }}
+    >
+      Clear All
+    </Button>
   );
 }
 
@@ -479,11 +493,13 @@ function SetChips({ items, chips }: { items: FilterBarItem[]; chips: FilterBarCh
  * most important first, each a field showing what's chosen that opens the filter's own control (or a toggle for a
  * yes/no), and the rest fold into the Filters field in the same order, which counts the set ones inside it and opens
  * them with Clear All and Done. A filter never jumps ahead of a more important one to fill a gap, and nothing moves
- * when a filter is set. Under the row every set filter, on the row or folded, is a chip that clears it, then Clear
- * All, which clears every filter. `search` puts the page's search at the row's start. The period is pinned on the
- * right, the page's `actions` and `more` after it and the view last; narrowest, the period takes a row of its own.
+ * when a filter is set. Under the row every set filter, on the row or folded, is a chip that clears it. Clear All,
+ * which clears every filter, stands after the filters and the Filters field while one is set, its room kept on the
+ * row either way, so the row folds the same set or not. `search` puts the page's search at the row's start. The
+ * period is pinned on the right, the page's `actions` and `more` after it and the view last; narrowest, the period
+ * takes a row of its own.
  * `before` (a search of the page's own) without `beforeWidth` folds every filter. On a phone the search takes a row
- * of its own when a button or the view shares the bar.
+ * of its own when a button, the view or Clear All shares the bar.
  *
  * The Filters field opens a popover from `sm` up, one filter to a row, and a bottom sheet on a phone. Every control
  * is small, together, so the bar is 40px tall.
@@ -522,7 +538,8 @@ function ItemsBar<T extends string>({
     (period ? periodWidth + barGap : 0) +
     (view ? viewWidth + barGap : 0) +
     (before && beforeWidth ? beforeWidth + barGap : 0) +
-    (actions || more.length > 0 ? actionsWidth + barGap : 0);
+    (actions || more.length > 0 ? actionsWidth + barGap : 0) +
+    (items.length > 0 || chips.length > 0 ? clearAllWidth + barGap : 0);
   const onRow = (before && !beforeWidth) || phone ? 0 : fitFilters({ widths, available: pageWidth - pinned, fieldWidth: filtersFieldWidth, gap: barGap });
   const shown = items.slice(0, onRow);
   const inside = items.slice(onRow);
@@ -623,11 +640,13 @@ function ItemsBar<T extends string>({
     </>
   );
 
+  const anySet = items.some((item) => item.set) || chips.length > 0;
   const chipRow = <SetChips items={items} chips={chips} />;
+  const clearAll = <ClearAll items={items} chips={chips} />;
   const margin = before && !spaced ? 0 : 3;
-  // On a phone a search with a least width takes a row of its own when a button or the view shares the bar, so it
-  // never shrinks to a sliver.
-  const searchOwnRow = Boolean(phone && beforeWidth && (actionsGroup || viewMenu));
+  // On a phone a search with a least width takes a row of its own when a button, the view or Clear All (once a filter
+  // is set) shares the bar, so it never shrinks to a sliver.
+  const searchOwnRow = Boolean(phone && beforeWidth && (actionsGroup || viewMenu || anySet));
 
   if (compact) {
     return (
@@ -646,6 +665,7 @@ function ItemsBar<T extends string>({
               </Box>
             )}
             {filtersField(!before && (periodOwnRow || !period))}
+            {clearAll}
             {(viewMenu || actionsGroup) && (
               <Box sx={{ ml: 'auto', display: 'flex', gap: 2, alignItems: 'center' }}>
                 {actionsGroup}
@@ -668,6 +688,7 @@ function ItemsBar<T extends string>({
           <Stack direction="row" sx={{ gap: 2, alignItems: 'center', flex: before ? 'none' : 1, mr: before ? 'auto' : 0, minWidth: 0 }}>
             {shown.map((item) => (item.toggle ? <ItemToggle key={item.id} item={item} /> : item.menu ? <ItemMenu key={item.id} item={item} /> : <ItemField key={item.id} item={item} />))}
             {filtersField(false)}
+            {clearAll}
           </Stack>
           {period && <PeriodPicker {...period} />}
           {actionsGroup}

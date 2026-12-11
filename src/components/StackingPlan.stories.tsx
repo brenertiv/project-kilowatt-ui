@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 import { StackingPlanCard, type StackingFloor } from 'src/components/StackingPlan';
 
-/** A made-up building: four floors of tenant spaces, a roof of plant, and a lobby beside the ground-floor retail. */
+/** A made-up building: four floors of tenant areas, a roof of plant, and a lobby beside the ground-floor retail. */
 const floors: StackingFloor[] = [
   { key: 'RF', label: 'Roof', spaces: [{ id: 'rf-1', name: 'Roof', kind: 'common', type: 'Mechanical' }] },
   {
@@ -40,8 +40,8 @@ const floors: StackingFloor[] = [
 ];
 
 /**
- * Kilowatt's `StackingPlanCard`: one building's floors as rows of spaces sized by area, leased spaces tinted
- * with the first series slot, every space naming its occupant. Each story shows it at a card's width.
+ * Kilowatt's `StackingPlanCard`: one building's floors as rows of areas sized by floor area, leased areas tinted
+ * with the first series slot, every area naming its occupant. Each story shows it at a card's width.
  */
 const meta = {
   title: 'Charts/Stacking plan',
@@ -62,11 +62,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A building with several floors: the header counts the floors with tenant spaces and the spaces leased; the legend names Leased and Vacant or Common Area. */
+/** A building with several floors: the header counts the floors with tenant areas and the areas leased; the legend names Leased and Vacant or Common Area. */
 export const Building: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('figure', { name: 'Harbor Point stacking plan' })).toBeVisible();
-    await expect(canvas.getByText('4 floors · 5 of 8 spaces leased')).toBeVisible();
+    await expect(canvas.getByText('4 floors · 5 of 8 areas leased')).toBeVisible();
     await expect(canvas.getByRole('list', { name: '12' })).toBeVisible();
     await expect(canvas.getByText('Northwind Logistics')).toBeVisible();
     await expect(canvas.getAllByText('Vacant')).toHaveLength(3);
@@ -80,12 +80,12 @@ export const NoPlan: Story = {
   name: 'No plan',
   args: { name: 'Lakeside Commons', floors: null },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('No floors or spaces recorded.')).toBeVisible();
+    await expect(canvas.getByText('No floors or areas recorded.')).toBeVisible();
     await expect(canvas.queryByRole('figure')).toBeNull();
   },
 };
 
-/** Spaces that open their record: with `onOpen`, each space is a button named for the space and its occupant. */
+/** Areas that open their record: with `onOpen`, each area is a button named for the area and its occupant. */
 export const OpensRecords: Story = {
   name: 'Opens records',
   args: { onOpen: fn() },

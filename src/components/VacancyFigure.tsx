@@ -10,11 +10,11 @@ import { TruncatedText } from './TruncatedText';
 export type VacancyCardProps = {
   /** The card's title, and the figure's dialog title. Default `'Vacancy'`. */
   title?: string;
-  /** The floor area of every space in scope, in sq ft. `0` when nothing is on record. */
+  /** The floor area of every area in scope, in sq ft. `0` when nothing is on record. */
   area: number;
-  /** The floor area of the spaces with a tenant, in sq ft. */
+  /** The floor area of the areas with a tenant, in sq ft. */
   leasedArea: number;
-  /** How many spaces are in scope. */
+  /** How many areas are in scope. */
   spaces: number;
   /** How many of them have a tenant. */
   leasedSpaces: number;
@@ -30,7 +30,7 @@ const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFrac
 /**
  * The share of the floor area in scope that is vacant, as a metric card (Card → Metric): the headline figure at
  * the card's foot, set by `SourceFigure` so it opens its calculation and sources, with what would have been its
- * caption (the vacant area and spaces, out of the whole) as the dialog's note. Under the figure, the floor area
+ * caption (the vacant floor area and areas, out of the whole) as the dialog's note. Under the figure, the floor area
  * as Leased and Vacant in one `SegmentedBar`. The two are a positive and its negative, so they don't take two
  * colors (Rules → Charts): Leased takes the first `chart.series` slot, brand blue, and Vacant `chart.seriesShade`, a shade off the card, and the words
  * carry the state (Rules → Accessibility). With no area on record the figure is “—”, its note says nothing is

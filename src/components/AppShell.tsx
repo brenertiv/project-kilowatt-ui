@@ -1682,7 +1682,9 @@ export function AppShell({
   );
 
   const current = sections.find((item) => item.id === section);
-  const docked = panelOpen;
+  // A panel is docked only where there is one to dock: on a section with no panel (Home), nothing is docked, so the
+  // rail previews on hover there even with the panel set open.
+  const docked = panelOpen && hasPanel(current);
   const flyoutSection = sections.find((item) => item.id === flyout);
   const flyoutWidth = panelWidth - flyoutInset;
 
@@ -1750,8 +1752,9 @@ export function AppShell({
     setAsideWidth(next);
     onAsideWidthChange?.(next);
   };
-  // Undocked, rail items open their section's panel on hover instead of a tooltip; a Missing section has no panel.
-  const flies = !panelOpen;
+  // While no panel is docked, rail items open their section's panel on hover instead of a tooltip; a Missing section has
+  // no panel.
+  const flies = !docked;
   const previews = (item: AppShellSection) => flies && hasPanel(item) && !item.missing;
   const openFlyout = (item: AppShellSection) => {
     if (flyoutPinned) return;
