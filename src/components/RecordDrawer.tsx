@@ -6,7 +6,6 @@ import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -23,16 +22,15 @@ import ListSubheader from '@mui/material/ListSubheader';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
-import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
-import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { Icon } from '../icons';
+import { Icon, type IconName } from '../icons';
+import { DrawerHeader, DrawerTabs, type DrawerChip, type DrawerImage, type DrawerOrientation, type DrawerTab } from './drawerHeader';
 
 /** How a field is edited, when it is: a text, number or date field, a select, a multiple select, a building's standing weekly hours, the exceptions to them, records linked to this one, or a property's areas. */
 export type RecordFieldInput =
@@ -130,12 +128,12 @@ export type RecordActivityEntry = {
 export type RecordDrawerRecord = {
   id: string;
   name: string;
-  /** The kind of object, for the chip beside the name: `Property`. */
+  /** The kind of object, for the first chip above the name: `Property`. */
   kind: string;
   groups: RecordGroup[];
   /** The record's history, newest first. */
   activity: RecordActivityEntry[];
-  /** Draws each group as an accordion, the first open; a group being edited stays open. Defaults to false, plain sections. */
+  /** Draws the first group as it is and every other group as a closed accordion; a group being edited stays open. Defaults to false, plain sections. */
   accordions?: boolean;
 };
 
@@ -151,8 +149,28 @@ export type RecordDrawerProps = {
   onSave: (group: RecordGroup, changes: RecordChange[]) => void;
   /** Called by a field's Confirm. Default none: fields marked `confirm` show no Confirm and Correct. */
   onConfirm?: (field: RecordField) => void;
-  /** A button in the header that goes to where the object's figures are shown: `{ label: 'View Property', onClick }`. Default none. */
+  /** The way through to the object's own page, an outlined button in the header's controls row beside Close: `{ label: 'View Property', onClick }`. Default none. */
   action?: { label: string; onClick: () => void };
+  /** Chips after the kind, above the name: the object's qualities, such as its status. Three chips show, the rest fold into "+n". Default none. */
+  chips?: DrawerChip[];
+  /** The kind's icon, beside the name where the object has no `image`. Default none. */
+  icon?: IconName;
+  /** The object's own picture beside its name: a photo, a person's avatar, a company's logo. Default none. */
+  image?: DrawerImage;
+  /** Where the object is, under its name: a map pin, its property and the object it is on, each a link to its page. Default none. */
+  orientation?: DrawerOrientation;
+  /** What needs attention on the object, such as its open alerts and issues as `Alert`s, at the top of the header, above its chips. Default none. */
+  warnings?: ReactNode;
+  /** Returns to what the drawer showed before, in place of Previous and Next. The drawer asks about unsaved changes first. Default none. */
+  onBack?: () => void;
+  /** What Back returns to, as the button says it: "Back to {backLabel}". Default "Back". */
+  backLabel?: string;
+  /** Steps to the previous record of the list the drawer was opened from. The drawer asks about unsaved changes first. Default none. */
+  onPrevious?: () => void;
+  /** Steps to the next record of the list. Default none. */
+  onNext?: () => void;
+  /** What Previous and Next step through, capitalized: `'Meter'`. Default `'Record'`. */
+  stepNoun?: string;
   /** The object's main action (Fix Login, Open PDF), as an outlined button above the groups, for a drawer whose header `action` is the way through to the object's page. The drawer asks about unsaved changes first. Default none. */
   mainAction?: { label: string; onClick: () => void };
   /** Content above the groups, such as an `Alert` that edits are simulated. Default none. */
@@ -180,8 +198,10 @@ const emptyWeek: WeeklyHours = { mon: null, tue: null, wed: null, thu: null, fri
 type Draft = Record<string, RecordFieldValue>;
 
 /**
- * One object as a record: groups of fields, each value with the line saying where it came from, and an Activity tab
- * with its history. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One
+ * One object as a record. Its header is the one every drawer shares: the controls (Back, or Previous and Next; the way
+ * to the object's page; Close), what needs attention, the kind and qualities as chips above the name, and where the
+ * object is. Under it, Details and Activity: groups of fields, each value with the line saying where it came from, and
+ * the object's history. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One
  * group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group
  * with an `editWarning` (values recorded on a survey) asks before the form opens. Opening it moves focus to the name;
  * Escape closes it. Put it in `AppShell`'s `detail`, which floats it over the page inside the frame, or in a `Drawer`.
@@ -189,9 +209,28 @@ type Draft = Record<string, RecordFieldValue>;
  * @summary An object's record beside the page: grouped fields with their provenance, edited one group at a time.
  * @import import { RecordDrawer } from 'src/components/RecordDrawer';
  */
-export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainAction, notice, initialEdit }: RecordDrawerProps) {
+export function RecordDrawer({
+  record,
+  onClose,
+  onSave,
+  onConfirm,
+  action,
+  mainAction,
+  notice,
+  initialEdit,
+  chips = [],
+  icon,
+  image,
+  orientation,
+  warnings,
+  onBack,
+  backLabel,
+  onPrevious,
+  onNext,
+  stepNoun = 'Record',
+}: RecordDrawerProps) {
   const id = useId();
-  const [tab, setTab] = useState<'record' | 'activity'>('record');
+  const [tab, setTab] = useState<DrawerTab>('details');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [warning, setWarning] = useState<RecordGroup | null>(null);
@@ -250,28 +289,27 @@ export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainA
 
   return (
     <Stack onKeyDown={onKeyDown} sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1, px: 2, pt: 1.5, pb: 1 }}>
-        <Typography ref={heading} variant="h6" component="h2" tabIndex={-1} noWrap sx={{ minWidth: 0, outline: 'none' }}>
-          {record.name}
-        </Typography>
-        <Chip variant="outlined" label={record.kind} />
-        <Box sx={{ flex: 1 }} />
-        {action && (
-          <Button onClick={() => guard(action.onClick)} sx={{ flexShrink: 0 }}>
-            {action.label}
-          </Button>
-        )}
-        <IconButton aria-label="Close Record" onClick={requestClose}>
-          <Icon name="close" />
-        </IconButton>
-      </Stack>
-      <Tabs value={tab} onChange={(_, next: 'record' | 'activity') => guard(() => setTab(next))} aria-label="Record Sections" sx={{ px: 2 }}>
-        <Tab value="record" label="Record" id={`${id}-tab-record`} aria-controls={`${id}-panel-record`} />
-        <Tab value="activity" label="Activity" id={`${id}-tab-activity`} aria-controls={`${id}-panel-activity`} />
-      </Tabs>
-      <Divider />
-      <Box role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
-        {tab === 'record' ? (
+      <DrawerHeader
+        title={record.name}
+        headingRef={heading}
+        image={image}
+        icon={icon}
+        chips={[{ label: record.kind }, ...chips]}
+        orientation={orientation}
+        notice={warnings}
+        onBack={onBack && (() => guard(onBack))}
+        backLabel={backLabel}
+        onPrevious={onPrevious && (() => guard(onPrevious))}
+        onNext={onNext && (() => guard(onNext))}
+        stepNoun={stepNoun}
+        viewPage={action && { label: action.label, onClick: () => guard(action.onClick) }}
+        onClose={requestClose}
+        closeLabel="Close Record"
+        divider={false}
+      />
+      <DrawerTabs value={tab} onChange={(next) => guard(() => setTab(next))} activityCount={record.activity.length} idBase={`${id}-tab`} panelId={`${id}-panel`} />
+      <Box role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
+        {tab === 'details' ? (
           <Stack sx={{ gap: 3 }}>
             {notice}
             {mainAction && (
@@ -282,24 +320,42 @@ export function RecordDrawer({ record, onClose, onSave, onConfirm, action, mainA
               </Box>
             )}
             {record.accordions ? (
-              <Box>
-                {record.groups.map((group, i) => (
-                  <GroupAccordion key={`${record.id}-${group.id}`} label={group.label} following={i > 0} defaultExpanded={i === 0} forceOpen={editing === group.id}>
-                    <GroupView
-                      group={group}
-                      editing={editing === group.id}
-                      draft={draft}
-                      setDraft={setDraft}
-                      onEdit={() => requestEdit(group)}
-                      onSave={() => save(group)}
-                      onCancel={cancel}
-                      onConfirm={onConfirm}
-                      onFollow={(link) => guard(link.onOpen)}
-                      titled={false}
-                    />
-                  </GroupAccordion>
+              <>
+                {record.groups.slice(0, 1).map((group) => (
+                  <GroupView
+                    key={group.id}
+                    group={group}
+                    editing={editing === group.id}
+                    draft={draft}
+                    setDraft={setDraft}
+                    onEdit={() => requestEdit(group)}
+                    onSave={() => save(group)}
+                    onCancel={cancel}
+                    onConfirm={onConfirm}
+                    onFollow={(link) => guard(link.onOpen)}
+                  />
                 ))}
-              </Box>
+                {record.groups.length > 1 && (
+                  <Box>
+                    {record.groups.slice(1).map((group, i) => (
+                      <GroupAccordion key={`${record.id}-${group.id}`} label={group.label} following={i > 0} defaultExpanded={false} forceOpen={editing === group.id}>
+                        <GroupView
+                          group={group}
+                          editing={editing === group.id}
+                          draft={draft}
+                          setDraft={setDraft}
+                          onEdit={() => requestEdit(group)}
+                          onSave={() => save(group)}
+                          onCancel={cancel}
+                          onConfirm={onConfirm}
+                          onFollow={(link) => guard(link.onOpen)}
+                          titled={false}
+                        />
+                      </GroupAccordion>
+                    ))}
+                  </Box>
+                )}
+              </>
             ) : (
               record.groups.map((group) => (
                 <GroupView

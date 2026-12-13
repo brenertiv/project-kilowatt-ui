@@ -1637,7 +1637,7 @@ function ScopeDialog({ open, fullScreen, groups, properties, value, recent, filt
             Clear
           </Button>
           {/* Large, a one-off: the dialog's one way out with the count the scope and filter leave ("View 12 Properties"). */}
-          <Button size="large" variant="contained" onClick={onClose} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          <Button variant="contained" onClick={onClose} sx={{ fontVariantNumeric: 'tabular-nums' }}>
             View {doneCount(isFilterActive(live) ? filterSet(scopeProperties, live).length : scopeProperties.length)}
           </Button>
         </Stack>
@@ -1779,7 +1779,7 @@ function GroupEditList({ groups, editing, onNew, onEdit, onDone }: { groups: Sco
         )}
       </Stack>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'flex-end', gap: 1, px: 3, py: 2, borderTop: 1, borderColor: 'divider' }}>
-        <Button size="large" variant="contained" onClick={onDone}>
+        <Button variant="contained" onClick={onDone}>
           Done
         </Button>
       </Stack>
@@ -1990,7 +1990,7 @@ function GroupForm({ group, groups, properties, editing, compact, onCancel, onSa
             <Button onClick={onCancel} disabled={busy}>
               Cancel
             </Button>
-            <Button size="large" variant="contained" onClick={save} loading={busy}>
+            <Button variant="contained" onClick={save} loading={busy}>
               {group ? 'Save Changes' : 'Create Group'}
             </Button>
           </Stack>

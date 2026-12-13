@@ -106,7 +106,7 @@ export type LineChartProps = {
   ownLegend?: boolean;
   /** Called with the plot's left edge and its right edge's distance from the chart's right, in pixels, whenever they move, so a control under the chart (a range slider) can line up with the plot. Keep it stable (`useCallback`). Default none. */
   onPlot?: (edges: { left: number; right: number }) => void;
-  /** Lets values fall below 0: the value axis fits them rather than starting at 0, for a running total that can turn negative (cumulative savings). Default `false`. */
+  /** Lets the value axis fit the values rather than start at 0: for a running total that can turn negative (cumulative savings), and for a temperature, whose scale has no zero to read a height from. Default `false`. */
   signed?: boolean;
 };
 

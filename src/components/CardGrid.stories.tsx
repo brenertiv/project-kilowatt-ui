@@ -1,11 +1,16 @@
+import { useState } from 'react';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
 import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { FeatureRow, useCardGrid, type CardKind } from 'src/components/cardGrid';
+import { PageScrollProvider } from 'src/components/pageScroll';
+import { useInfiniteCards } from 'src/components/useInfiniteCards';
 import { PlainFigure } from 'src/components/SourceFigure';
 import { TruncatedText } from 'src/components/TruncatedText';
 
@@ -152,4 +157,63 @@ export const MainAndSide: Story = {
 /** Below `md` every row stacks: figures pair from `sm`, charts take the full width, and the feature row's lead goes first. */
 export const Phone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
+/** 60 synthetic properties, every third an office, for the scrolling list. */
+const properties = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Property ${i + 1}`, office: i % 3 === 0 }));
+
+/** A list of property cards in a box that scrolls as a page does, drawn in batches by `useInfiniteCards`. */
+function ScrollingCards() {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  return (
+    <Box ref={setRoot} role="region" aria-label="Properties" tabIndex={0} sx={{ height: 360, overflowY: 'auto' }}>
+      <PageScrollProvider value={{ root, top: '0px', edge: 0, inset: 2 }}>{root && <PropertyCards />}</PageScrollProvider>
+    </Box>
+  );
+}
+
+function PropertyCards() {
+  const [offices, setOffices] = useState(false);
+  const items = offices ? properties.filter((property) => property.office) : properties;
+  const { shown, sentinel, total } = useInfiniteCards(items, offices ? 'offices' : 'all');
+  const grid = useCardGrid();
+  const spans = grid.spans('collection', shown.length);
+  return (
+    <>
+      <Button onClick={() => setOffices(!offices)} sx={{ mb: 1 }}>
+        {offices ? 'Show All' : 'Show Offices Only'}
+      </Button>
+      <Grid container spacing={1} role="list" aria-label="Property cards">
+        {shown.map((property, i) => (
+          <Grid key={property.id} size={spans[i]} role="listitem">
+            <Card variant="outlined" sx={{ height: 160 }}>
+              <CardHeader title={property.name} />
+            </Card>
+          </Grid>
+        ))}
+      </Grid>
+      {sentinel}
+      <Box sx={{ mt: 1 }}>{total}</Box>
+    </>
+  );
+}
+
+/**
+ * `useInfiniteCards`: a card list scrolls on. The first 24 cards are drawn, then 24 more as the page nears their end; a
+ * new search or filter starts again from the first batch, and "Total" under the cards counts every one.
+ */
+export const ScrollingOn: Story = {
+  name: 'Scrolling on',
+  render: () => <ScrollingCards />,
+  play: async ({ canvas, userEvent }) => {
+    const cards = () => canvas.getAllByRole('listitem');
+    await expect(cards()).toHaveLength(24);
+    await expect(canvas.getByText('Total: 60')).toBeVisible();
+    const region = canvas.getByRole('region', { name: 'Properties' });
+    region.scrollTop = region.scrollHeight;
+    await waitFor(() => expect(cards()).toHaveLength(48));
+    await userEvent.click(canvas.getByRole('button', { name: 'Show Offices Only' }));
+    await waitFor(() => expect(cards()).toHaveLength(20));
+    await expect(canvas.getByText('Total: 20')).toBeVisible();
+  },
 };

@@ -1,11 +1,11 @@
 import { Canvas, Meta, Stories } from '@storybook/addon-docs/blocks';
 import * as DrawerSurfaceStories from './DrawerSurface.stories';
 
-<Meta of={DrawerSurfaceStories} summary="Kilowatt's DrawerSurface, one surface in the app's detail drawer (a month, issues, an alert): its kind and title, the trail it was reached by, Previous and Next, a scrolling body and a footer of actions." />
+<Meta of={DrawerSurfaceStories} summary="Kilowatt's DrawerSurface, one surface in the app's detail drawer (a month, issues, an alert): the header every drawer shares (Back or Previous and Next, View Page, Close; the kind and qualities as chips above the title; where it is), Details and Activity for a work item, a scrolling body and a footer." />
 
 # DrawerSurface
 
-`DrawerSurface` is one surface in the app's detail drawer, where a person checks something without leaving the page: a month, a list of issues, an alert. Its header leads with its kind and scope, then its title; the body scrolls, and actions sit in a footer. Surfaces opened from one another stack: the last one shows, Back returns to the one under it as it was, and the header says the trail ("March › Issues › Meter 4471"). It draws into `AppShell`'s `detail` through `useDetailSlot`. It's Kilowatt's own component, composed from MUI's `IconButton`, `Breadcrumbs`, `Divider`, `Tooltip`, `Typography` and `Dialog` (`@mui/material`, Material UI v9; MUI documents their props).
+`DrawerSurface` is one surface in the app's detail drawer, where a person checks something without leaving the page: a month, a list of issues, an alert. Its header is the one every drawer shares, `RecordDrawer`'s too. Top to bottom, on the drawer's own surface: the controls (Back, or Previous and Next; then View Page where the thing has a page of its own, and Close); what needs attention; the kind as the first chip, filled, then the thing's qualities, outlined, three on a row and then "+n"; the title, the largest text in the drawer, on up to three lines, beside the thing's picture or its kind's icon; a short line; and where the thing is. A work item adds Details and Activity under the header and a footer that stays open with its task controls. The body scrolls. Surfaces opened from one another stack: the last one shows, and Back, named for the one under it ("Back to Use Up 40% in April 2026"), returns to it as it was. It draws into `AppShell`'s `detail` through `useDetailSlot`. It's Kilowatt's own component, composed from MUI's `Avatar`, `Button`, `Chip`, `IconButton`, `Link`, `Tabs`, `Divider`, `Tooltip`, `Typography` and `Dialog` (`@mui/material`, Material UI v9; MUI documents their props).
 
 <Canvas of={DrawerSurfaceStories.Default} />
 
@@ -57,19 +57,32 @@ The stack lives in the URL: `item` names what the drawer shows and `under` the i
 
 `useDrawerRun(ids)` tells the drawer what a list's rows open, in order, and `useDrawerSteps(item)` gives the ids either side, for `onPrevious` and `onNext`.
 
+## Variants
+
+- **A picture** (`image`, `icon`): a property's photo, a person's avatar or a company's logo beside the title; where the thing has none, its kind's icon. Month, Coverage month and Site EUI keep the property as the title, with its photo, since what they step through is the property.
+- **Chips** (`chips`): the thing's qualities after the kind, such as its status.
+- **Where it is** (`orientation`): a map pin, the property, a slash and the object the thing is on, each a link to its own page and each cut at half the line; or, across many properties, the scope picker's icon, the scope and a count. None on a property, a person, a team or a company.
+- **What needs attention** (`notice`): an `Alert` at the top of the header, above the chips.
+- **View Page** (`viewPage`): an outlined button beside Close, the way through to the thing's own page.
+- **A work item** (`tabs`, `footer`): an insight, an alert, a data-health item, a read issue or an onboarding task. Details, its state, and Activity, its history, sit under the header; the footer stays open with its task controls (Assigned To and Add to Tasks, or the task's status; Snooze and Dismiss).
+- **Actions** (`actions`): buttons in a footer, right-aligned.
+
+<Canvas of={DrawerSurfaceStories.WorkItem} />
+
 ## States
 
 - **Open:** focus moves to the title. The page beneath stays live.
-- **Over another surface:** Back shows, and the trail over the kind. The surface under it stays mounted, so it is as it was.
+- **Over another surface:** Back, named for the surface under it, takes the place of Previous and Next. The surface under it stays mounted, so it is as it was.
 - **One of a run:** Previous and Next, each disabled at the run's end.
-- **With breadcrumbs:** they stand in place of the kind and the trail.
+- **With breadcrumbs:** they stand in place of the kind as the first chips.
+- **A long title:** three lines, then an ellipsis, with the whole title in a tooltip.
 - **On a phone:** a full-screen sheet.
 - **Outside the shell:** with no `DetailSlotContext`, MUI's `Dialog`.
 
 ## Do and don't
 
-- Do name the kind in one word, and what it's about in `scope`.
-- Don't put the kind in the title; the line over it says so.
+- Do name the kind in one word, and what it's about in `scope` or `orientation`.
+- Don't put the kind or the property in the title; the chips and the orientation line say them.
 - Do keep what the drawer shows in the URL, so a link carries it.
 - Don't open a dialog over the drawer for something to read; open another surface, which Back leaves.
 - Do give Previous and Next where the surface came from a list.
@@ -77,11 +90,20 @@ The stack lives in the URL: `item` names what the drawer shows and `under` the i
 
 ## MUI departures
 
+- `avatar-contrast`: the kind's icon, where the thing has no picture, sits on `background.level0` in `text.secondary`.
+- `image-aspect-ratios`: the header's picture is 1:1, 48px; a logo sits whole in it (`contain`) rather than cropped.
+- `button-text-case`: Back, View Page and the tabs are shown as written, in Title Case.
+- `button-text-weight`: the tabs' labels are regular weight.
+- `flat-buttons`: a contained button in the footer has no shadow.
+- `link-underline`: the orientation line's names are links told apart by their color, not an underline.
+- `control-outlines`: View Page's outline is the control color.
+- `control-text`: its buttons' text is 14px, instead of MUI's 13px, and the chips' is 12px, `caption`'s size.
 - `focus-ring`: keyboard focus on its buttons is a 2px ring in `palette.control.focus`, the brand blue.
 - `icon-button-radius`: its icon buttons take the theme radius.
 - `icons`: its icons are Material Symbols through `Icon`.
 - `paper-surface-levels`: outside the shell, the dialog takes its surface from its elevation; in the shell, the drawer's is `AppShell`'s.
-- `small-size`: its buttons stay at `small`, the default.
+- `small-size`: its buttons and chips stay at `small`, the default.
+- `tabular-numerals`: Activity's count uses tabular figures.
 - `tooltip-boundary`: its tooltips stay inside the scrolling area they're in, and hide while what they describe is covered or scrolled out of view.
 
 Theme-wide departures (the palette, the type scale, the corner radius) apply too; see Foundations → MUI departures.
@@ -90,7 +112,9 @@ Theme-wide departures (the palette, the type scale, the corner radius) apply too
 
 - The drawer is an `aside` named by the surface's kind and title; the surface is a `section` named by its title, an `h2`, which takes focus when it opens.
 - Escape closes the surface in focus and no other.
-- Every icon button is named, with the same words in a tooltip. Previous and Next say what they step through.
+- Every icon button is named, with the same words in a tooltip. Previous and Next say what they step through; Back says what it returns to.
+- A cut title or orientation name shows in full in a tooltip; the "+n" chip is focusable and, as an image, named for the chips it holds.
+- With `tabs`, the body is the `tabpanel`, named by the open tab.
 - The body is focusable, so the keyboard can scroll it.
 - A chart's month or bar opens by pointer only; give the same way in through a control or a row.
 

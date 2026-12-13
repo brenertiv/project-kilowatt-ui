@@ -441,6 +441,34 @@ export const Signed: Story = {
   },
 };
 
+/** Synthetic indoor temperature by hour over two days, in °F: cooler overnight, warmer through the working day. */
+const indoorTemperature = Array.from({ length: 48 }, (_, h) => ({
+  date: Date.UTC(2026, 9, 5, h),
+  temperature: Math.round((70.5 + 2.5 * Math.sin(((h % 24) - 9) * (Math.PI / 12))) * 10) / 10,
+}));
+const comfortRange = [
+  { value: 68, label: 'Low limit' },
+  { value: 76, label: 'High limit' },
+];
+
+/** Temperature fits its axis to the lines (`signed`): °F has no zero to read a height from, so starting at 0 would flatten it. */
+export const Temperature: Story = {
+  parameters: { card: { title: 'Indoor Temperature' } },
+  args: {
+    unit: '°F',
+    data: indoorTemperature,
+    series: [{ field: 'temperature', name: 'Indoor temperature' }],
+    interval: 'hour',
+    references: comfortRange,
+    signed: true,
+    summary: 'Indoor temperature ran between 68\u00a0°F overnight and 73\u00a0°F in the afternoon on both days, inside the 68–76\u00a0°F range.',
+  },
+  play: async ({ canvas }) => {
+    const figure = canvas.getByRole('figure', { name: /inside the 68–76/ });
+    await waitFor(() => expect(figure.querySelector('canvas')).not.toBeNull());
+  },
+};
+
 /**
  * A page that draws its own legend, and a control lined up under the plot: `ownLegend={false}` leaves no room under the
  * axis, and `onPlot` gives the plot's edges as they move, for the control to line up with.

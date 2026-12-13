@@ -99,6 +99,7 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - **Follow the pointer.** `onHover` is called with the row of the period under the pointer as it moves, and with none when it leaves, so a page can show that period's figures beside the chart.
 - **Score bands.** A score colored by status, band by band (`bands`, usually `scoreBands`), with the band named in the tooltip; `markers: 'last'` marks the latest reading. A chart colored by status has no other colored line. Set `max={100}` for a score or a percentage, so the axis always runs to the ceiling.
 - **Signed.** A running total that can turn negative, such as cumulative savings after a project's cost: `signed` lets the value axis fit values below 0 instead of starting at 0. Mark 0 with a `references` line ("Break even") so the sign reads in words.
+- **Temperature.** A scale with no zero to read a height from (°F, °C): `signed` fits the value axis to the lines and references, so a few degrees' swing isn't flattened against 0. Draw the comfort or alarm range as `references` lines ("Low limit", "High limit"), which the axis keeps in view.
 - **Lined up under the plot.** `ownLegend={false}` where the page draws its own legend: the chart leaves no room under its axis, and amCharts' logo (shown without a license) moves to the top right. `onPlot` gives the plot's left edge and its right edge's distance from the chart's right, in pixels, as they move, so a control under the chart (a range slider) can line up with the plot.
 - **Pathways.** Scenarios years ahead against a pathway (`interval="year"`): each scenario in a series color, the pathway `neutral`. Keep to one neutral line, so the legend tells every line apart. Rows can also be a `quarter` apart.
 
@@ -127,7 +128,7 @@ Product meanings take their color from `src/charts/meanings`: spread `meaningCol
 - Do use `step` where each value is one figure for its whole period, such as monthly coverage.
 - Don't use `step` for a reading that changes through the period (demand, temperature), or in place of columns for amounts (a month's kWh or cost).
 - Do set `signed` only for a value that can be negative, and mark 0 with a reference.
-- Don't set `signed` on a measure that can't be below 0 (use, cost, coverage); its axis then starts at 0, so a line's height is its amount.
+- Don't set `signed` on a measure that can't be below 0 (use, cost, coverage); its axis then starts at 0, so a line's height is its amount. Temperature is the exception: it has no zero to read a height from, so set `signed` on it.
 - Do group or switch to a table past six lines.
 - Don't show more than six colored lines; the hues stop being told apart.
 - Do give `onMissingClick` a second way through that isn't the pointer, such as the same periods in a table.

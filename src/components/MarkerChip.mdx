@@ -30,6 +30,7 @@ import { MarkedCard, MarkerChip } from 'src/components/MarkerChip';
       icon="lightbulb"
       label="$12,400 a year"
       aria-label="2 savings opportunities on Energy Use, $12,400 a year. Open"
+      size="medium"
       alerting={unread}
       onClick={openInsights}
     />
@@ -41,8 +42,8 @@ import { MarkedCard, MarkerChip } from 'src/components/MarkerChip';
 
 ## Variants
 
-- **On a card's corner:** `size="medium"`, the default (32px), in `MarkedCard`, over the card's top-left corner and outside its bounds, so it widens to the right over the title rather than pushing it.
-- **Beside a title or in a row:** `size="small"` (24px), on the title's line or in the row's cell, the theme's default chip size.
+- **On a card's corner:** `size="medium"` (32px), set on the instance, in `MarkedCard`, over the card's top-left corner and outside its bounds, so it widens to the right over the title rather than pushing it.
+- **Beside a title or in a row:** the default, `small` (24px), on the title's line or in the row's cell, the theme's default chip size. Leave `size` off.
 
 ## States
 
@@ -62,8 +63,8 @@ import { MarkedCard, MarkerChip } from 'src/components/MarkerChip';
 
 ## MUI departures
 
-- `small-size`: MarkerChip sets the chip's size itself: `medium` (32px), its own default, on a card's corner, and `small` (24px) beside a title or in a row.
-- `control-text`: chip text is 14px instead of MUI's 13px, the size of every control's text.
+- `small-size`: MarkerChip defaults to `small` (24px), the theme's control size, and passes `size` to the chip as given, so a `medium` (32px) marker on a card's corner gets the medium chip and its margins together.
+- `control-text`: chip text is 12px, `caption`'s size and the smallest in the scale, instead of MUI's 13px, at either size.
 - `focus-ring`: keyboard focus is a 2px ring in `palette.control.focus`, the brand blue, around the chip.
 - `tabular-numerals`: the label's figures are tabular, as on every `Chip`; the widened label sets them too, since a dollar value or a count is data.
 

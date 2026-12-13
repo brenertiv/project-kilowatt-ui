@@ -118,7 +118,7 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - **Selecting:** Select Properties puts a checkbox on every row (the whole row toggles), or makes each card a checkbox. The picked properties are the filter's set, whatever the criteria now show. At a group, only the picks inside it count.
 - **Searching:** the search narrows the rows by name, address or city. When the group has no match but another property does, the dialog offers Search All Properties.
 - **Filtered:** an active filter shows in a row under the header, a `background.level1` band on the page's 16px gutter: “4 of 123”, one chip per kind of filter (“State: TX”, “Type: 2”), never one per value, and Clear all. A chip opens the dialog, and its delete removes that kind alone. From `md` the chips that don't fit fold into “+2”; on phones they scroll sideways. Without `filterBar` the filter is one chip after the button.
-- **Footer:** what the scope and filter hold, Clear, and “View 12 Properties”, which closes the dialog. That button is large, a one-off, since it is the dialog's one way out with the count.
+- **Footer:** what the scope and filter hold, Clear, and “View 12 Properties”, which closes the dialog. It is at the default small size, as are Done and Save Group in the dialog's other footers: these are ordinary dialog footers, not one-offs.
 - **Phones:** the button fills the header. The dialog fills the screen under a compact header that names the current scope and has a row that goes up a level.
 - **Narrow header:** the name truncates, and its tooltip shows it in full. Below 140px the button is the level's icon alone, named in its tooltip.
 - **Keyboard shortcut:** the S key, pressed on its own outside a text field or an open dialog, opens the dialog. `shortcut` sets another key, or `false` turns it off.
@@ -168,8 +168,8 @@ A group the user can open only part of takes `total`, the group's whole count, w
 - `flat-buttons`: Edit Groups and New Group are text and outlined buttons, and View Properties, Create Group and Delete Group flat contained ones.
 - `control-outlines`: the dialog's fields take the control outline; the scope, the back button and the locked scope are header segments, ruled by `divider` instead.
 - `icon-button-radius`: the close, Edit and Delete buttons take the theme radius; the back button is a square segment.
-- `small-size`: every control is at the default small size but the footer's one large button.
-- `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
+- `small-size`: every control is at the default small size, the footers' buttons (View 12 Properties, Done, Save Group) too.
+- `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and 16px for fields, and chips' is 12px, `caption`'s size; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the dialog, the Group and Area panels and the menu pick their surface from their elevation.
 - `icons`: the level icons are Material Symbols, one for each level wherever it shows: `location_city` for all properties, `folder` for a group and `apartment` for a property.
 - `selected-fills-icons`: the open group's row and the chosen view fill their icons.

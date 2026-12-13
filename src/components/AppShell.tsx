@@ -31,6 +31,7 @@ import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
+import Popper from '@mui/material/Popper';
 import Slide from '@mui/material/Slide';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -142,6 +143,13 @@ export type AppShellSection = {
   placement?: 'start' | 'end';
   /** The section's pages. Leave it out for a section with no pages of its own: it has no panel. */
   panel?: AppShellPanel;
+  /**
+   * A section that is a popover rather than a place, such as Notifications: what it holds, drawn in a popover beside its
+   * rail item, with `close` to call when the content opens something else. Hover opens it and a click pins it open until
+   * Escape or a click outside; it never becomes the current section. On phones it is a level of the menu. Leave `panel`
+   * out. Default none.
+   */
+  popover?: (close: () => void) => ReactNode;
   /** Leaves the section out of the phone menu, for one that's rarely used on a phone. Default `false`. */
   hideOnPhone?: boolean;
   /** A section the account doesn't have but can upgrade to: the circled plus (`add_circle`) in the disabled color in place of its icon, its name as its tooltip, no badge and no panel. Choosing it opens its upgrade page through `onSectionChange`. To hide one, leave it out of `sections`. Default `false`. */
@@ -171,6 +179,11 @@ export type AppShellSearchResult = {
   icon: IconName;
   /** Opens the result; the dialog closes first. */
   onChoose: () => void;
+  /**
+   * The heading the result lists under, its kind in Title Case, such as Meters. Return a group's results together. With
+   * any grouped result, each group lists under its heading and the page matches come first, under Pages. Default none.
+   */
+  group?: string;
 };
 
 /** A company the person belongs to. */
@@ -210,7 +223,7 @@ export type AppShellProps = {
   asideOpen?: boolean;
   /** At `md` and up, whether the aside is a column beside the page (`true`) or floats over it at the bottom right (`false`), where its header drags it. Put the Dock and Undock control in the aside's own header. Default `true`. */
   asideDocked?: boolean;
-  /** The aside column's starting width in pixels, between 280 and 560; the floating aside takes it too. Default `344`. */
+  /** The aside column's starting width in pixels, between 280 and 560; the floating aside starts at it until it has a size of its own (`defaultAsideFloatSize`). Default `344`. */
   defaultAsideWidth?: number;
   /** Called with the new width after the aside column is resized, so the app can remember it. */
   onAsideWidthChange?: (width: number) => void;
@@ -218,6 +231,10 @@ export type AppShellProps = {
   defaultAsidePosition?: AppShellAsidePosition | null;
   /** Called with the floating aside's position after it's dragged, or `null` after a double-click on its header puts it back in the corner, so the app can remember it. */
   onAsidePositionChange?: (position: AppShellAsidePosition | null) => void;
+  /** The floating aside's starting size, apart from the docked column's width: where it was last resized to. Default `null`: `defaultAsideWidth` wide, and up to 640px tall. */
+  defaultAsideFloatSize?: AppShellAsideSize | null;
+  /** Called with the floating aside's size after it's resized from an edge or corner, or `null` after a double-click on its header puts its size back, so the app can remember it. */
+  onAsideFloatSizeChange?: (size: AppShellAsideSize | null) => void;
   /** The accessible name of `aside`, such as "Ask Enertiv". Default `'Side Panel'`. */
   asideLabel?: string;
   /** Called when the bottom sheet's scrim or Escape closes `aside`. */
@@ -262,7 +279,7 @@ export type AppShellProps = {
   onPageChange?: (page: string, section: string) => void;
   /** Called with a company's id when it's chosen in the company menu. */
   onCompanyChange?: (company: string) => void;
-  /** Finds results beyond the pages for a search term (files at any building, records): they list after the page matches, each saying where it is. Default none: the dialog finds pages only. */
+  /** Finds results beyond the pages for a search term (files at any building, records): they list after the page matches, each saying where it is, and under a heading per `group` where they have one. Default none: the dialog finds pages only. */
   onSearch?: (term: string) => AppShellSearchResult[];
   /** The search field's label, and what the dialog says it finds. Default `'Search Pages'`, or `'Search Pages and Files'` with `onSearch`. */
   searchLabel?: string;
@@ -274,6 +291,8 @@ export type AppShellProps = {
 
 /** The floating aside's place: its distance in pixels from the window's right and bottom edges. */
 export type AppShellAsidePosition = { right: number; bottom: number };
+/** The floating aside's size in pixels. */
+export type AppShellAsideSize = { width: number; height: number };
 
 const railWidth = 64;
 const minPanelWidth = 220;
@@ -291,6 +310,19 @@ const flyoutCloseDelay = 200;
 
 const clampWidth = (width: number) => Math.round(Math.min(maxPanelWidth, Math.max(minPanelWidth, width)));
 const clampAside = (width: number) => Math.round(Math.min(maxAsideWidth, Math.max(minAsideWidth, width)));
+
+/**
+ * A navigation row's click. A row with an `href` is a link: a plain left click is the app's, which changes the page
+ * without a reload; a click with a modifier key or another button is the browser's, which opens the link in a new tab
+ * or window.
+ */
+const rowClick = (href: string | undefined, choose: () => void) => (event: MouseEvent) => {
+  if (href) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+  }
+  choose();
+};
 
 /** Where the docking panel's overlay is, relative to the shell: at the floating panel's place, then the docked slot's. */
 type MorphRect = { top: number; left: number; width: number; height: number };
@@ -446,7 +478,7 @@ function SectionPanel({ section, page, width, toggle, onChoose }: SectionPanelPr
       <ListItemButton
         selected={item.id === page}
         aria-current={item.id === page ? 'page' : undefined}
-        onClick={() => onChoose(item.id)}
+        onClick={rowClick(item.href, () => onChoose(item.id))}
         {...(item.href ? { component: 'a', href: item.href } : {})}
         sx={{ borderRadius: 1 }}
       >
@@ -669,6 +701,13 @@ function SearchDialog({ open, sections, fullScreen, onClose, onChoose, onSearch,
     : [];
   const extra = term && onSearch ? onSearch(term) : [];
   const total = results.length + extra.length;
+  // With grouped results, each group lists under its heading, and the pages first under Pages.
+  const grouped = extra.some((result) => result.group);
+  const heading = (label: string) => (
+    <ListSubheader key={`group:${label}`} disableSticky sx={{ bgcolor: 'transparent', px: 2, lineHeight: (t) => t.spacing(4) }}>
+      {label}
+    </ListSubheader>
+  );
   return (
     <Dialog
       open={open}
@@ -719,10 +758,11 @@ function SearchDialog({ open, sections, fullScreen, onClose, onChoose, onSearch,
             : resultCount(results.length, extra.length)}
       </Typography>
       <List aria-label="Results" sx={{ minHeight: 0, overflowY: 'auto', px: 1, pt: 0, pb: 2 }}>
+        {grouped && results.length > 0 && heading('Pages')}
         {results.map(({ section, item }) => (
           <ListItem key={`${section.id}:${item.id}`} disablePadding>
             <ListItemButton
-              onClick={() => onChoose(item.id, section.id)}
+              onClick={rowClick(item.href, () => onChoose(item.id, section.id))}
               {...(item.href ? { component: 'a', href: item.href } : {})}
               sx={{ borderRadius: 1 }}
             >
@@ -733,7 +773,8 @@ function SearchDialog({ open, sections, fullScreen, onClose, onChoose, onSearch,
             </ListItemButton>
           </ListItem>
         ))}
-        {extra.map((result) => (
+        {extra.flatMap((result, index) => [
+          ...(result.group && result.group !== extra[index - 1]?.group ? [heading(result.group)] : []),
           <ListItem key={`result:${result.id}`} disablePadding>
             <ListItemButton onClick={() => onChooseResult(result.onChoose)} sx={{ borderRadius: 1 }}>
               <ListItemIcon sx={{ minWidth: 36 }}>
@@ -741,8 +782,8 @@ function SearchDialog({ open, sections, fullScreen, onClose, onChoose, onSearch,
               </ListItemIcon>
               <ListItemText primary={result.label} secondary={result.detail} />
             </ListItemButton>
-          </ListItem>
-        ))}
+          </ListItem>,
+        ])}
       </List>
     </Dialog>
   );
@@ -787,6 +828,8 @@ const panelItems = (panel: AppShellPanel) => [...(panel.topItems ?? []), ...pane
 
 const hasPanel = (section?: AppShellSection): section is AppShellSection & { panel: AppShellPanel } =>
   Boolean(section?.panel);
+const hasPopover = (section?: AppShellSection): section is AppShellSection & { popover: (close: () => void) => ReactNode } =>
+  Boolean(section?.popover);
 
 /** Jumps past the navigation to the page; shown only while focused. */
 const skipLink = (
@@ -1220,14 +1263,14 @@ function PhoneShell({
             <ListItemButton
               selected={item.id === section}
               aria-current={item.id === section ? 'page' : undefined}
-              onClick={() => (hasPanel(item) ? drill(item.id) : hideMenu(() => onSectionChange?.(item.id)))}
+              onClick={() => (hasPanel(item) || hasPopover(item) ? drill(item.id) : hideMenu(() => onSectionChange?.(item.id)))}
               sx={{ borderRadius: 1 }}
             >
               <ListItemIcon sx={{ minWidth: 36 }}>
                 <SectionGlyph section={item} />
               </ListItemIcon>
               <ListItemText primary={item.label} secondary={item.missing ? undefined : item.badge} />
-              {hasPanel(item) && <Icon name="chevron_right" color="action" />}
+              {(hasPanel(item) || hasPopover(item)) && <Icon name="chevron_right" color="action" />}
             </ListItemButton>
           </ListItem>
         ))}
@@ -1242,7 +1285,7 @@ function PhoneShell({
         <ListItemButton
           selected={selected}
           aria-current={selected ? 'page' : undefined}
-          onClick={() => hideMenu(() => levelSection && onPageChange?.(item.id, levelSection.id))}
+          onClick={rowClick(item.href, () => hideMenu(() => levelSection && onPageChange?.(item.id, levelSection.id)))}
           {...(item.href ? { component: 'a', href: item.href } : {})}
           sx={{ borderRadius: 1 }}
         >
@@ -1347,7 +1390,7 @@ function PhoneShell({
           sx={{ height: '100%', minHeight: 0, pb: 'env(safe-area-inset-bottom)' }}
         >
           {/* The header changes in place; only the list between it and the footer slides. */}
-          {levelSection && hasPanel(levelSection)
+          {hasPanel(levelSection) || hasPopover(levelSection)
             ? menuHeader(levelSection.label, () => drill(null))
             : menuHeader('Menu')}
           {/* Drilling in slides the new level in from the right, going back from the left. */}
@@ -1361,7 +1404,7 @@ function PhoneShell({
               timeout={{ enter: duration.standard }}
             >
               <Stack sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-                {levelSection && hasPanel(levelSection) ? pagesView : sectionsView}
+                {hasPopover(levelSection) ? levelSection.popover(() => hideMenu()) : hasPanel(levelSection) ? pagesView : sectionsView}
               </Stack>
             </Slide>
           </Box>
@@ -1412,10 +1455,24 @@ function PhoneShell({
   );
 }
 
+/** A section's popover content, handed the function that closes it. */
+function PopoverContent({ section, close }: { section: AppShellSection & { popover: (close: () => void) => ReactNode }; close: () => void }) {
+  return section.popover(close);
+}
+
 /** The window margin the floating aside never crosses while it's dragged. */
 const floatEdge = 8;
 /** Where the floating aside sits until it's moved: 16px from the window's right and bottom edges. */
 const floatHome: AppShellAsidePosition = { right: 16, bottom: 16 };
+/** The smallest the floating aside gets: room for its header, a message or two and its message box. */
+const minFloatSize: AppShellAsideSize = { width: 280, height: 320 };
+/** How far the pointer moves before a press on an edge becomes a resize, so a click on an edge does nothing. */
+const resizeThreshold = 3;
+const within = (value: number, min: number, max: number) => Math.round(Math.min(Math.max(value, min), Math.max(min, max)));
+
+/** The edge or corner the floating aside is resized from, by compass point: `n` is the top edge, `sw` the bottom left corner. */
+type FloatEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+type FloatBox = AppShellAsideSize & AppShellAsidePosition;
 
 const isDragHandle = (target: EventTarget) => {
   const element = target as HTMLElement;
@@ -1435,6 +1492,8 @@ function useFloatingDrag(
   initial: AppShellAsidePosition | null | undefined,
   onChange: ((position: AppShellAsidePosition | null) => void) | undefined,
   enabled: boolean,
+  initialSize: AppShellAsideSize | null | undefined,
+  onSizeChange: ((size: AppShellAsideSize | null) => void) | undefined,
 ) {
   // The panel, kept in state (a callback ref) so its size can be watched; the window's size, so a resize clamps again.
   const [element, setElement] = useState<HTMLElement | null>(null);
@@ -1497,11 +1556,171 @@ function useFloatingDrag(
     window.addEventListener('pointercancel', end);
   };
 
-  const onDoubleClick = (event: MouseEvent) => {
-    if (isDragHandle(event.target)) settle(null);
+  // The size it was resized to, apart from the docked column's width, and the size while an edge is dragged.
+  const [savedSize, setSavedSize] = useState<AppShellAsideSize | null>(initialSize ?? null);
+  const [liveSize, setLiveSize] = useState<AppShellAsideSize | null>(null);
+  const settleSize = (next: AppShellAsideSize | null) => {
+    setSavedSize(next);
+    onSizeChange?.(next);
   };
 
-  return { ref: setElement, position: current, dragging: live !== null, handlers: { onPointerDown, onDoubleClick } };
+  const onDoubleClick = (event: MouseEvent) => {
+    if (!isDragHandle(event.target)) return;
+    settle(null);
+    settleSize(null);
+  };
+
+  /** The panel's box as a resize starts: its size as drawn, at its place. */
+  const box = (): FloatBox => ({
+    width: element?.offsetWidth ?? minFloatSize.width,
+    height: element?.offsetHeight ?? minFloatSize.height,
+    ...current,
+  });
+  /** The box after its `from` edge has moved by `dx`, `dy`: the opposite edge stays put, and it keeps inside the window. */
+  const resized = (from: FloatEdge, start: FloatBox, dx: number, dy: number): FloatBox => {
+    const next = { ...start };
+    if (from.includes('w')) next.width = within(start.width - dx, minFloatSize.width, window.innerWidth - start.right - floatEdge);
+    if (from.includes('e')) {
+      next.right = within(start.right - dx, floatEdge, start.right + start.width - minFloatSize.width);
+      next.width = start.width + start.right - next.right;
+    }
+    if (from.includes('n')) next.height = within(start.height - dy, minFloatSize.height, window.innerHeight - start.bottom - floatEdge);
+    if (from.includes('s')) {
+      next.bottom = within(start.bottom - dy, floatEdge, start.bottom + start.height - minFloatSize.height);
+      next.height = start.height + start.bottom - next.bottom;
+    }
+    return next;
+  };
+  const commit = (start: FloatBox, next: FloatBox) => {
+    settleSize({ width: next.width, height: next.height });
+    // A right or bottom edge moves the place it's measured from, so the opposite edge stays.
+    if (next.right !== start.right || next.bottom !== start.bottom) settle({ right: next.right, bottom: next.bottom });
+  };
+
+  /** The props of the handle on one edge or corner. An edge takes the keyboard too (8px, 40px with Shift); a corner is the pointer's alone. */
+  const resizeHandle = (from: FloatEdge) => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const start = box();
+      const origin = { x: event.clientX, y: event.clientY };
+      let last: FloatBox | null = null;
+      const move = (e: globalThis.PointerEvent) => {
+        const dx = e.clientX - origin.x;
+        const dy = e.clientY - origin.y;
+        if (!last && Math.abs(dx) < resizeThreshold && Math.abs(dy) < resizeThreshold) return;
+        last = resized(from, start, dx, dy);
+        setLiveSize({ width: last.width, height: last.height });
+        setLive({ right: last.right, bottom: last.bottom });
+      };
+      const end = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        setLiveSize(null);
+        setLive(null);
+        if (last) commit(start, last);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = event.shiftKey ? 40 : 8;
+      const dx = from === 'e' || from === 'w' ? ({ ArrowLeft: -step, ArrowRight: step } as Record<string, number>)[event.key] : undefined;
+      const dy = from === 'n' || from === 's' ? ({ ArrowUp: -step, ArrowDown: step } as Record<string, number>)[event.key] : undefined;
+      if (dx === undefined && dy === undefined) return;
+      event.preventDefault();
+      const start = box();
+      commit(start, resized(from, start, dx ?? 0, dy ?? 0));
+    };
+    return { onPointerDown, onKeyDown };
+  };
+
+  // A saved size is drawn inside the window as it is now, so a smaller window never leaves the panel past its edge.
+  const drawnSize =
+    liveSize ??
+    (savedSize
+      ? {
+          width: within(savedSize.width, minFloatSize.width, view.width - 2 * floatEdge),
+          height: within(savedSize.height, minFloatSize.height, view.height - 2 * floatEdge),
+        }
+      : null);
+
+  return {
+    ref: setElement,
+    position: current,
+    size: drawnSize,
+    measured: size,
+    dragging: live !== null && liveSize === null,
+    resizing: liveSize !== null,
+    handlers: { onPointerDown, onDoubleClick },
+    resizeHandle,
+  };
+}
+
+/** Where each of the floating aside's resize handles sits: a strip along an edge, or a square on a corner. */
+const floatEdges: { from: FloatEdge; cursor: string; name?: string; sx: object }[] = [
+  { from: 'n', name: 'Top', cursor: 'ns-resize', sx: { top: -4, left: 8, right: 8, height: 6 } },
+  { from: 's', name: 'Bottom', cursor: 'ns-resize', sx: { bottom: -4, left: 8, right: 8, height: 6 } },
+  { from: 'w', name: 'Left', cursor: 'ew-resize', sx: { left: -4, top: 8, bottom: 8, width: 6 } },
+  { from: 'e', name: 'Right', cursor: 'ew-resize', sx: { right: -4, top: 8, bottom: 8, width: 6 } },
+  { from: 'nw', cursor: 'nwse-resize', sx: { top: -4, left: -4, width: 12, height: 12 } },
+  { from: 'ne', cursor: 'nesw-resize', sx: { top: -4, right: -4, width: 12, height: 12 } },
+  { from: 'sw', cursor: 'nesw-resize', sx: { bottom: -4, left: -4, width: 12, height: 12 } },
+  { from: 'se', cursor: 'nwse-resize', sx: { bottom: -4, right: -4, width: 12, height: 12 } },
+];
+
+/**
+ * The floating aside's resize handles: a strip on each edge and a square on each corner, 4px outside its border and 2px
+ * in, so nothing inside it (its header, scrollbar or send button) is under one. An edge is a `separator` the arrow keys
+ * move, as the column edges are; the corners are the pointer's.
+ */
+function FloatResizeHandles({
+  label,
+  size,
+  handle,
+}: {
+  label: string;
+  size: AppShellAsideSize;
+  handle: (from: FloatEdge) => { onPointerDown: (event: PointerEvent) => void; onKeyDown: (event: KeyboardEvent) => void };
+}) {
+  return (
+    <>
+      {floatEdges.map(({ from, name, cursor, sx }) => {
+        const upright = from === 'w' || from === 'e';
+        const props = handle(from);
+        return (
+          <Box
+            key={from}
+            {...(name
+              ? {
+                  role: 'separator',
+                  tabIndex: 0,
+                  'aria-label': `Resize ${label} from the ${name}`,
+                  // A separator's orientation is its line's: the left and right edges are vertical lines.
+                  'aria-orientation': upright ? ('vertical' as const) : ('horizontal' as const),
+                  'aria-valuenow': upright ? size.width : size.height,
+                  'aria-valuemin': upright ? minFloatSize.width : minFloatSize.height,
+                  onKeyDown: props.onKeyDown,
+                }
+              : { 'aria-hidden': true })}
+            onPointerDown={props.onPointerDown}
+            sx={{
+              position: 'absolute',
+              cursor,
+              touchAction: 'none',
+              outline: 'none',
+              borderRadius: 1,
+              '&:focus-visible': { bgcolor: 'primary.main' },
+              ...sx,
+            }}
+          />
+        );
+      })}
+    </>
+  );
 }
 
 type ResizeEdgeProps = {
@@ -1611,6 +1830,8 @@ export function AppShell({
   onAsideWidthChange,
   defaultAsidePosition = null,
   onAsidePositionChange,
+  defaultAsideFloatSize = null,
+  onAsideFloatSizeChange,
   hideHeader = false,
   loading = false,
   defaultPanelOpen = true,
@@ -1660,9 +1881,13 @@ export function AppShell({
   const {
     ref: floatRef,
     position: floatPosition,
+    size: floatSize,
+    measured: floatMeasured,
     dragging,
+    resizing,
     handlers: dragHandlers,
-  } = useFloatingDrag(defaultAsidePosition, onAsidePositionChange, asideFloats);
+    resizeHandle,
+  } = useFloatingDrag(defaultAsidePosition, onAsidePositionChange, asideFloats, defaultAsideFloatSize, onAsideFloatSizeChange);
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
@@ -1670,6 +1895,8 @@ export function AppShell({
   const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The rail item a section's popover stands beside, set as it is hovered or clicked.
+  const [popoverAnchor, setPopoverAnchor] = useState<HTMLElement | null>(null);
   const [companyAnchor, setCompanyAnchor] = useState<HTMLElement | null>(null);
   const [searchOpen, showSearch, hideSearch] = useBackToClose();
 
@@ -1755,7 +1982,11 @@ export function AppShell({
   // While no panel is docked, rail items open their section's panel on hover instead of a tooltip; a Missing section has
   // no panel.
   const flies = !docked;
-  const previews = (item: AppShellSection) => flies && hasPanel(item) && !item.missing;
+  // A popover isn't a panel, so its rail item opens it whether or not a panel is docked.
+  const previews = (item: AppShellSection) => hasPopover(item) || (flies && hasPanel(item) && !item.missing);
+  const popoverOpen = hasPopover(flyoutSection);
+  // Whether the rail's items open what they preview on hover: while no panel is docked, or while a popover is open.
+  const hovers = flies || popoverOpen;
   const openFlyout = (item: AppShellSection) => {
     if (flyoutPinned) return;
     clearTimeout(openTimer.current);
@@ -1777,12 +2008,24 @@ export function AppShell({
     clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setFlyout(null), flyoutCloseDelay);
   };
-  // Escape, or a click outside, closes the pinned panel; Escape hands focus back to the rail item.
+  // Escape, or a click outside, closes the pinned panel or popover; Escape hands focus back to the rail item.
   const dismissFlyout = (refocus: boolean) => {
+    const button = popoverOpen ? popoverAnchor : railRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
     closeFlyout();
-    if (refocus) railRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    if (refocus) button?.focus();
   };
   const chooseSection = (id: string) => {
+    // A section that is a popover has no page: a click pins it open, and a second click closes it.
+    if (hasPopover(sections.find((item) => item.id === id))) {
+      clearTimeout(openTimer.current);
+      clearTimeout(closeTimer.current);
+      if (flyoutPinned && flyout === id) closeFlyout();
+      else {
+        setFlyout(id);
+        setFlyoutPinned(true);
+      }
+      return;
+    }
     // Undocked, the current section's rail item opens (or closes) its panel instead of reloading the section.
     if (!panelOpen && id === section && hasPanel(current)) {
       clearTimeout(openTimer.current);
@@ -1802,10 +2045,24 @@ export function AppShell({
     onPageChange?.(id, sectionId);
   };
 
-  // A pinned panel takes focus, so keyboard users land in it.
+  // A pinned panel or popover takes focus, so keyboard users land in it.
   useEffect(() => {
-    if (flyoutPinned) flyoutRef.current?.querySelector<HTMLElement>('button, a[href]')?.focus();
+    if (!flyoutPinned) return;
+    const focus = () => flyoutRef.current?.querySelector<HTMLElement>('button, a[href]')?.focus();
+    if (flyoutRef.current) return focus();
+    // A popover mounts through a portal, a frame after it is pinned.
+    const frame = requestAnimationFrame(focus);
+    return () => cancelAnimationFrame(frame);
   }, [flyoutPinned, flyout]);
+  // Escape closes a section's popover wherever focus is, since hover opens it without moving focus.
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) dismissFlyout(flyoutPinned);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [popoverOpen, flyoutPinned, flyout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const railButton = { width: 48, height: 48, flex: 'none', justifyContent: 'center', borderRadius: 1, p: 0 } as const;
 
@@ -1823,9 +2080,20 @@ export function AppShell({
           <ListItemButton
             aria-label={name}
             aria-current={item.id === section ? 'page' : undefined}
+            {...(hasPopover(item) ? { 'aria-haspopup': 'dialog' as const, 'aria-expanded': item.id === flyout } : {})}
             selected={item.id === section}
-            onClick={() => chooseSection(item.id)}
-            onPointerEnter={flies ? () => openFlyout(item) : undefined}
+            onClick={(event) => {
+              if (hasPopover(item)) setPopoverAnchor(event.currentTarget);
+              rowClick(item.href, () => chooseSection(item.id))(event);
+            }}
+            onPointerEnter={
+              hovers || hasPopover(item)
+                ? (event) => {
+                    if (hasPopover(item) && !flyoutPinned) setPopoverAnchor(event.currentTarget);
+                    openFlyout(item);
+                  }
+                : undefined
+            }
             {...(item.href ? { component: 'a', href: item.href } : {})}
             sx={{
               ...railButton,
@@ -1874,7 +2142,7 @@ export function AppShell({
   // concentric: the frame's 16px is the panel's theme radius (8px) plus the gap. Elevation 2 puts it on
   // level3, a step below the menu surface, with the lowest shadow that still lifts it off the page.
   // Its offsets are measured from the shell, so they add the frame's own gap to the window.
-  const floatingPanel = hasPanel(flyoutSection) && (
+  const floatingPanel = hasPanel(flyoutSection) && !popoverOpen && (
     <Paper
       elevation={2}
       onPointerEnter={keepFlyout}
@@ -1901,6 +2169,54 @@ export function AppShell({
         onChoose={(id) => choosePage(id, flyoutSection.id)}
       />
     </Paper>
+  );
+
+  // A section's popover: beside its rail item, top edges level, 12px off it. Opened by hover it closes when the pointer
+  // leaves; pinned by a click, on Escape or a click outside. One size whatever it holds, so it doesn't shrink from its
+  // loading state to an empty list.
+  const popoverPaper = hasPopover(flyoutSection) && (
+    <Paper
+      elevation={8}
+      role="dialog"
+      aria-label={flyoutSection.label}
+      ref={flyoutRef}
+      onPointerEnter={keepFlyout}
+      onPointerLeave={leaveFlyout}
+      // Working in it keeps it open, as a click on its rail item does.
+      onPointerDown={() => {
+        if (!flyoutPinned) setFlyoutPinned(true);
+      }}
+      sx={{
+        width: (t) => t.spacing(84),
+        maxWidth: (t) => `calc(100vw - ${railWidth}px - ${t.spacing(3)})`,
+        height: (t) => `min(${t.spacing(70)}, calc(100vh - ${t.spacing(4)}))`,
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: 1,
+        overflow: 'hidden',
+      }}
+    >
+      <PopoverContent section={flyoutSection} close={closeFlyout} />
+    </Paper>
+  );
+  const sectionPopover = popoverPaper && popoverAnchor && (
+    <Popper
+      open
+      anchorEl={popoverAnchor}
+      placement="right-start"
+      modifiers={[{ name: 'offset', options: { offset: [0, 12] } }]}
+      sx={{ zIndex: 'drawer' }}
+    >
+      {/* Always mounted, so pinning doesn't remount the content; it acts only while pinned, and leaves a click on the
+          rail item to the item, which closes it. */}
+      <ClickAwayListener
+        onClickAway={(event) => {
+          if (flyoutPinned && !(event.target instanceof Node && popoverAnchor?.contains(event.target))) dismissFlyout(false);
+        }}
+      >
+        {popoverPaper}
+      </ClickAwayListener>
+    </Popper>
   );
 
   // The docking panel's overlay: the floating panel carried on from where it floated into the docked slot. Purely
@@ -1957,7 +2273,7 @@ export function AppShell({
       ref={railRef}
       component="nav"
       aria-label="Main"
-      onPointerLeave={flies ? leaveFlyout : undefined}
+      onPointerLeave={hovers ? leaveFlyout : undefined}
       // The company's avatar lines up with the scope's: the frame's 1px border, then 8px.
       sx={{ width: railWidth, flexShrink: 0, alignItems: 'center', pb: 2, pt: (t) => `calc(${t.spacing(1)} + 1px)`, gap: 2 }}
     >
@@ -1967,7 +2283,7 @@ export function AppShell({
           aria-haspopup="menu"
           aria-expanded={Boolean(companyAnchor)}
           onClick={(event) => setCompanyAnchor(event.currentTarget)}
-          onPointerEnter={flies && !flyoutPinned ? closeFlyout : undefined}
+          onPointerEnter={hovers && !flyoutPinned ? closeFlyout : undefined}
           sx={{
             width: 40,
             height: 40,
@@ -1990,9 +2306,8 @@ export function AppShell({
         {sections.filter((item) => item.placement !== 'end').map(railItem)}
       </List>
       <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {/* The app-wide Search, in the rail's foot above Notifications, where the header has no Search field: a page
-            narrower than `md`, one with no header, or one under `cover`. */}
-        {!searchInHeader && (
+        {/* The app-wide Search, in the rail's foot above Notifications, wherever the rail is: beside the header's Search
+            field, or in place of it on a page narrower than `md`, one with no header, or one under `cover`. */}
         <ListItem disablePadding>
           <Tooltip title="Search" placement="right">
             <ListItemButton
@@ -2003,7 +2318,7 @@ export function AppShell({
                 closeFlyout();
                 showSearch();
               }}
-              onPointerEnter={flies && !flyoutPinned ? closeFlyout : undefined}
+              onPointerEnter={hovers && !flyoutPinned ? closeFlyout : undefined}
               sx={railButton}
             >
               <ListItemIcon sx={{ minWidth: 0, color: 'text.secondary' }}>
@@ -2012,7 +2327,6 @@ export function AppShell({
             </ListItemButton>
           </Tooltip>
         </ListItem>
-        )}
         {sections.filter((item) => item.placement === 'end').map(railItem)}
       </List>
     </Stack>
@@ -2213,6 +2527,7 @@ export function AppShell({
         )}
       </Box>
       {morphPanel}
+      {sectionPopover}
       {flies &&
         floatingPanel &&
         // Pinned, a click outside closes it. Mounted only then, so the click that pins it doesn't count.
@@ -2251,38 +2566,49 @@ export function AppShell({
         }
       />
       {asideFloats && (
-        // Undocked, the aside floats over the page at the bottom right, at its column's width and a
-        // contained height, above the page and the floating panel. Its content's drag handle (its header) moves it.
-        <Paper
+        // Undocked, the aside floats over the page at the bottom right, at its column's width and a contained height until
+        // it has a size of its own, above the page and the floating panel. Its content's drag handle (its header) moves
+        // it; its edges and corners resize it, kept 8px inside the window.
+        <Box
           ref={floatRef}
-          component="aside"
-          elevation={0}
-          aria-label={asideLabel}
           {...dragHandlers}
           sx={{
-            // Two classes, to outrank the elevation's surface (as the theme's Card does): the docked column's level1.
-            '&.MuiPaper-root': { bgcolor: 'background.level1' },
             position: 'fixed',
             right: floatPosition.right,
             bottom: floatPosition.bottom,
-            width: asideWidth,
-            maxWidth: 'calc(100vw - 32px)',
-            height: 'min(640px, calc(100dvh - 32px))',
+            width: floatSize?.width ?? asideWidth,
+            maxWidth: 'calc(100vw - 16px)',
+            height: floatSize?.height ?? 'min(640px, calc(100dvh - 32px))',
+            maxHeight: 'calc(100dvh - 16px)',
             display: 'flex',
-            flexDirection: 'column',
             zIndex: 'modal',
-            // A floating layer: its own edge and a shadow, raised further while it's dragged.
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 2,
-            boxShadow: dragging ? 16 : 8,
-            overflow: 'hidden',
-            userSelect: dragging ? 'none' : undefined,
-            '& [data-drag-handle]': { cursor: dragging ? 'grabbing' : 'grab' },
+            userSelect: dragging || resizing ? 'none' : undefined,
           }}
         >
-          {aside}
-        </Paper>
+          <Paper
+            component="aside"
+            elevation={0}
+            aria-label={asideLabel}
+            sx={{
+              // Two classes, to outrank the elevation's surface (as the theme's Card does): the docked column's level1.
+              '&.MuiPaper-root': { bgcolor: 'background.level1' },
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              // A floating layer: its own edge and a shadow, raised further while it's dragged or resized.
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 2,
+              boxShadow: dragging || resizing ? 16 : 8,
+              overflow: 'hidden',
+              '& [data-drag-handle]': { cursor: dragging ? 'grabbing' : 'grab' },
+            }}
+          >
+            {aside}
+          </Paper>
+          <FloatResizeHandles label={asideLabel} size={floatMeasured} handle={resizeHandle} />
+        </Box>
       )}
       {detail && (
         // The record, drawn as the undocked section panel is and mirrored to the right. Elevation 2 puts it on level3 with

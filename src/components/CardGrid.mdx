@@ -51,8 +51,11 @@ function Overview({ cards }) {
 - **Collections.** As figures: a grid of property cards, templates or report items, even when each holds a small chart.
 - **The feature row.** A lead card six wide and two rows high beside four figure cards three wide, in a 2 × 2. Below `md` the lead goes first at full width and the cells follow as two pairs.
 - **Main and side.** 8 + 4 from `md`, stacked below.
+- **A list of cards scrolls on.** A list of like cards that can run long (properties, tenants, documents, equipment, insights) draws 24, then the next 24 as the page comes within 600px of their end, with no pager or Load More. The cards sit in the page and the page scrolls them; none is taken away once drawn. A new search or filter starts again from the first 24. Under the last card, "Total: 208" counts every card. `useInfiniteCards(items, resetKey)` (`src/components/useInfiniteCards`) gives the cards drawn so far (`shown`), the mark that draws the next batch (`sentinel`, straight after the grid) and the total line (`total`). Cards grouped under headings, where the cards aren't the count, leave the total out.
 
 <Canvas of={CardGridStories.SevenFigures} />
+
+<Canvas of={CardGridStories.ScrollingOn} />
 
 ## Do and don't
 
@@ -66,6 +69,8 @@ function Overview({ cards }) {
 - Don't let a row's cards differ in height; a taller card goes in its own row, or across it.
 - Do give a table or a long time series the full row.
 - Don't squeeze a table into half a row beside a chart; put the chart in the row above.
+- Do let a long list of cards scroll on with `useInfiniteCards`, and count every card under them.
+- Don't page a list of cards, or add Load More; the page scrolls them as it scrolls a page's only grid.
 
 ## MUI departures
 

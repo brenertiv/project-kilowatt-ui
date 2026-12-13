@@ -66,7 +66,7 @@ function Page({ surface }: { surface: DrawerSurfaceProps }) {
           </DrawerSurface>
         )}
         {item === meter.id && (
-          <DrawerSurface open inUrl kind="Meter" scope="Highpoint 1" title={meter.title} crumb={meter.title} onClose={() => replace(closedSearch(search))} onBack={back === undefined ? undefined : () => replace(back)}>
+          <DrawerSurface open inUrl kind="Meter" scope="Highpoint 1" title={meter.title} onClose={() => replace(closedSearch(search))} onBack={back === undefined ? undefined : () => replace(back)}>
             <Typography variant="body2">The meter the bills are read against.</Typography>
           </DrawerSurface>
         )}
@@ -100,7 +100,7 @@ const meta = {
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
   parameters: {
-    muiComponents: ['Breadcrumbs', 'IconButton', 'Dialog', 'Divider', 'Tooltip', 'Typography'],
+    muiComponents: ['Avatar', 'Button', 'Chip', 'IconButton', 'Link', 'Tabs', 'Dialog', 'Divider', 'Tooltip', 'Typography'],
     layout: 'fullscreen',
     // The shell fills the viewport, so the docs page shows each story in its own frame.
     docs: { story: { inline: false, height: '560px' } },
@@ -123,12 +123,11 @@ export const Default: Story = {
   },
 };
 
-/** A link inside the drawer opens over the surface it's in: the trail says how it was reached, and Back returns. */
+/** A link inside the drawer opens over the surface it's in: Back, named for the surface under it, takes the steps' place and returns to it. */
 export const Trail: Story = {
   render: (args) => <App start="?item=meter-4471&under=spike" surface={args} />,
   play: async ({ canvas, userEvent }) => {
-    await expect(await canvas.findByText('Use Up 40% in April 2026 › Meter 4471')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to Use Up 40% in April 2026' }));
     await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: 'Use Up 40% in April 2026' })).toBeVisible());
   },
 };
@@ -139,10 +138,44 @@ export const WithActions: Story = {
   args: { actions: <Button variant="contained">Assign</Button> },
 };
 
-/** `breadcrumbs` stand in place of the kind and the trail, where they already say where the surface is. */
+/** `breadcrumbs` stand in place of the kind as the first chips, where they already say where the surface is. */
 export const WithBreadcrumbs: Story = {
   name: 'With breadcrumbs',
   args: { breadcrumbs: ['Month', 'Electricity', 'Highpoint 1'] },
+};
+
+/**
+ * A work item: its kind's icon in place of an image, its status after the kind, where it is (the property, then the
+ * meter it is on, each a link to its page), the way to the meter's page, Details and Activity under the header, and a
+ * footer that stays open with its task controls.
+ */
+export const WorkItem: Story = {
+  name: 'Work item',
+  args: {
+    kind: 'Alert',
+    scope: undefined,
+    icon: 'notifications',
+    chips: [{ label: 'Open', color: 'warning' }],
+    orientation: { property: { label: 'Highpoint 1', onOpen: fn() }, object: { label: 'Meter 4471', onOpen: fn() } },
+    viewPage: { label: 'View Meter', onClick: fn() },
+    footer: (
+      <>
+        <Button variant="outlined">Add to Tasks</Button> <Button>Snooze</Button> <Button>Dismiss</Button>
+      </>
+    ),
+  },
+  render: function Render(args) {
+    const [tab, setTab] = useState<'details' | 'activity'>('details');
+    return <App start="?item=spike" surface={{ ...args, tabs: { value: tab, onChange: setTab, activityCount: 2 } }} />;
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const drawer = await canvas.findByRole('complementary', { name: /^Alert/ });
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Meter 4471' }));
+    await expect(args.orientation && 'object' in args.orientation && args.orientation.object?.onOpen).toHaveBeenCalledOnce();
+    await userEvent.click(within(drawer).getByRole('tab', { name: 'Activity · 2' }));
+    await expect(within(drawer).getByRole('tabpanel')).toHaveAccessibleName('Activity · 2');
+    await expect(within(drawer).getByRole('button', { name: 'Add to Tasks' })).toBeVisible();
+  },
 };
 
 /** Escape and the close button close the drawer. */
