@@ -80,6 +80,13 @@ Every set filter shows as a chip under the row on its own. A filter that has no 
 <FilterBar items={items} chips={attached ? [{ id: 'attached', label: `Attached To: ${attached}`, onClear: clearAttached }] : []} />
 ```
 
+A link that keeps a list to the records it names (a record's View 3 Equipment) sets one such filter, the selected records, as one chip, "{n} Selected Records", which clears it as Clear All does. Use `records=<id>,<id>` for its URL parameter, so the link carries it:
+
+```tsx
+const selected = searchParams.get('records')?.split(',') ?? [];
+<FilterBar items={items} chips={selected.length ? [{ id: 'records', label: `${selected.length} Selected Records`, onClear: () => setParam('records', null) }] : []} />
+```
+
 Inside `AppShell` the bar reads the page's width through `usePageWidth` (AppShell → Columns by the page's width). Outside it, it reads the window's width when it renders, and doesn't follow a resize.
 
 ## Variants
@@ -123,6 +130,8 @@ Three of these are defaults that use may still change: the Filters field holds o
 - Don't line up several buttons in `actions`; past the main one, they go in More Actions.
 - Do pass a filter that has no control in the bar as `chips`, so the page says everything it's filtered to.
 - Don't add a row of chips of your own under the bar; it shows every set filter already.
+- Do show a list kept to the records a link named as one "{n} Selected Records" chip.
+- Don't list the selected records' names in chips; a count says it, and Clear All clears them with the rest.
 - Don't put the page's buttons in the page header above a filters bar, or after the view.
 - Do write a filter's all-value in Title Case, as its label is (All Utilities, All Properties, Every State, Any Status).
 - Don't write it as a sentence (“All utilities”); it's a control's text, not prose.
@@ -140,7 +149,7 @@ Three of these are defaults that use may still change: the Filters field holds o
 - `icon-button-radius`: the view and More Actions buttons and the popover's and sheet's close buttons take the theme radius.
 - `icons`: every icon is a Material Symbol through `Icon`.
 - `small-size`: the fields and chips stay at `small`, the default, so the bar sits at 40px. The view's and More Actions' icon buttons are drawn 40px square, and the buttons in `actions` 40px tall, as tall as the fields beside them.
-- `control-text`: the text in its controls, fields and the view menu is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
+- `control-text`: the text in its controls, fields and the view menu is 14px, instead of MUI's 13px for buttons and 16px for fields, and chips' is 12px, `caption`'s size; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the menu, the popover and the sheet take their surface from their elevation.
 - `tabular-numerals`: a chip's figures (“Floor Area: 10K–50K sq ft”) are tabular.
 - `selected-fills-icons`: the chosen view's icon is filled in the menu.

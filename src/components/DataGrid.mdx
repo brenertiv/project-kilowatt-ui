@@ -76,6 +76,7 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 <Canvas of={DataGridStories.ListToolbar} />
 
 - **CSV signs.** MUI escapes a cell that starts with + or − against spreadsheet formulas (`escapeFormulas`), numbers included, so “+2” downloads as “'+2”. Write a change's value for the export without its leading + (`valueFormatter` for the CSV), and a minus as U+2212 (−), which isn't escaped.
+- **Scrolling or paged.** A page's only grid scrolls its rows; where a page shows more than one grid, each keeps its pager. Count the grids in the page, outside any dialog, while they're drawn: a folded grid counts, so a page whose tabs or views show one grid at a time scrolls each, and one that gains a second grid pages both. A grid in a dialog pages. A scrolling grid is MUI's own row virtualization, which runs whenever the grid's height is bounded: give it MUI's "All" page size (`pageSize: -1`), hide the pager (`hideFooterPagination`), and bound its height to what the page has left under where the grid starts (at least 60% of the page's height, the page scrolling the rest), so a grid with few rows is as short as its rows. In the pager's place the footer holds the row count, MUI's `GridRowCount` in a footer of your own (`slots.footer`): "Total Rows: 208", or "12 of 208" under a search or filter. Print and the CSV hold every row the search and filters leave, as before.
 - **Printing.** The grid is for the screen. Print draws a plain `Table` of the rows the grid shows after its search and filters, in its order, every row rather than one page, built only while printing (`beforeprint` and `afterprint`), so a long list doesn't slow the page. Its cells show whole.
 
 - **Tree data.** `treeData` with `getTreeDataPath`, which returns each row's path from the top (`['Harborline Management', 'Jordan Whitlock']`). `groupingColDef` names and sizes the column that holds the tree, and `defaultGroupingExpansionDepth` opens levels to start with (`1` for the first, `-1` for all). A parent's row shows its count of children, and takes its own values in the other columns. Keep `getTreeDataPath` outside the component or in `useCallback`: a new function rebuilds the tree and closes every row.
@@ -97,6 +98,8 @@ List view and tree data are in MUI X's Pro plan, so the grid comes from `@mui/x-
 - Don't put a caption or a paragraph over the grid.
 - Do leave `density` off; grids are standard, as tables are `medium`.
 - Don't set `density="compact"` for a whole screen to fit more in; hide a column or let the grid scroll.
+- Do let a page's only grid scroll its rows, with the row count in its footer.
+- Don't page a grid that is alone on its page, or scroll one that shares the page with another; two scrolling regions fight the page's own scroll.
 - Do set `disableRowSelectionOnClick` unless selecting rows leads to an action.
 - Don't let a click on a row select it when nothing follows a selection.
 

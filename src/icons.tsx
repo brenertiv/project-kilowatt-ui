@@ -101,6 +101,7 @@ export const iconNames = [
   'link',
   'local_fire_department',
   'location_city',
+  'location_on',
   'lock',
   'logout',
   'mail',

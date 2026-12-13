@@ -11,6 +11,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "storybook": "npm run docs:build && storybook dev -p 6006",
+    "check:theme": "vitest run --project unit src/mui/controlSizes.test.ts",
+    "prebuild-storybook": "npm run check:theme",
     "build-storybook": "npm run docs:build && storybook build && tsx scripts/build-llms.ts && tsx scripts/check-docs.ts",
     "test:unit": "vitest run --project unit",
     "test:stories": "vitest run --project storybook",

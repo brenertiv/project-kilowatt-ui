@@ -516,16 +516,14 @@ export const PanelUndockedKeyboard: Story = {
   },
 };
 
-/** The header's Search field where the page is at least `md` wide, else the rail's button; never both. */
+/** The header's Search field where the page is at least `md` wide, else the rail's button, which is always there. */
 const searchControl = (canvas: ReturnType<typeof within>) => {
-  const field = canvas.queryByRole('combobox', { name: 'Search' });
-  const button = canvas.queryByRole('button', { name: 'Search' });
-  // Search sits in one place: the header's field or the rail's button, never both.
-  expect(Boolean(field) && Boolean(button)).toBe(false);
-  return field ?? canvas.getByRole('button', { name: 'Search' });
+  // The rail's button is there whether or not the header has its field.
+  expect(canvas.getByRole('button', { name: 'Search' })).toBeVisible();
+  return canvas.queryByRole('combobox', { name: 'Search' }) ?? canvas.getByRole('button', { name: 'Search' });
 };
 
-/** Search is in the header where the page is at least `md` wide, else in the rail's foot above My Account; it opens one dialog that finds a page in any section. */
+/** Search is always in the rail's foot above My Account, and in the header too where the page is at least `md` wide; both open one dialog that finds a page in any section. */
 export const Search: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(searchControl(canvas));
@@ -559,6 +557,95 @@ export const SearchResults: Story = {
     await expect(within(dialog).getByRole('button', { name: /Lakeside Commons Meter Survey/ })).toHaveTextContent('Lakeside Commons · Files');
     await userEvent.click(within(dialog).getByRole('button', { name: /Lakeside Commons Meter Survey/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+  },
+};
+
+/** Synthetic records of a few kinds, for a search that groups its results. */
+const records = [
+  { id: 'meter-1', label: 'Main Electric Meter', detail: 'Harbor Point · Electricity', icon: 'speed' as const, group: 'Meters' },
+  { id: 'meter-2', label: 'Domestic Water Meter', detail: 'Lakeside Commons · Water', icon: 'speed' as const, group: 'Meters' },
+  { id: 'equipment-1', label: 'Rooftop Unit 3', detail: 'Ridgeline Plaza · HVAC', icon: 'build' as const, group: 'Equipment' },
+];
+
+/** Results with a `group` list under a heading per group, the page matches first under Pages; the count says results. */
+export const SearchGroups: Story = {
+  name: 'Search results in groups',
+  args: {
+    searchLabel: 'Search Pages and Records',
+    onSearch: (term) => records.filter((record) => record.label.toLowerCase().includes(term)).map((record) => ({ ...record, onChoose: fn() })),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(searchControl(canvas));
+    const dialog = await screen.findByRole('dialog', { name: 'Search' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Search Pages and Records' }), 'me');
+    await expect(within(dialog).getByRole('status')).toHaveTextContent('3 pages · 2 results');
+    const headings = [...dialog.querySelectorAll('.MuiListSubheader-root')].map((heading) => heading.textContent);
+    await expect(headings).toEqual(['Pages', 'Meters']);
+  },
+};
+
+/** Sections and pages with an `href` are links: a plain click changes the page in the app without a reload, and a click with a modifier key or the middle button is the browser's, to open it in a new tab. */
+export const LinkRows: Story = {
+  name: 'Link rows',
+  args: {
+    sections: sections.map((item) =>
+      item.panel
+        ? { ...item, href: `#${item.id}`, panel: { ...item.panel, items: item.panel.items.map((page) => ({ ...page, href: `#${item.id}/${page.id}` })) } }
+        : item,
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    const row = canvas.getByRole('link', { name: /^Energy and ESG Summary/ });
+    await expect(row).toHaveAttribute('href', '#workspace/energy-esg-summary');
+    const before = window.location.hash;
+    await userEvent.click(row);
+    // The app changed the page; the browser didn't follow the link.
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Energy and ESG Summary');
+    await expect(window.location.hash).toBe(before);
+  },
+};
+
+/** The sections with Notifications as a popover: a tab per kind would go in it; here a placeholder list. */
+const popoverSections: AppShellSection[] = sections.map((item) =>
+  item.id === 'notifications'
+    ? {
+        id: item.id,
+        label: item.label,
+        icon: 'notifications',
+        count: item.count,
+        badge: item.badge,
+        placement: item.placement,
+        popover: (close) => (
+          <Stack sx={{ p: 2, gap: 1 }}>
+            <Typography variant="h5" component="h2">
+              Notifications
+            </Typography>
+            <Typography variant="body2" color="textSecondary">
+              Placeholder for the notifications, with a tab per kind.
+            </Typography>
+            <Box>
+              <Button onClick={close}>Mark All Read</Button>
+            </Box>
+          </Stack>
+        ),
+      }
+    : item,
+);
+
+/** A section can be a popover (`popover`) rather than a place: hover opens it beside its rail item, a click pins it until Escape or a click outside, and the section never changes. On phones it is a level of the menu. */
+export const SectionPopover: Story = {
+  args: { sections: popoverSections },
+  play: async ({ canvas, userEvent }) => {
+    const bell = canvas.getByRole('button', { name: 'Notifications, 10 unread' });
+    await expect(bell).toHaveAttribute('aria-haspopup', 'dialog');
+    await userEvent.click(bell);
+    const popover = await screen.findByRole('dialog', { name: 'Notifications' });
+    await expect(bell).toHaveAttribute('aria-expanded', 'true');
+    await expect(bell).not.toHaveAttribute('aria-current');
+    await waitFor(() => expect(within(popover).getByRole('button', { name: 'Mark All Read' })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull());
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('Reporting Readiness');
   },
 };
 
@@ -764,6 +851,28 @@ export const AssistantFloating: Story = {
   },
 };
 
+/** Floating, the assistant resizes from any edge or corner, at least 280 by 320 and 8px inside the window; an edge is a separator the arrow keys move (8px, 40px with Shift). Its size is its own (`defaultAsideFloatSize`), apart from the docked width. */
+export const AssistantFloatingResize: Story = {
+  name: 'Assistant floating, resized',
+  args: { asideOpen: true, asideDocked: false, defaultAsideFloatSize: { width: 400, height: 480 }, onAsideFloatSizeChange: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    const aside = canvas.getByRole('complementary', { name: 'Ask Enertiv' });
+    await waitFor(() => expect(aside.getBoundingClientRect().width).toBe(400));
+    const left = canvas.getByRole('separator', { name: 'Resize Ask Enertiv from the Left' });
+    left.focus();
+    await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+    await expect(args.onAsideFloatSizeChange).toHaveBeenLastCalledWith({ width: 440, height: 480 });
+    await waitFor(() => expect(aside.getBoundingClientRect().width).toBe(440));
+    const top = canvas.getByRole('separator', { name: 'Resize Ask Enertiv from the Top' });
+    top.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(args.onAsideFloatSizeChange).toHaveBeenLastCalledWith({ width: 440, height: 472 });
+    // A double-click on the header puts its size and place back.
+    await userEvent.dblClick(within(aside).getByRole('heading', { name: 'Ask Enertiv' }));
+    await expect(args.onAsideFloatSizeChange).toHaveBeenLastCalledWith(null);
+  },
+};
+
 /** `detail`: one object's record floats over the page inside the frame at the right, above the assistant, the page live beneath. */
 export const RecordOpen: Story = {
   args: {
@@ -774,7 +883,7 @@ export const RecordOpen: Story = {
   play: async ({ canvas }) => {
     const record = canvas.getByRole('complementary', { name: 'Harbor Point' });
     await expect(record).toBeVisible();
-    await expect(within(record).getByRole('tab', { name: 'Record' })).toHaveAttribute('aria-selected', 'true');
+    await expect(within(record).getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
     // The page stays live beside it.
     await expect(canvas.getByRole('main')).toBeVisible();
   },

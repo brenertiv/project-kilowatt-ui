@@ -42,6 +42,12 @@ export type PageHeaderProps = {
    * (`useTitlePhotoShown`, `usePropertyHeaderPinned` in `src/components/pageScroll`). Default none.
    */
   property?: PageHeaderProperty;
+  /**
+   * The one record a property's page is about, such as a piece of equipment or a meter: its name after the property's on
+   * the title's line and the condensed line, in the title's colour, so the line reads page name, property, record. The
+   * property's name gives way first, down to a few characters, then the record's. Shown only with `property`. Default none.
+   */
+  item?: string;
   /** A report's or dashboard's byline (its author, date and scope as a chip or a line), under the header; it scrolls away with it. Default none. */
   byline?: ReactNode;
   /** A node on the title's line, after the title, such as the page's AI summary chip; it scrolls away with the title. Default none. */
@@ -62,7 +68,7 @@ const line = 7;
  * @summary A page's title and period, that shrink to one pinned line with the page's tabs and filters under it, as the page scrolls.
  * @import import { PageHeader } from 'src/components/PageHeader';
  */
-export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, filters, description, property, byline, summary }: PageHeaderProps) {
+export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, filters, description, property, item, byline, summary }: PageHeaderProps) {
   const theme = useTheme();
   const { top, inset } = usePageScroll();
   const [sentinel, setSentinel] = useState<HTMLElement | null>(null);
@@ -79,7 +85,8 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
   // A report's title: the theme's `h1`, at `h2`'s size on a phone.
   const titleSize = titleVariant === 'h1' ? { fontSize: { xs: theme.typography.h2.fontSize, sm: theme.typography.h1.fontSize } } : {};
 
-  // At property scope the property's name follows the title on its line, as on the condensed line.
+  // At property scope the property's name follows the title on its line, as on the condensed line, then the record's
+  // name where the page is about one (`item`); the property's name gives way first.
   const titleLine = property && (
     <Typography variant={titleVariant} component="h1" sx={{ minWidth: 0, display: 'flex', gap: 1, alignItems: 'center', ...titleSize }}>
       {wide && (
@@ -98,9 +105,14 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
       <Box component="span" sx={{ minWidth: 0, flexShrink: 0, maxWidth: '100%' }}>
         <TruncatedText>{title}</TruncatedText>
       </Box>
-      <Box component="span" sx={{ minWidth: 0, color: 'text.tertiary' }}>
+      <Box component="span" sx={{ minWidth: item ? '4ch' : 0, flexShrink: item ? 1000 : 1, color: 'text.tertiary' }}>
         <TruncatedText>{property.name}</TruncatedText>
       </Box>
+      {item && (
+        <Box component="span" sx={{ minWidth: 0 }}>
+          <TruncatedText>{item}</TruncatedText>
+        </Box>
+      )}
     </Typography>
   );
 
@@ -173,8 +185,13 @@ export function PageHeader({ title, titleVariant = 'h3', actions, period, tabs, 
                 <TruncatedText>{title}</TruncatedText>
               </Box>
               {property && (
-                <Box component="span" sx={{ minWidth: 0, color: 'text.tertiary' }}>
+                <Box component="span" sx={{ minWidth: item ? '4ch' : 0, flexShrink: item ? 1000 : 1, color: 'text.tertiary' }}>
                   <TruncatedText>{property.name}</TruncatedText>
+                </Box>
+              )}
+              {property && item && (
+                <Box component="span" sx={{ minWidth: 0 }}>
+                  <TruncatedText>{item}</TruncatedText>
                 </Box>
               )}
             </Typography>

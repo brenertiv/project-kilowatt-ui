@@ -29,7 +29,7 @@ export type MarkerChipProps = {
   'aria-label': string;
   /** Whether what it marks is unread: a ring pulses out every 3 seconds, stopping while it's pointed at and under reduced motion. Set it false once it's been opened. Default `false`. */
   alerting?: boolean;
-  /** `'small'` (24px) beside a title or in a row; `'medium'` (32px) on a card's corner. Default `'medium'`. */
+  /** `'small'` (24px) beside a title or in a row; `'medium'` (32px) on a card's corner. Default `'small'`, the theme's control size; pass `'medium'` for a card's corner. */
   size?: 'small' | 'medium';
   /** Opens what it marks. A marker in a clickable row stops the click there, so the row doesn't open too. */
   onClick: () => void;
@@ -46,7 +46,7 @@ export type MarkerChipProps = {
  * @summary A round icon chip in the brand-blue tint that widens to its label on hover or focus and pulses while unread.
  * @import import { MarkerChip } from 'src/components/MarkerChip';
  */
-export function MarkerChip({ icon, label, 'aria-label': ariaLabel, 'aria-haspopup': ariaHasPopup, alerting = false, size = 'medium', onClick }: MarkerChipProps) {
+export function MarkerChip({ icon, label, 'aria-label': ariaLabel, 'aria-haspopup': ariaHasPopup, alerting = false, size = 'small', onClick }: MarkerChipProps) {
   // A screen with a pointer that can hover; on touch screens the marker stays an icon and a tap opens it.
   const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
   const [pointed, setPointed] = useState(false);

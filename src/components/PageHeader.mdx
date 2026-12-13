@@ -17,6 +17,7 @@ import * as PageHeaderStories from './PageHeader.stories';
 - Use it at the top of a page that scrolls and has a period, tabs, filters or controls people need as they read.
 - Use it inside `AppShell`, which says what scrolls the page: `main` from `md`, the window on phones.
 - Use `property` on a page at property scope: the property's name follows the title, and its photo stands before the title until the header pins, so the page says which building it's about. The condensed line names it once the header has scrolled away.
+- Use `item` as well on the page of one record at that property (a piece of equipment, a meter, a document): the line reads the page's name, the property's, then the record's.
 - Use `description` and `byline` on a report or dashboard: the description is the text the report is made of, and the byline says who made it and when.
 - For a short page that never scrolls, a plain `h1` in `Typography` is enough.
 - For a card's title, use `CardHeader`.
@@ -61,6 +62,7 @@ Put it first in the page, directly in `main`, with the content after it. The con
 
 - **At rest:** the title in `h3`, as the page's `h1`, with `actions` and the period centered at its right. The tabs, on a divider, and then the filters sit under it, with 8px between the last of them and the page.
 - **At property scope:** the property's 40px photo, the title, then the property's name in `text.tertiary`. Back at the top the photo widens and fades in before the title. Phones leave the photo out, as the scope button does there.
+- **A record's page:** with `item` too, the record's name follows the property's, in the title's colour, on the title's line and the condensed line. The property's name gives way first, down to a few characters, then the record's. `item` shows only with `property`.
 - **With a summary, description or byline:** the summary on the title's line, the description under it, the byline under the header; none of them pins. Beside a description, the controls align to the top.
 - **A report:** the title in `h1`, at `h2`'s size below `sm`, so a long report title stays on two lines. The condensed line is unchanged.
 - **Pinned:** the title has gone, and the condensed line sits at the top in `h6`: the title, then at property scope the property's name in `text.tertiary`, which gives way first (`TruncatedText`), with `actions` and the period at its right and the tabs and filters under it. The band takes the frame's surface and a `border.level3` edge under it, the strongest surface border, so the page passes behind it and the cards passing under it don't read as overlapping the filters, in dark too. It fades in with MUI's `Fade` and goes at once, so it never draws over the title it stood in for.
@@ -73,6 +75,8 @@ Put it first in the page, directly in `main`, with the content after it. The con
 - Do name the property through `property` at property scope, so the title and the pinned line say which building it's about, and pair it with `ScopePicker`'s `hidePropertyPhoto`.
 - Don't show the property's photo in the title and the scope button at once.
 - Don't write the property or the section into `title`; pass the property as `property`, and the panel already names the section.
+- Do keep `title` the page's name on a record's page (Equipment, Utility Accounts) and pass the record's name as `item`.
+- Don't put the record's name in `title`; the page's name, then the property, comes first.
 - Do set a report's title in `h1` (`titleVariant="h1"`), so a report reads as a document.
 - Don't set the serif (`brand`) on a title; it's the first login's alone (`brand-type`).
 - Do put the page's period in `period`, beside the title, where it reads as the page's own.
@@ -94,7 +98,7 @@ Theme-wide departures (the palette, the type scale) apply too; see Foundations â
 ## Accessibility
 
 - The title is the page's `h1`. The condensed line is a paragraph, not a second heading.
-- At property scope the property's name is part of the `h1`, after the title. The photo is decorative (`alt=""`, `aria-hidden`), since the name follows.
+- At property scope the property's name is part of the `h1`, after the title, and so is the record's name from `item`. The photo is decorative (`alt=""`, `aria-hidden`), since the name follows.
 - While it's hidden, the line's `actions` and period are hidden with it (MUI's `Fade` sets `visibility: hidden`), so the keyboard meets one set of controls at a time.
 - The line's title truncates with `TruncatedText`, which shows the full title in a tooltip while it's cut off.
 - The band takes pointer events only once it's pinned, so until then clicks reach the header under it.

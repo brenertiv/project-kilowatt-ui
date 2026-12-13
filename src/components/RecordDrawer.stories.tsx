@@ -236,7 +236,7 @@ const meta = {
   component: RecordDrawer,
   tags: ['!autodocs'],
   // The MUI components this page documents; docs.test.ts checks its MUI departures section against them.
-  parameters: { muiComponents: ['Tabs', 'Tab', 'Accordion', 'Table', 'TextField', 'Dialog', 'Link', 'Switch', 'Alert', 'List'] },
+  parameters: { muiComponents: ['Avatar', 'Chip', 'IconButton', 'Tooltip', 'Tabs', 'Tab', 'Accordion', 'Table', 'TextField', 'Dialog', 'Link', 'Switch', 'Alert', 'List'] },
   decorators: [
     (Story) => (
       <Paper component="aside" elevation={2} aria-label="Harbor Point" sx={{ display: 'flex', width: 440, height: 640, borderRadius: 1, overflow: 'hidden' }}>
@@ -305,7 +305,7 @@ export const ConfirmAValue: Story = {
   },
 };
 
-/** `notice` and `action`: a note over the groups, and a header button to where the object's figures are shown. */
+/** `notice` and `action`: a note over the groups, and an outlined button beside Close to the object's own page. */
 export const WithNoticeAndAction: Story = {
   args: {
     notice: <Alert severity="info">Edits here are a demo: they last for this session.</Alert>,
@@ -434,24 +434,71 @@ export const AreasInput: Story = {
   },
 };
 
-/** `record.accordions`: each group is an accordion, the first open; a group being edited stays open. */
+/** `record.accordions`: the first group shows as it is, and every other group is a closed accordion; a group being edited stays open. */
 export const Accordions: Story = {
   args: { record: { ...sampleRecord, accordions: true } },
   play: async ({ args, canvas, userEvent }) => {
-    const [first, second] = args.record.groups;
-    const open = canvas.getByRole('button', { name: first.label });
-    await expect(open).toHaveAttribute('aria-expanded', 'true');
+    const [first, second, third] = args.record.groups;
+    await expect(canvas.getByRole('region', { name: first.label })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: first.label })).toBeNull();
     const closed = canvas.getByRole('button', { name: second.label });
     await expect(closed).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('button', { name: third.label })).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(closed);
     await expect(closed).toHaveAttribute('aria-expanded', 'true');
+  },
+};
+
+/**
+ * The header every drawer shares: Previous and Next through the list it was opened from, the way to the object's page
+ * and Close; what needs attention; the kind and the object's qualities as chips above its name, three then "+n"; its
+ * photo; and where it is, each name a link.
+ */
+export const Header: Story = {
+  args: {
+    record: { ...sampleRecord, name: 'Harbor Point' },
+    chips: [{ label: 'Office' }, { label: 'Owned' }, { label: 'Benchmarked' }, { label: 'Monitored' }],
+    image: { src: highpoint1, alt: 'Harbor Point from the street' },
+    orientation: { scope: { label: 'Northeast Offices', level: 'group' }, count: '1 of 12 Properties' },
+    warnings: <Alert severity="warning">2 open alerts on this property.</Alert>,
+    action: { label: 'View Property', onClick: fn() },
+    onPrevious: fn(),
+    onNext: fn(),
+    stepNoun: 'Property',
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByText('2 open alerts on this property.')).toBeVisible();
+    await expect(canvas.getByRole('img', { name: '2 more: Benchmarked, Monitored' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next Property' }));
+    await expect(args.onNext).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: 'View Property' }));
+    await expect(args.action?.onClick).toHaveBeenCalledOnce();
+    await expect(canvas.getByRole('tab', { name: /^Activity/ })).toBeVisible();
+  },
+};
+
+/** Opened from inside another drawer: Back, named for what it returns to, in place of Previous and Next; an equipment record shows its kind's icon and the property and object it is on. */
+export const Back: Story = {
+  args: {
+    record: { ...sampleRecord, name: 'Rooftop Unit 3', kind: 'Equipment' },
+    icon: 'build',
+    orientation: { property: { label: 'Harbor Point', onOpen: fn() }, object: { label: 'Mechanical Room B1', onOpen: fn() } },
+    onBack: fn(),
+    backLabel: 'Harbor Point',
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.queryByRole('button', { name: /^Next/ })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to Harbor Point' }));
+    await expect(args.onBack).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: 'Mechanical Room B1' }));
+    await expect(args.orientation && 'object' in args.orientation && args.orientation.object?.onOpen).toHaveBeenCalledOnce();
   },
 };
 
 /** The Activity tab: the record's history, newest first. */
 export const Activity: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('tab', { name: 'Activity' }));
+    await userEvent.click(canvas.getByRole('tab', { name: /^Activity/ }));
     await expect(canvas.getByText('Changed Floors from 11 to 12.')).toBeVisible();
   },
 };

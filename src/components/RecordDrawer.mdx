@@ -3,12 +3,12 @@ import * as RecordDrawerStories from './RecordDrawer.stories';
 
 <Meta
   of={RecordDrawerStories}
-  summary="Kilowatt's RecordDrawer, one object as a record beside the page it's viewed on: groups of fields, each value with the line saying where it came from, edited one group at a time, with an Activity tab for its history."
+  summary="Kilowatt's RecordDrawer, one object as a record beside the page it's viewed on: the header every drawer shares, then Details (groups of fields, each value with the line saying where it came from, edited one group at a time) and Activity, its history."
 />
 
 # RecordDrawer
 
-`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. It's the object's name with its kind, a Record tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Tabs`, `Accordion`, `Table`, `TextField`, `Button`, `Dialog`, `Link`, `Switch`, `Alert` and `List` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
+`RecordDrawer` shows one object as a record: the page is the view, the drawer the record. Its header is the one every drawer shares, `DrawerSurface`'s too: a row of controls on the drawer's own surface (Back, or Previous and Next; the way to the object's page; Close), what needs attention on the object, its kind and qualities as chips above its name, its photo or its kind's icon, and where it is. Under the header, a Details tab of groups of fields (each value with the line under it saying where it came from: recorded at setup, surveyed, from another system, changed by someone and when) and an Activity tab with its history, newest first. Each group has an Edit that turns only that group into a form, with Cancel and Save under it. One group edits at a time; closing, switching tabs or editing another group with unsaved changes asks first, and a group with an `editWarning` (values recorded on a survey) asks before its form opens. It's Kilowatt's own component, composed from MUI's `Avatar`, `Chip`, `IconButton`, `Tooltip`, `Tabs`, `Accordion`, `Table`, `TextField`, `Button`, `Dialog`, `Link`, `Switch`, `Alert` and `List` (`@mui/material`, Material UI v9; MUI documents their props). Put it in `AppShell`'s `detail`, which floats it over the page inside the frame.
 
 <Canvas of={RecordDrawerStories.Fields} />
 
@@ -50,7 +50,12 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 
 - **A field to confirm** (`confirm` with `onConfirm`): Confirm and Correct on the value's own row, for a value the client should verify. Correct opens the group's form.
 - **A notice** (`notice`): an `Alert` over the groups, such as that edits are a demo.
-- **An action** (`action`): a text button in the header to where the object's figures are shown, or to the object's own page.
+- **An action** (`action`): the way through to the object's own page, an outlined button in the header's controls row beside Close: View Property, View Meter.
+- **Chips** (`chips`): the object's qualities after its kind, above its name: the kind filled, the qualities outlined, on one row. Three show; the rest fold into a "+n" chip that names them.
+- **A picture** (`image`, `icon`): the object's own photo, a person's avatar or a company's logo beside its name; where it has none, its kind's icon.
+- **Where it is** (`orientation`): one line under the name, smaller: a map pin, the property, a slash, then the object it is on, each a link to its own page and each cut at half the line, the full name in a tooltip. Across many properties, the scope picker's icon, the scope and a count. None on a property, a person, a team or a company.
+- **What needs attention** (`warnings`): the object's open alerts and issues, as `Alert`s at the top of the header, above its chips, so they come first.
+- **Steps and Back** (`onPrevious`, `onNext`, `onBack`): Previous and Next through the list the drawer was opened from, named with `stepNoun`; or, when it was opened from inside another drawer, Back, named for what it returns to with `backLabel`, in their place. The drawer asks about unsaved changes before any of them.
 - **A main action** (`mainAction`): the object's main action (Fix Login, Open PDF) as an outlined button above the groups, under any `notice`. Use it when the header's `action` is the way through to the object's page, so the main action doesn't go into `notice`. The drawer asks about unsaved changes before it runs.
 - **A value that links** (`link`, `links`): a field's `link` makes its value a link that opens what it names (a meter's page, the bill behind a charge), and `links` list the objects a value names under it (an area's accounts and meters, its tenant), each opening another record in the same drawer or a page. The drawer asks about unsaved changes before following one.
 - **Images under a value** (`media`): the property's photos or a logo, each with its `alt`, 128px wide at 4:3 under the value.
@@ -60,8 +65,10 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - **Areas** (`input: { kind: 'areas' }`): a property's areas, floor by floor under each floor's heading, a row each of Name, Type and Sq Ft with a remove button. Type lists `types` under their groups. A row `locked` names keeps a disabled remove with the reason in its tooltip (an area with a tenant, a meter or equipment in it). Add an Area adds a row under New that also takes its floor. A name is required and can't repeat on a floor; the form doesn't save until both hold. The value is `RecordAreaRow[]`.
 - **A group that saves itself** (`group.save`): for a group whose fields are another record's, Save calls the group's `save` with the changes instead of `onSave`.
 - **A field warning** (`warning`): a warning `Alert` under the field's input, given the value typed and the rest of the form, for what a change will do (a floor area under what its units add up to, a change of tenant). It shows once the field changes and while the function returns text, and doesn't stop the save.
-- **Accordions** (`record.accordions`): each group is an accordion instead of a plain section, the first open, for a record with many groups. A group being edited stays open.
+- **Accordions** (`record.accordions`): the first group shows as it is, the object's main facts, and every other group is a closed accordion under it, for a record with many groups. A group being edited stays open.
 - **A deep link** (`initialEdit`): a group's id opens it ready to edit, once per record, for a link that goes straight to a value to fix.
+
+<Canvas of={RecordDrawerStories.Header} />
 
 <Canvas of={RecordDrawerStories.ConfirmAValue} />
 
@@ -76,7 +83,8 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - **Warning**: a changed field whose `warning` returns text shows it under its input; Save still saves.
 - **Unsaved changes**: Close, Escape, a tab or another group's Edit asks "Discard unsaved changes?", with Keep Editing first.
 - **Read only**: a group the person can't edit keeps a disabled Edit with `cannotEditReason` in its tooltip.
-- **No activity**: the Activity tab says nothing has happened to the record yet.
+- **No activity**: the Activity tab says nothing has happened to the record yet. Otherwise its name carries the count: Activity · 4.
+- **Opened from another drawer**: Back, named for what it returns to, takes the place of Previous and Next.
 
 <Canvas of={RecordDrawerStories.EditWarning} />
 
@@ -84,13 +92,17 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 
 - Do give every value a provenance line: where it came from and when.
 - Don't show a value without its source; a person deciding whether to trust it needs both.
+- Do, in a preview, keep the provenance lines that say something: another system's name, Surveyed, Changed by, Confirmed by, why a value is missing, and "Awaiting the client's confirmation".
+- Don't, in a preview, repeat the default: leave out "Enertiv platform" and helper text, which the object's page keeps with every other line.
+- Do put the kind first among the chips, and keep the header's name the largest text in the drawer, on up to three lines.
+- Don't put the property or the kind in the name; the orientation line and the chips say them.
 - Do edit one group at a time, with its own Save and Cancel.
 - Don't turn the whole record into one form; a save would reach more than the person meant to change.
 - Do fold a record of many groups into `accordions`.
 - Don't fold a short record; a section at a glance beats one behind a click.
 - Do warn before replacing a surveyed value, and say what the survey recorded.
 - Don't warn on every edit; keep the dialog for values an edit overwrites.
-- Do keep the header to one `action`, and give the object's main action to `mainAction` when the header's is the way to its page.
+- Do keep the header to one `action`, the way to the object's page, and give the object's main action to `mainAction`.
 - Don't put a button in `notice`; it is for a note, and `mainAction` holds the button.
 - Do warn in the form, with `warning`, when a change reaches past its field: a floor area under its units', a new tenant.
 - Don't block a save with a warning; it says what will happen, and the person decides.
@@ -99,6 +111,11 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 
 ## MUI departures
 
+- `avatar-contrast`: the kind's icon, where the object has no picture, sits on `background.level0` in `text.secondary`.
+- `image-aspect-ratios`: the header's picture is 1:1, 48px; a logo sits whole in it (`contain`) rather than cropped.
+- `icon-button-radius`: the header's Close, Previous and Next round at the theme radius.
+- `icons`: the header's controls, the map pin and the kind's icon are `Icon` from `src/icons`, Material Symbols.
+- `tooltip-boundary`: the header's tooltips stay inside the drawer, and hide while what they describe is covered or scrolled out of view.
 - `table-cell-one-line`: a table in a record holds one line a cell; long text goes in `CellText`.
 - `table-cell-border`: the fields' rows divide with `divider`.
 - `table-sticky-header`: not used; the groups' tables have no header row.
@@ -110,7 +127,7 @@ Map each kind of object onto `RecordDrawerRecord` with an adapter, so the drawer
 - `control-outlines`: the form's fields take `palette.control.border` at rest.
 - `focus-ring`: the tabs, buttons and fields show the 2px focus ring in `palette.control.focus`.
 - `small-size`: the fields, buttons, chips and the weekly hours' and exceptions' switches stay at `small`, the default.
-- `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and chips and 16px for fields; fields are 16px on a touch screen so iOS doesn't zoom on focus.
+- `control-text`: the text in its controls and fields is 14px, instead of MUI's 13px for buttons and 16px for fields, and chips' is 12px, `caption`'s size; fields are 16px on a touch screen so iOS doesn't zoom on focus.
 - `paper-surface-levels`: the warning dialogs take their surface from their elevation.
 - `tabular-numerals`: values use tabular figures.
 
@@ -119,7 +136,10 @@ Theme-wide departures (the surface levels, the intents, the theme radius) apply 
 ## Accessibility
 
 - Opening the drawer moves focus to the object's name (an `h2`), so the page's focus doesn't stay behind it; Escape closes it, after asking about unsaved changes.
-- The tabs are MUI's `Tabs`, each controlling its `tabpanel`.
+- Every control in the header is named, with the same words in a tooltip: Close Record, Previous Property, Next Property, Back to Harbor Point. A disabled step's tooltip is on a wrapper.
+- A name cut at three lines, or an orientation name cut at half the line, shows in full in a tooltip; the "+n" chip is focusable and, as an image, named for the chips it holds ("2 more: Benchmarked, Monitored").
+- The map pin and the slash on the orientation line are hidden from assistive technology; the names are links named by what they open.
+- The tabs are MUI's `Tabs`, each controlling the `tabpanel`.
 - Each group is a `section` named by its heading; its fields are a table whose first cell is the row header.
 - With `accordions`, each group's summary is a button in an `h3` with `aria-expanded`, and its details are a region named by it.
 - A value's links are link buttons named by what they open; following one asks about unsaved changes first, as Close does.

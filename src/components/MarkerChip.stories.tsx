@@ -29,8 +29,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** On a card's corner, at 32px: over the top-left corner, outside the card, widening over the title. */
+/** On a card's corner, at 32px (`size="medium"`): over the top-left corner, outside the card, widening over the title. */
 export const OnCardCorner: Story = {
+  args: { size: 'medium' },
   render: (args) => (
     <Box sx={{ width: 320, p: 2 }}>
       <MarkedCard marker={<MarkerChip {...args} />}>
@@ -51,9 +52,9 @@ export const OnCardCorner: Story = {
   },
 };
 
-/** Beside a title, at 24px (`size="small"`), on the title's line. */
+/** Beside a title, at 24px, the default size, on the title's line. */
 export const BesideTitle: Story = {
-  args: { size: 'small', 'aria-label': '1 savings opportunity on Building A, $3,200 a year. Open', label: '$3,200 a year' },
+  args: { 'aria-label': '1 savings opportunity on Building A, $3,200 a year. Open', label: '$3,200 a year' },
   render: (args) => (
     <Stack direction="row" sx={{ gap: 1, alignItems: 'center' }}>
       <Typography variant="h3" component="h1">

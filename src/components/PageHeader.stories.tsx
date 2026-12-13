@@ -213,6 +213,24 @@ export const WithProperty: Story = {
   },
 };
 
+/**
+ * A record's page at property scope (`item`): the page's name, the property's, then the record's, on the title's line and
+ * the condensed line. The property's name gives way first, then the record's.
+ */
+export const WithItem: Story = {
+  args: { title: 'Equipment', property: { name: 'Highpoint 1', photo: highpoint1 }, item: 'Rooftop Unit 3' },
+  // The property's name is `text.tertiary`, below 4.5:1 by design decision (Rules → Typography, Three text colors).
+  parameters: { a11y: { context: { exclude: ['.MuiTypography-inherit', 'h1 > span:nth-last-child(2)'] } } },
+  play: async ({ canvas, canvasElement }) => {
+    const heading = canvas.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveTextContent('EquipmentHighpoint 1Rooftop Unit 3');
+    const [, condensed] = canvas.getAllByText('Rooftop Unit 3');
+    await expect(condensed).not.toBeVisible();
+    scrollPage(canvasElement, 600);
+    await waitFor(() => expect(condensed).toBeVisible());
+  },
+};
+
 /** `summary` sits on the title's line, after it: the page's AI summary chip, or a status. It scrolls away with the title. */
 export const WithSummary: Story = {
   args: { summary: <Chip label="AI Summary" icon={<Icon name="chat" />} variant="outlined" onClick={() => {}} /> },
